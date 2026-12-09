@@ -68,7 +68,7 @@ body::before {
 .hero-image { filter: saturate(.72) contrast(1.12); mix-blend-mode: screen; opacity: .56; }
 .hero-inner { min-height: 620px; }
 .hero-content { animation: gym-rise .8s cubic-bezier(.2,.8,.2,1) both; }
-.hero h1 { font-size: clamp(4.5rem, 11vw, 10rem); color: #f0fff2; text-shadow: 0 0 34px #2ce3ab2b; }
+.hero h1 { font-size: clamp(4.5rem, 11vw, 10rem); color: #f0fff2; letter-spacing: -.025em; text-shadow: 0 0 34px #2ce3ab2b; }
 .hero-location { color: var(--lime); letter-spacing: .04em; }
 .hero-caption { background: #06130fcc; border: 1px solid #d7ff7040; }
 
