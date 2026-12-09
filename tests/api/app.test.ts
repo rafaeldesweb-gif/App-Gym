@@ -1,0 +1,255 @@
+import {once} from 'node:events';
+import {createServer} from 'node:http';
+import {mkdtemp,readFile,rm,stat} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {strict as assert} from 'node:assert';
+import {test} from 'node:test';
+import Stripe from 'stripe';
+import mysql from 'mysql2/promise';
+import {loadConfig} from '../../server/config.ts';
+import {createApp} from '../../server/index.ts';
+import {demoIds,primarySiteId} from '../../server/model.ts';
+import {createStore} from '../../server/store.ts';
+import {assignedMemberFromQr,memberQrValue,parseMemberQr} from '../../src/member-qr.ts';
+
+test('el QR personal identifica una cuenta App-Gym sin aceptar códigos ajenos',()=>{
+  const code=memberQrValue(demoIds.Usuario);
+  assert.equal(parseMemberQr(code),demoIds.Usuario);
+  assert.equal(parseMemberQr(`https://example.invalid/${demoIds.Usuario}`),null);
+  assert.equal(parseMemberQr('app-gym:user:not-a-uuid'),null);
+  const members=[{id:demoIds.Usuario,name:'Lucía Martín'}];
+  assert.equal(assignedMemberFromQr(code,members)?.name,'Lucía Martín');
+  assert.equal(assignedMemberFromQr(memberQrValue(demoIds.Entrenador),members),null);
+  assert.equal(assignedMemberFromQr('app-gym:user:not-a-uuid',members),undefined);
+});
+
+async function serverFixture(t, stripe?) {
+  const path=await mkdtemp(join(tmpdir(),'app-gym-test-'));
+  const config=loadConfig({APP_DEMO:'1',APP_ORIGIN:'http://127.0.0.1:4800',DATA_PATH:join(path,'state.sqlite'),MEDIA_PATH:join(path,'media'),
+    ...(stripe?{STRIPE_SECRET_KEY:'sk_test_example',STRIPE_WEBHOOK_SECRET:'whsec_app_gym_fixture'}:{}),
+  });
+  const store=await createStore(config);
+  const {app,work}=createApp(config,store,stripe);
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const base=`http://127.0.0.1:${server.address()!.port}/api/v1`;
+  t.after(async()=>{
+    server.closeAllConnections();
+    await new Promise(resolve=>server.close(resolve));
+    await store.close();
+    await rm(path,{recursive:true,force:true});
+  });
+  const request=(endpoint,method='GET',body=null,cookie='',extra={})=>fetch(base+endpoint,{
+    method,headers:{Origin:config.origin,...(cookie?{Cookie:cookie}:{}),...(body instanceof FormData||body===null?{}:{'Content-Type':'application/json'}),...extra},body:body===null||body instanceof FormData?body:JSON.stringify(body),
+  });
+  const login=async(role)=>{
+    const response=await request('/auth/demo','POST',{role});
+    assert.equal(response.status,200);
+    return response.headers.getSetCookie().find(value=>/^gym_demo=[^;]/.test(value))!.split(';')[0];
+  };
+  return {request,login,store,work,config};
+}
+
+test('reserva atómica, agenda, controles de cuenta, CSRF y hora de verano',async t=>{
+  const {request,login,store}=await serverFixture(t);
+  const socio=await login('Usuario');
+  const trainer=await login('Entrenador');
+  const admin=await login('Administrativo');
+  const superadmin=await login('Superadmin');
+  assert.equal((await request('/dashboard')).status,401);
+  const mediaSettings={editorial:{video:'/media/editorial/prueba.mp4',captions:'/media/editorial/prueba-es.vtt',transcript:'Vídeo de prueba.'}};
+  assert.equal((await request('/site','PATCH',mediaSettings,superadmin)).status,200);
+  assert.equal((await request('/site','PATCH',{editorial:{video:'https://example.invalid/video.mp4'}},superadmin)).status,422);
+  assert.equal((await request('/slots','POST',{localStart:'2027-03-28T02:30',minutes:30},trainer)).status,422);
+  const publishedStart=new Date(Date.now()+48*60*60*1000).toISOString();
+  const publishedEnd=new Date(Date.parse(publishedStart)+30*60*1000).toISOString();
+  const published=await request('/slots','POST',{start:publishedStart,end:publishedEnd},trainer);
+  assert.equal(published.status,201);
+  assert.deepEqual((await published.json()).start,publishedStart);
+  const {members,progress}=await (await request('/dashboard','GET',null,admin)).json();
+  assert.ok(members.length>0);
+  assert.deepEqual(progress,[]);
+  const slots=await (await request(`/slots?trainerId=${demoIds.Entrenador}`,'GET',null,socio)).json();
+  const slotId=slots[0].id;
+  const slotWindow=(slot)=>({slotId:slot.id,start:slot.start,end:slot.end});
+  const quarterStart=new Date(Date.parse(slots[0].start)+15*60*1000).toISOString();
+  const quarterEnd=new Date(Date.parse(quarterStart)+30*60*1000).toISOString();
+  assert.equal((await request('/bookings','POST',{slotId,start:quarterStart,end:quarterEnd},socio)).status,422);
+  assert.equal((await request('/bookings','POST',slotWindow(slots[0]),socio,{Origin:'https://example.invalid'})).status,403);
+  const responses=await Promise.all([request('/bookings','POST',slotWindow(slots[0]),socio),request('/bookings','POST',slotWindow(slots[0]),socio)]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[201,409]);
+  const booked=await responses.find(r=>r.status===201)!.json();
+  assert.equal(booked.status,'pending_trainer');
+  const agenda=await (await request('/dashboard','GET',null,trainer)).json();
+  assert.equal(agenda.bookings.find(item=>item.id===booked.id).memberName,'Lucía Martín');
+  assert.equal(agenda.bookings.find(item=>item.id===booked.id).status,'pending_trainer');
+  assert.equal(agenda.notices.find(item=>item.title==='Nueva solicitud de cita').bookingId,booked.id);
+  const occupiedSlots=await (await request(`/slots?trainerId=${demoIds.Entrenador}`,'GET',null,socio)).json();
+  assert.ok(occupiedSlots.some(slot=>slot.id===slotId&&slot.occupied.some(item=>item.status==='pending_trainer')));
+  assert.equal((await request(`/bookings/${booked.id}/confirmation`,'PATCH',null,socio)).status,409);
+  assert.equal((await request(`/bookings/${booked.id}/confirmation`,'PATCH',null,trainer)).status,200);
+  assert.equal((await request(`/bookings/${booked.id}`,'DELETE',null,trainer)).status,403);
+  const next=slots.find(slot=>slot.id!==slotId);
+  assert.equal((await request(`/bookings/${booked.id}`,'PATCH',slotWindow(next),socio)).status,200);
+  assert.equal((await request(`/bookings/${booked.id}`,'DELETE',null,socio)).status,204);
+  const rejectionSlots=await (await request(`/slots?trainerId=${demoIds.Entrenador}`,'GET',null,socio)).json();
+  const secondRequest=await (await request('/bookings','POST',slotWindow(rejectionSlots[0]),socio)).json();
+  assert.equal((await request(`/bookings/${secondRequest.id}`,'DELETE',null,trainer)).status,204);
+  const rejectedDashboard=await (await request('/dashboard','GET',null,socio)).json();
+  assert.equal(rejectedDashboard.bookings.find(item=>item.id===secondRequest.id).status,'cancelled');
+  assert.ok(rejectedDashboard.notices.some(item=>item.title==='Solicitud de cita rechazada'));
+  assert.equal((await request('/roles','PATCH',{userId:demoIds.Entrenador,role:'Entrenador',enabled:false},superadmin)).status,204);
+  assert.equal((await request('/dashboard','GET',null,trainer)).status,401);
+  assert.equal((await store.read()).bookings.find(item=>item.id===booked.id)?.status,'cancelled');
+  await request('/auth/logout','POST',null,socio);
+  assert.equal((await request('/dashboard','GET',null,socio)).status,401);
+});
+
+test('propuesta de cita del entrenador requiere confirmación del socio',async t=>{
+  const {request,login}=await serverFixture(t);
+  const socio=await login('Usuario');
+  const trainer=await login('Entrenador');
+  const slots=await (await request(`/slots?trainerId=${demoIds.Entrenador}&memberId=${demoIds.Usuario}`,'GET',null,trainer)).json();
+  assert.ok(slots.length>0);
+  const slotId=slots[0].id;
+  const proposalWindow={slotId,memberId:demoIds.Usuario,start:slots[0].start,end:new Date(Date.parse(slots[0].start)+30*60*1000).toISOString()};
+  assert.equal((await request('/bookings/proposals','POST',proposalWindow,socio)).status,403);
+  const response=await request('/bookings/proposals','POST',proposalWindow,trainer);
+  assert.equal(response.status,201);
+  const proposal=await response.json();
+  assert.equal(proposal.status,'pending_member');
+  const dashboard=await (await request('/dashboard','GET',null,socio)).json();
+  assert.equal(dashboard.bookings.find(item=>item.id===proposal.id).status,'pending_member');
+  assert.ok(dashboard.notices.some(item=>item.title==='Nueva propuesta de cita'));
+  assert.equal(dashboard.notices.find(item=>item.title==='Nueva propuesta de cita').bookingId,proposal.id);
+  assert.equal((await request(`/bookings/${proposal.id}/confirmation`,'PATCH',null,trainer)).status,409);
+  const confirmation=await request(`/bookings/${proposal.id}/confirmation`,'PATCH',null,socio);
+  assert.equal(confirmation.status,200);
+  assert.equal((await confirmation.json()).status,'confirmed');
+});
+
+test('entrenamiento versionado, raciones, horario, exportación y retirada de consentimiento',async t=>{
+  const {request,login}=await serverFixture(t);
+  const socio=await login('Usuario');
+  const coach=await login('Entrenador');
+  const input={memberId:demoIds.Usuario,title:'Sesión de prueba',level:'Inicial',objective:'Técnica',items:[{name:'Sentadilla a banco',sets:2,reps:8,rest:60,instructions:'Mantén una postura estable.',alternative:'Usa un banco más alto.'}]};
+  const first=await (await request('/routines','POST',input,coach)).json();
+  const second=await (await request('/routines','POST',input,coach)).json();
+  assert.equal(first.version,1);assert.equal(second.version,2);
+  assert.equal((await request('/training','POST',{routineId:first.id,sets:[{itemId:first.items[0].id,reps:8,load:7,duration:20}]},socio)).status,201);
+  const {recipes,meals}=await (await request('/dashboard','GET',null,socio)).json();
+  assert.ok(recipes[0].stepsMedia[0]);
+  assert.equal(recipes[0].kcal,313);
+  assert.equal((await request(`/meals/${meals[0].id}`,'PATCH',{time:'13:15'},socio)).status,200);
+  const progressResponse=await request('/progress','POST',{weight:72.4,waist:82.5,height:176},socio);
+  assert.equal(progressResponse.status,201);
+  assert.equal((await progressResponse.json()).height,176);
+  assert.equal((await request('/progress','POST',{height:301},socio)).status,422);
+  const exported=await (await request('/privacy/export','GET',null,socio)).json();
+  assert.equal(exported.account.id,demoIds.Usuario);
+  assert.equal(exported.training[0].routineId,first.id);
+  assert.ok(exported.meals.some(meal=>meal.time==='13:15'));
+  assert.ok(exported.progress.some(item=>item.weight===72.4));
+  assert.ok(exported.progress.some(item=>item.height===176));
+  await request('/preferences','PATCH',{progress:false},socio);
+  assert.equal((await request('/progress','POST',{weight:70},socio)).status,403);
+  assert.deepEqual((await (await request('/privacy/export','GET',null,socio)).json()).progress,[]);
+});
+
+test('historias, firma temporal, rechazo de archivo y eliminación física al vencer',async t=>{
+  const {request,login,store,work,config}=await serverFixture(t);
+  const socio=await login('Usuario');
+  const coach=await login('Entrenador');
+  const invalid=new FormData();
+  invalid.set('media',new Blob(['archivo inválido'],{type:'image/png'}),'incorrecto.png');
+  assert.equal((await request('/stories','POST',invalid,socio)).status,422);
+  const form=new FormData();
+  form.set('caption','Entrenamiento');
+  form.set('media',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'demo.webp');
+  const published=await request('/stories','POST',form,socio);
+  assert.equal(published.status,201);
+  const {id}=await published.json();
+  for(const role of ['Entrenador','Administrativo','Superadmin']) {
+    const account=await login(role);
+    const staffStory=new FormData();
+    staffStory.set('caption',`Historia de ${role}`);
+    staffStory.set('media',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'demo.webp');
+    const response=await request('/stories','POST',staffStory,account);
+    assert.equal(response.status,201);
+    const created=await response.json();
+    const dashboard=await (await request('/dashboard','GET',null,account)).json();
+    assert.ok(dashboard.stories.some(story=>story.id===created.id&&story.authorId));
+    assert.ok(dashboard.stories.some(story=>story.id===id));
+  }
+  const alternateSite='4e8d1d19-7bf4-453d-9a9d-bc182e2453ce';
+  await store.mutate(state=>{
+    state.sites.push({...state.sites[0],id:alternateSite,name:'Otra sede'});
+    state.users.find(user=>user.id===demoIds.Administrativo)!.siteId=alternateSite;
+  });
+  const alternate=await login('Administrativo');
+  assert.equal((await request(`/stories/${id}/access`,'GET',null,alternate)).status,404);
+  const access=await (await request(`/stories/${id}/access`,'GET',null,coach)).json();
+  const link=access.url.replace(/^\/api\/v1/,'');
+  assert.equal((await request(link,'GET',null,socio)).status,404);
+  assert.equal((await request(link,'GET',null,coach)).status,200);
+  const old=await store.mutate(state=>{
+    const item=state.stories.find(story=>story.id===id)!;
+    item.expiresAt=new Date(Date.now()-1000).toISOString();
+    state.jobs.find(job=>job.key===`story-expire:${id}`)!.due=Date.now()-1;
+    return item;
+  });
+  assert.equal((await request(link,'GET',null,coach)).status,404);
+  await work();
+  await assert.rejects(stat(join(config.mediaPath,old.objectPath)),{code:'ENOENT'});
+});
+
+test('Stripe local, firma y dos entregas de un evento generan un cobro y un aviso',async t=>{
+  const checkout='cs_test_appgym';
+  const client='cus_appgym';
+  const fake=createServer((req,res)=>{
+    assert.match(req.url??'',new RegExp(`/v1/checkout/sessions/${checkout}`));
+    res.setHeader('content-type','application/json');
+    res.end(JSON.stringify({id:checkout,mode:'payment',customer:client,amount_total:1200,currency:'eur',created:Math.floor(Date.now()/1000),payment_status:'paid',payment_intent:{id:'pi_appgym',latest_charge:{amount_refunded:0}} ,metadata:{userId:demoIds.Usuario,siteId:primarySiteId,planId:'678e0a57-66b2-4c12-8d26-aa84e33950fc'}}));
+  }).listen(0,'127.0.0.1');
+  await once(fake,'listening');
+  t.after(()=>{fake.closeAllConnections();fake.close();});
+  const stripe=new Stripe('sk_test_example',{host:'127.0.0.1',port:fake.address()!.port,protocol:'http',maxNetworkRetries:0});
+  const {request,store,work}=await serverFixture(t,stripe);
+  await store.mutate(state=>{state.stripeCustomers.push({id:client,userId:demoIds.Usuario,siteId:primarySiteId});});
+  const event={id:'evt_appgym_1',type:'checkout.session.completed',livemode:false,data:{object:{id:checkout}}};
+  assert.equal((await request('/stripe/webhook','POST',event)).status,400);
+  const signature=stripe.webhooks.generateTestHeaderString({payload:JSON.stringify(event),secret:'whsec_app_gym_fixture'});
+  for(let n=0;n<2;n++) assert.equal((await request('/stripe/webhook','POST',event,'',{'Stripe-Signature':signature})).status,200);
+  assert.equal((await store.read()).memberships.length,0);
+  assert.equal((await work()).failures,0);
+  await work();
+  const state=await store.read();
+  assert.equal(state.payments.length,1);
+  assert.equal(state.notices.filter(entry=>entry.title==='Pago confirmado').length,1);
+  assert.equal(state.memberships[0].status,'active');
+});
+
+test('MySQL o MariaDB, proyección e invalidación externa del rol', {skip:!process.env.APP_GYM_TEST_MYSQL},async()=>{
+  const mysqlUrl=process.env.APP_GYM_TEST_MYSQL!;
+  const store=await createStore({mysqlUrl,dataPath:':memory:',demo:true});
+  const db=await mysql.createConnection(mysqlUrl);
+  try {
+    assert.equal((await store.read()).users.find(user=>user.id===demoIds.Entrenador)?.enabled,true);
+    await db.execute("UPDATE gym_users SET status='suspended' WHERE user_id=?",[demoIds.Entrenador]);
+    assert.equal((await store.read()).users.find(user=>user.id===demoIds.Entrenador)?.enabled,false);
+    await db.execute("UPDATE gym_users SET status='active' WHERE user_id=?",[demoIds.Entrenador]);
+    assert.equal((await store.read()).users.find(user=>user.id===demoIds.Entrenador)?.enabled,true);
+    await store.mutate(state=>{
+      if(!state.payments.some(item=>item.id==='cs_test_normalized')) {
+        const at=new Date().toISOString();
+        state.payments.push({id:'cs_test_normalized',userId:demoIds.Usuario,siteId:primarySiteId,status:'paid',amount:1200,currency:'EUR',at,providerIntent:'pi_normalized'});
+        state.stripeEvents.evt_normalized={type:'checkout.session.completed',at};
+      }
+    });
+    const [rows]=await db.execute("SELECT status,amount_minor FROM payments WHERE provider_payment_id=?",['cs_test_normalized']);
+    const [events]=await db.execute("SELECT event_type FROM stripe_events WHERE provider_event_id=?",['evt_normalized']);
+    assert.deepEqual(rows,[{status:'succeeded',amount_minor:1200}]);
+    assert.deepEqual(events,[{event_type:'checkout.session.completed'}]);
+  } finally {await db.end();await store.close();}
+});

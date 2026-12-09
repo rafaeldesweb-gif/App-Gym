@@ -1,0 +1,153 @@
+import { randomUUID } from 'node:crypto';
+
+export const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
+export type Role = typeof roles[number];
+export type User = {id:string; name:string; email:string; role:Role; siteId:string; enabled:boolean; specialty?:string};
+export type EditorialMedia={hero?:string;training?:string;trainingAlt?:string;coaching?:string;coachingAlt?:string;video?:string;captions?:string;transcript?:string};
+export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; editorial?:EditorialMedia};
+export type Slot = {id:string; trainerId:string; siteId:string; start:string; end:string};
+export type Booking = {id:string; slotId:string; trainerId:string; siteId:string; start:string; end:string; userId:string; status:'pending_trainer'|'pending_member'|'confirmed'|'cancelled'};
+export type RoutineItem = {id:string; name:string; sets:number; reps:number; rest:number; instructions:string; alternative:string; startImage?:string; endImage?:string; demoImage?:string; duration?:number; effort?:number};
+export type Routine = {id:string; trainerId:string; memberId:string; siteId:string; title:string; level:string; objective:string; items:RoutineItem[]; at:string; version:number};
+export type TrainingSession = {id:string; userId:string; routineId:string; at:string; note:string; sets:{itemId:string; reps:number; load:number; duration:number}[]};
+export type Progress = {id:string; userId:string; at:string; weight:number|null; waist:number|null; height:number|null};
+export type Preferences = {meals:boolean; email:boolean; push:boolean; progress:boolean};
+export type Ingredient = {name:string; amount:number; unit:string; fdcId?:number};
+export type Recipe = {id:string; siteId:string; title:string; description:string; servings:number; prep:number; cook:number; kcal:number; protein:number; carbs:number; fat:number; image:string; allergens:string[]; ingredients:Ingredient[]; steps:string[]; stepsMedia?:string[]; utensils?:string[]; substitutions?:string[]; source?:string};
+export type Meal = {id:string; userId:string; day:string; label:string; time:string; recipeId:string};
+export type Notice = {id:string; userId:string; title:string; body:string; at:string; read:boolean; key:string; bookingId?:string};
+export type Story = {id:string; userId:string; siteId:string; caption:string; at:string; expiresAt:string; kind:'image'|'video'; objectPath:string; contentType:string; hidden:boolean; deleted:boolean};
+export type Plan = {id:string; siteId:string; name:string; amount:number; currency:string; interval:'month'|'year'|'once'; stripePrice?:string; published:boolean; validFrom?:string; validUntil?:string};
+export type Membership = {userId:string; siteId:string; status:string; planId:string; renewal:string|null; providerId?:string};
+export type Payment = {id:string; userId:string; siteId:string; amount:number; currency:string; status:string; at:string; receipt?:string; providerIntent?:string};
+export type Invoice = {id:string; userId:string; siteId:string; amount:number; paid:number; currency:string; status:string; at:string; receipt?:string};
+export type Audit = {id:string; actorId:string; siteId:string; action:string; targetId:string; at:string};
+export type Job = {id:string; key:string; kind:string; payload:Record<string,string>; due:number; attempts:number; lease:number; claim:string|null; status:'ready'|'done'|'dead'};
+export type WebPush = {endpoint:string; keys:{auth:string; p256dh:string}};
+export type State = {
+  demo:boolean; sites:Site[]; users:User[]; slots:Slot[]; bookings:Booking[];
+  assignments:{trainerId:string; memberId:string; siteId:string}[]; routines:Routine[];
+  sessions:TrainingSession[]; progress:Progress[]; preferences:Record<string,Preferences>;
+  consent:{userId:string; allowed:boolean; version:string; at:string}[];
+  recipes:Recipe[]; recipePreferences:Record<string,{saved:boolean; rating:number}>;
+  meals:Meal[]; notices:Notice[]; stories:Story[]; reports:{id:string; storyId:string; userId:string; reason:string}[];
+  plans:Plan[]; memberships:Membership[]; payments:Payment[]; invoices:Invoice[];
+  audit:Audit[]; jobs:Job[]; stripeEvents:Record<string,{type:string;at:string;created?:string;processed?:string}>;
+  stripeCustomers:{userId:string; siteId:string; id:string}[];
+  privacy:{id:string; userId:string; type:string; detail:string; at:string; status:string}[];
+  webPush:{userId:string; subscription:WebPush}[];
+  blackouts:{id:string; trainerId:string; siteId:string; start:string; end:string; reason:string}[];
+};
+
+export const defaults: Preferences = {meals:false,email:false,push:false,progress:false};
+export const now = () => new Date().toISOString();
+export function enqueue(state: State, key:string, kind:string, payload:Job['payload'], due=Date.now()) {
+  if (!state.jobs.some(job=>job.key===key)) {
+    state.jobs.push({id:randomUUID(),key,kind,payload,due,attempts:0,lease:0,claim:null,status:'ready'});
+  }
+}
+export function notify(state:State, userId:string, key:string, title:string, body:string, bookingId?:string) {
+  if (state.notices.some(notice=>notice.key===key && notice.userId===userId)) return;
+  const id = randomUUID();
+  state.notices.push({id,userId,title,body,at:now(),read:false,key,...(bookingId?{bookingId}:{})});
+  const settings = state.preferences[userId];
+  if (settings?.push) enqueue(state, `push:${id}`, 'push', {userId,id});
+  if (settings?.email) enqueue(state, `email:${id}`, 'email', {userId,id});
+}
+
+export function audit(state:State, user:User, action:string, targetId:string) {
+  state.audit.push({id:randomUUID(),actorId:user.id,siteId:user.siteId,action,targetId,at:now()});
+}
+
+export const primarySiteId = 'a4d5eb86-d1cb-4de4-9ade-030eca75151b';
+export const demoIds = {
+  Usuario:'140c5c6e-0673-4f5c-bf4b-6920d3a8b501',
+  Entrenador:'140c5c6e-0673-4f5c-bf4b-6920d3a8b502',
+  Administrativo:'140c5c6e-0673-4f5c-bf4b-6920d3a8b503',
+  Superadmin:'140c5c6e-0673-4f5c-bf4b-6920d3a8b504',
+};
+const coach2='140c5c6e-0673-4f5c-bf4b-6920d3a8b505';
+const member2='140c5c6e-0673-4f5c-bf4b-6920d3a8b506';
+
+export const foods = [
+  {id:173757,name:'Garbanzos cocidos',kcal:164,protein:8.86,carbs:27.42,fat:2.59},
+  {id:168878,name:'Arroz blanco cocido',kcal:130,protein:2.69,carbs:28.17,fat:0.28},
+  {id:170108,name:'Pimiento rojo crudo',kcal:26,protein:0.99,carbs:6.03,fat:0.3},
+];
+export function nutrition(items:Ingredient[], servings:number) {
+  const values = {kcal:0,protein:0,carbs:0,fat:0};
+  for (const item of items) {
+    const food = foods.find(food=>food.id===item.fdcId);
+    if (!food || item.unit !== 'g') continue;
+    for (const key of ['kcal','protein','carbs','fat'] as const) values[key] += food[key]*item.amount/100/servings;
+  }
+  return {kcal:Math.round(values.kcal),protein:Math.round(values.protein*10)/10,carbs:Math.round(values.carbs*10)/10,fat:Math.round(values.fat*10)/10};
+}
+
+export function seedState(demo:boolean):State {
+  const state:State = {
+    demo, sites:[], users:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
+    preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],stories:[],reports:[],
+    plans:[],memberships:[],payments:[],invoices:[],audit:[],jobs:[],stripeEvents:{},stripeCustomers:[],
+    privacy:[],webPush:[],blackouts:[],
+  };
+  if (!demo) return state;
+  const siteId = primarySiteId;
+  state.sites.push({id:siteId,name:'App-Gym · Madrid',address:'Madrid, España', timezone:'Europe/Madrid', currency:'EUR', country:'ES', openingHours:'Lunes a viernes · 06:30–22:00\nSábados y domingos · 08:00–15:00',storyHours:24,cancellationHours:2});
+  const roster: [string, string, Role, string?][] = [
+    [demoIds.Usuario,'Lucía Martín','Usuario'],
+    [demoIds.Entrenador,'Marcos Vega','Entrenador','Fuerza y técnica'],
+    [demoIds.Administrativo,'Elena Ruiz','Administrativo'],
+    [demoIds.Superadmin,'Álex Serra','Superadmin'],
+    [coach2,'Sara Torres','Entrenador','Movilidad y bienestar'],
+    [member2,'Nora Díaz','Usuario'],
+  ];
+  state.users = roster.map(([id,name,role,specialty])=>({id,name,role,specialty,siteId,enabled:true,email:`demo-${id.slice(-2)}@example.invalid`}));
+  for (const memberId of [demoIds.Usuario,member2]) state.assignments.push({trainerId:demoIds.Entrenador,memberId,siteId});
+  const day = 86_400_000;
+  const next = new Date();
+  next.setUTCMinutes(0,0,0);
+  next.setUTCHours(9);
+  for (let index=1;index<=14;index++) {
+    for (const trainerId of [demoIds.Entrenador,coach2]) {
+      for (const hour of [0,2,7]) {
+        const start = next.getTime()+index*day+hour*3_600_000;
+        state.slots.push({id:randomUUID(),trainerId,siteId,start:new Date(start).toISOString(),end:new Date(start+45*60_000).toISOString()});
+      }
+    }
+  }
+  const firstSlot = state.slots[2];
+  state.bookings.push({...firstSlot,id:randomUUID(),slotId:firstSlot.id,userId:demoIds.Usuario,status:'confirmed'});
+  const item = (name:string, sets:number, reps:number, rest:number, instructions:string, alternative:string, asset?:string):RoutineItem => ({
+    id:randomUUID(),name,sets,reps,rest,instructions,alternative,
+    ...(asset ? {startImage:`/media/${asset}-inicio.webp`,endImage:`/media/${asset}-final.webp`,demoImage:`/media/${asset}-demo.webp`} : {}),
+  });
+  const workout:Routine = {id:randomUUID(),trainerId:demoIds.Entrenador,memberId:demoIds.Usuario,siteId,title:'Fuerza de cuerpo completo',level:'Principiante',objective:'Fuerza general',at:now(),version:1,items:[
+    item('Sentadilla a banco',3,10,60,'Flexiona cadera y rodillas hasta tocar suavemente el banco. Empuja el suelo para volver a levantarte.','Usa un banco más alto.','sentadilla'),
+    item('Remo con mancuerna',3,10,60,'Apoya una mano, mantén la espalda neutra y lleva el codo hacia la cadera. Baja con control.','Remo con banda elástica.','remo'),
+    item('Plancha',3,1,45,'Apoya antebrazos, mantén la pelvis estable y respira durante 20 segundos.','Apoya las rodillas.','plancha'),
+  ]};
+  state.routines.push(workout,{...workout,id:randomUUID(),memberId:member2,title:'Movilidad y control',level:'Inicial',objective:'Movilidad y coordinación',items:[item('Sentadilla a banco alto',2,6,75,'Siéntate con control, apoya ambos pies y vuelve a levantarte.','Reduce el recorrido.','sentadilla')]});
+  state.preferences[demoIds.Usuario]={...defaults,progress:true};
+  state.consent.push({userId:demoIds.Usuario,allowed:true,version:'2026-12-08',at:now()});
+  state.progress.push(...[71.9,71.5,71.5,71.1].map((weight,index)=>({id:randomUUID(),userId:demoIds.Usuario,weight,waist:null,height:null,at:new Date(Date.now()-(28-index*7)*day).toISOString()})));
+  const ingredients = foods.map((food,index)=>({name:food.name,amount:[220,180,120][index],unit:'g',fdcId:food.id}));
+  const recipe = {id:randomUUID(),siteId,title:'Bowl de arroz y garbanzos',description:'Un plato templado con legumbres, arroz y pimiento, fácil de preparar con antelación.',servings:2,prep:10,cook:15,image:'/media/recipe-cover.webp',allergens:['Revisar trazas de los ingredientes envasados'],ingredients,
+    steps:['Enjuaga los garbanzos y corta el pimiento en dados pequeños.','Saltea el pimiento hasta que esté tierno y añade los garbanzos.','Reparte el arroz templado y sirve con el salteado.'],
+    stepsMedia:['/media/recipe-prep.webp'],utensils:['Tabla','Cuchillo','Sartén'],substitutions:['Si cambias el arroz por quinoa, vuelve a calcular los valores por ración.'],source:'USDA FoodData Central · SR Legacy (2019-04-01) · valores por 100 g',...nutrition(ingredients,2),
+  };
+  state.recipes.push(recipe);
+  for (const [index,day] of ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'].entries()) {
+    if (index % 2===0) state.meals.push({id:randomUUID(),userId:demoIds.Usuario,day,label:'Comida',time:'14:00',recipeId:recipe.id});
+  }
+  state.plans.push(
+    {id:'678e0a57-66b2-4c12-8d26-aa84e33950fa',siteId,name:'Esencial',amount:3990,currency:'EUR',interval:'month',published:true},
+    {id:'678e0a57-66b2-4c12-8d26-aa84e33950fb',siteId,name:'Anual',amount:39900,currency:'EUR',interval:'year',published:true},
+    {id:'678e0a57-66b2-4c12-8d26-aa84e33950fc',siteId,name:'Pase de un día',amount:1200,currency:'EUR',interval:'once',published:true},
+  );
+  notify(state,demoIds.Usuario,'welcome','¡Bienvenida a App-Gym!','Tu centro y tu plan de entrenamiento están listos.');
+  notify(state,demoIds.Usuario,'routine-initial','Ya tienes una rutina asignada','Consulta los ejercicios y registra tu primera sesión.');
+  state.stories.push({id:randomUUID(),userId:demoIds.Entrenador,siteId,caption:'Nuestro espacio de fuerza',at:now(),expiresAt:new Date(Date.now()+day).toISOString(),kind:'image',objectPath:'demo/gym-training.webp',contentType:'image/webp',hidden:false,deleted:false});
+  return state;
+}
+

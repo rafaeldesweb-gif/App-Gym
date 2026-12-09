@@ -1,0 +1,189 @@
+import {createHmac,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
+import {execFile} from 'node:child_process';
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {promisify} from 'node:util';
+import {Router} from 'express';
+import multer from 'multer';
+import sharp from 'sharp';
+import {z} from 'zod';
+import type {Auth} from './auth.ts';
+import type {Config} from './config.ts';
+import {ApiError,forbidden,missing,scopedUser,unavailable,uuidParam} from './http.ts';
+import {audit,enqueue,now} from './model.ts';
+import type {Story} from './model.ts';
+import type {Store} from './store.ts';
+
+const exec=promisify(execFile);
+const limit=15*1024*1024;
+const bucket='gym-stories';
+const objectPattern=/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(webp|mp4)$/;
+const imageError=()=>new ApiError(422,'Usa una imagen JPEG, PNG o WebP válida, o un vídeo MP4 o WebM de hasta 30 segundos');
+let processing=0;
+
+export function mediaService(config:Config,auth:Auth,store:Store) {
+  const grantKey=config.mediaSigningKey || randomBytes(32).toString('hex');
+  function sign(storyId:string,userId:string,expiry:string) {
+    const until=Math.min(Date.parse(expiry),Date.now()+60_000);
+    const signature=createHmac('sha256',grantKey).update(`${storyId}:${userId}:${until}`).digest('hex');
+    return `${until}.${signature}`;
+  }
+  function validGrant(grant:unknown,storyId:string,userId:string) {
+    if(typeof grant!=='string'||!/^\d{13}\.[a-f0-9]{64}$/.test(grant)) return false;
+    const [until,signature]=grant.split('.');
+    if(Number(until)<Date.now()||Number(until)>Date.now()+60_000) return false;
+    const digest=createHmac('sha256',grantKey).update(`${storyId}:${userId}:${until}`).digest();
+    return timingSafeEqual(digest,Buffer.from(signature,'hex'));
+  }
+  async function sanitize(file:Express.Multer.File) {
+    if(['image/jpeg','image/png','image/webp'].includes(file.mimetype)) {
+      try {
+        const input=sharp(file.buffer,{limitInputPixels:20_000_000,failOn:'warning'});
+        const meta=await input.metadata();
+        if(!meta.format||`image/${meta.format}`!==file.mimetype||Number(meta.pages??1)>1) throw imageError();
+        const data=await input.autoOrient().resize({width:1440,height:1440,fit:'inside',withoutEnlargement:true}).webp({quality:82}).toBuffer();
+        return {data,mime:'image/webp',extension:'webp',kind:'image'} as const;
+      } catch {throw imageError();}
+    }
+    const mp4=file.buffer.subarray(4,8).toString('ascii')==='ftyp';
+    const webm=file.buffer.subarray(0,4).equals(Buffer.from('1a45dfa3','hex'));
+    if(!((file.mimetype==='video/mp4'&&mp4)||(file.mimetype==='video/webm'&&webm))) throw imageError();
+    if(!config.ffmpeg||!config.ffprobe) throw unavailable('La carga de vídeo requiere habilitar el procesamiento en el servidor');
+    const folder=await mkdtemp(join(tmpdir(),'app-gym-media-'));
+    const input=join(folder,'input');
+    const output=join(folder,'story.mp4');
+    const limits={timeout:30_000,windowsHide:true,maxBuffer:500_000};
+    try {
+      await writeFile(input,file.buffer);
+      const {stdout}=await exec(config.ffprobe,['-v','error','-protocol_whitelist','file,pipe','-show_entries','format=duration:stream=codec_type,width,height','-of','json',input],limits);
+      const info=z.object({format:z.object({duration:z.coerce.number().positive().max(30)}),streams:z.array(z.object({codec_type:z.string(),width:z.number().max(3840).optional(),height:z.number().max(3840).optional()})).max(4)}).parse(JSON.parse(stdout));
+      if(!info.streams.some(stream=>stream.codec_type==='video')) throw imageError();
+      await exec(config.ffmpeg,['-nostdin','-v','error','-protocol_whitelist','file,pipe','-threads','2','-i',input,'-map','0:v:0','-an','-sn','-dn','-map_metadata','-1','-t','30','-vf','scale=720:720:force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-threads','2','-preset','veryfast','-pix_fmt','yuv420p','-b:v','1600k','-fs',String(limit),'-movflags','+faststart',output],limits);
+      const data=await readFile(output);
+      if(!data.length||data.length>=limit) throw imageError();
+      return {data,mime:'video/mp4',extension:'mp4',kind:'video'} as const;
+    } catch {throw imageError();}
+    finally {await rm(folder,{recursive:true,force:true});}
+  }
+  function disk(path:string) {
+    if(!objectPattern.test(path)) throw missing();
+    return join(config.mediaPath,path);
+  }
+  async function upload(path:string,data:Buffer,contentType:string) {
+    if(config.demo) {
+      const file=disk(path);
+      await mkdir(resolve(file,'..'),{recursive:true});
+      await writeFile(file,data,{flag:'wx'});
+    } else {
+      const result=await auth.secret!.storage.from(bucket).upload(path,data,{contentType,upsert:false,cacheControl:'0'});
+      if(result.error) throw unavailable('El almacenamiento no está disponible temporalmente');
+    }
+  }
+  async function remove(path:string) {
+    if(path==='demo/gym-training.webp') return;
+    if(!objectPattern.test(path)) throw missing();
+    if(config.demo) await rm(disk(path),{force:true});
+    else if((await auth.secret!.storage.from(bucket).remove([path])).error) throw new Error('STORAGE_DELETE');
+  }
+  const receive=multer({storage:multer.memoryStorage(),limits:{fileSize:limit,files:1,fields:1,parts:3,fieldSize:900}}).single('media');
+  const router=Router();
+  router.post('/stories',async(req,res,next)=>{
+    await auth.access(req,res);
+    if(processing>=2) throw unavailable('Espera unos segundos antes de subir otro archivo');
+    processing++;
+    res.once('finish',()=>{processing--;});
+    res.once('close',()=>{if(!res.writableFinished) processing--;});
+    receive(req,res,next);
+  },async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    if(!req.file) throw imageError();
+    const caption=z.string().trim().max(240).parse(req.body.caption??'');
+    const clean=await sanitize(req.file);
+    const storyId=randomUUID();
+    const objectPath=`${user.siteId}/${user.id}/${storyId}.${clean.extension}`;
+    await store.mutate(state=>{
+      enqueue(state,`orphan:${storyId}`,'story-orphan',{storyId,objectPath},Date.now()+3_600_000);
+    });
+    try {
+      await upload(objectPath,clean.data,clean.mime);
+      const story=await store.mutate(state=>{
+        const current=scopedUser(state,user.id);
+        const site=state.sites.find(site=>site.id===current.siteId);
+        if(!site||site.id!==user.siteId) throw forbidden();
+        if(state.stories.filter(story=>story.userId===user.id&&!story.deleted&&story.expiresAt>now()).length>=8) throw new ApiError(409,'Solo puedes tener ocho historias activas');
+        const expiresAt=new Date(Date.now()+site.storyHours*3_600_000).toISOString();
+        const story:Story={id:storyId,userId:user.id,siteId:site.id,caption,at:now(),expiresAt,objectPath,contentType:clean.mime,kind:clean.kind,hidden:false,deleted:false};
+        state.stories.push(story);
+        enqueue(state,`story-expire:${storyId}`,'story-delete',{storyId,objectPath},Date.parse(expiresAt));
+        return story;
+      });
+      res.status(201).json({id:story.id,expiresAt:story.expiresAt});
+    } catch(error) {
+      await remove(objectPath).catch(()=>{});
+      throw error;
+    }
+  });
+  const locate=(stories:Story[],storyId:string,siteId:string)=> {
+    const story=stories.find(item=>item.id===storyId&&item.siteId===siteId&&!item.deleted&&item.expiresAt>now());
+    if(!story) throw missing();
+    return story;
+  };
+  router.get('/stories/:id/access',async(req,res)=>{
+    const {state,user}=await auth.access(req,res);
+    const story=locate(state.stories,uuidParam(req),user.siteId);
+    if(story.hidden) throw missing();
+    res.json({url:`/api/v1/stories/${story.id}/media?grant=${encodeURIComponent(sign(story.id,user.id,story.expiresAt))}`});
+  });
+  router.get('/stories/:id/media',async(req,res)=>{
+    const {state,user}=await auth.access(req,res);
+    const story=locate(state.stories,uuidParam(req),user.siteId);
+    if(story.hidden||!validGrant(req.query.grant,story.id,user.id)) throw missing();
+    res.type(story.contentType);
+    if(story.objectPath==='demo/gym-training.webp'&&config.demo) return res.sendFile(resolve('public/media/gym-training.webp'),{cacheControl:false});
+    if(config.demo) return res.sendFile(disk(story.objectPath),{cacheControl:false});
+    const result=await auth.secret!.storage.from(bucket).download(story.objectPath);
+    if(result.error) throw unavailable('No se pudo cargar el archivo');
+    res.send(Buffer.from(await result.data.arrayBuffer()));
+  });
+  router.delete('/stories/:id',async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    const id=uuidParam(req);
+    await store.mutate(state=>{
+      const actor=scopedUser(state,user.id);
+      const story=state.stories.find(item=>item.id===id&&item.siteId===actor.siteId&&item.userId===actor.id);
+      if(!story) throw missing();
+      if(story.deleted) return;
+      story.deleted=true;
+      enqueue(state,`story-remove:${id}`,'story-delete',{storyId:id,objectPath:story.objectPath});
+      audit(state,actor,'story.delete',id);
+    });
+    res.status(204).end();
+  });
+  router.post('/stories/:id/report',async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    const id=uuidParam(req);
+    const {reason}=z.strictObject({reason:z.string().trim().min(2).max(400)}).parse(req.body);
+    await store.mutate(state=>{
+      const actor=scopedUser(state,user.id);
+      const story=locate(state.stories,id,actor.siteId);
+      if(story.hidden||story.userId===actor.id) throw missing();
+      if(!state.reports.some(report=>report.storyId===id&&report.userId===actor.id)) state.reports.push({id:randomUUID(),storyId:id,userId:actor.id,reason});
+      audit(state,actor,'story.report',id);
+    });
+    res.status(204).end();
+  });
+  router.patch('/stories/:id/moderate',async(req,res)=>{
+    const {user,current}=await auth.access(req,res);
+    const id=uuidParam(req);
+    const {hidden}=z.strictObject({hidden:z.boolean()}).parse(req.body);
+    await store.mutate(state=>{
+      const actor=scopedUser(state,user.id,['Superadmin']);
+      if(!current.assured) throw forbidden();
+      locate(state.stories,id,actor.siteId).hidden=hidden;
+      audit(state,actor,hidden?'story.hide':'story.restore',id);
+    });
+    res.status(204).end();
+  });
+  return {router,sign,remove};
+}

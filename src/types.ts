@@ -1,0 +1,209 @@
+export const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
+export type Role = typeof roles[number];
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  siteId: string;
+  siteName: string;
+  mfaRequired?: boolean;
+}
+
+export interface Site {
+  id: string;
+  name: string;
+  address: string;
+  timezone: string;
+  currency: string;
+  openingHours: string | string[] | Record<string, string>;
+  storyHours: number;
+  editorial?: {hero?:string;training?:string;trainingAlt?:string;coaching?:string;coachingAlt?:string;video?:string;captions?:string;transcript?:string};
+}
+
+export interface Trainer {
+  id: string;
+  name: string;
+  specialty: string;
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  amount: number;
+  currency: string;
+  interval: string;
+}
+
+export interface PublicData {
+  demo: boolean;
+  site: Site;
+  trainers: Trainer[];
+  plans: Plan[];
+}
+
+export interface Slot {
+  id: string;
+  trainerId: string;
+  start: string;
+  end: string;
+  occupied?: { start: string; end: string; status: Booking['status'] }[];
+  blocked?: { start: string; end: string }[];
+}
+
+export interface Booking extends Slot {
+  trainerName: string;
+  memberName: string;
+  status: 'pending_trainer' | 'pending_member' | 'confirmed' | 'cancelled';
+}
+
+export interface RoutineItem {
+  id: string;
+  name: string;
+  sets: number;
+  reps: number | string;
+  rest: number;
+  instructions: string;
+  alternative: string;
+  startImage?: string;
+  endImage?: string;
+  demoImage?: string;
+}
+
+export interface Routine {
+  id: string;
+  title: string;
+  level: string;
+  objective: string;
+  items: RoutineItem[];
+}
+
+export interface TrainingSet {
+  itemId: string;
+  reps: number;
+  load: number;
+  duration: number;
+}
+
+export interface TrainingSession {
+  id: string;
+  routineId: string;
+  at: string;
+  note?: string;
+  sets: TrainingSet[];
+}
+
+export interface Progress {
+  id: string;
+  at: string;
+  weight: number | null;
+  waist: number | null;
+  height: number | null;
+}
+
+export interface Recipe {
+  id: string;
+  title: string;
+  description: string;
+  servings: number;
+  prep: number;
+  cook: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  image: string;
+  allergens: string[] | string | null;
+  ingredients: { name: string; amount: number; unit: string; fdcId?:number }[];
+  steps: string[];
+  stepsMedia?: string[];
+  utensils?: string[];
+  substitutions?: string[];
+  nutritionSource?: string;
+  saved: boolean;
+  rating: number | null;
+}
+
+export interface Meal {
+  id: string;
+  day: string | number;
+  label: string;
+  time: string;
+  recipeId: string;
+}
+
+export interface Notice {
+  id: string;
+  title: string;
+  body: string;
+  at: string;
+  read: boolean;
+  bookingId?: string;
+}
+
+export interface Story {
+  id: string;
+  at: string;
+  author: string;
+  authorId?: string;
+  mine?: boolean;
+  caption: string;
+  expiresAt: string;
+  mediaUrl: string;
+  kind: string;
+  hidden?: boolean;
+}
+
+export interface Payment {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  at: string;
+  receipt?: string;
+}
+
+export interface Invoice {
+  id: string;
+  amount: number;
+  paid: number;
+  currency: string;
+  status: string;
+  at: string;
+  receipt?: string;
+}
+
+export interface Membership {
+  status: string;
+  planId: string;
+  renewal?: string | null;
+}
+
+export interface Preferences {
+  meals: boolean;
+  email: boolean;
+  push: boolean;
+  progress: boolean;
+}
+
+export interface DashboardData {
+  bookings: Booking[];
+  routine: Routine | null;
+  recipes: Recipe[];
+  meals: Meal[];
+  notices: Notice[];
+  stories: Story[];
+  membership: Membership | null;
+  payments: Payment[];
+  invoices?: Invoice[];
+  users?: {id:string;name:string;role:Role;enabled:boolean}[];
+  audit?: {id:string;action:string;at:string}[];
+  progress: Progress[];
+  sessions: TrainingSession[];
+  trainers: Trainer[];
+  plans: Plan[];
+  members: { id: string; name: string; role?: Role }[];
+  metrics: { members: number; bookings: number; income: number; pending: number };
+  site: Site;
+}

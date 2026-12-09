@@ -1,0 +1,222 @@
+import {Router} from 'express';
+import type {Request,Response} from 'express';
+import {createClient} from '@supabase/supabase-js';
+import type {Session} from '@supabase/supabase-js';
+import {z} from 'zod';
+import type {Config} from './config.ts';
+import {ApiError,forbidden,scopedUser,text,unavailable} from './http.ts';
+import {defaults,demoIds,now,roles} from './model.ts';
+import type {User} from './model.ts';
+import type {Store} from './store.ts';
+
+const ACCESS='gym_access';
+const REFRESH='gym_refresh';
+const DEMO='gym_demo';
+const email=z.email().max(254).transform(value=>value.toLowerCase());
+const password=z.string().min(12).max(128);
+const signupMeasureShape={weight:z.number().min(20).max(500),waist:z.number().min(25).max(400),height:z.number().min(50).max(300)};
+const signupMeasures=z.strictObject(signupMeasureShape);
+const options={auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}};
+function unauthenticated() {return new ApiError(401,'Accede a tu cuenta para continuar','UNAUTHENTICATED');}
+
+export function authService(config:Config,store:Store) {
+  const provider=()=> {
+    if (!config.supabaseUrl || !config.supabasePublicKey) throw unavailable('El acceso por correo requiere configurar Supabase');
+    return createClient(config.supabaseUrl,config.supabasePublicKey,options);
+  };
+  const secret=config.supabaseUrl&&config.supabaseSecret ? createClient(config.supabaseUrl,config.supabaseSecret,options) : undefined;
+  const cookies={httpOnly:true,secure:config.secureCookie,sameSite:'lax' as const,path:'/api/v1'};
+  const clear=(response:Response)=> {
+    for (const name of [ACCESS,REFRESH,DEMO]) response.clearCookie(name,cookies);
+  };
+  const save=(response:Response,session:Session)=> {
+    response.clearCookie(DEMO,cookies);
+    response.cookie(ACCESS,session.access_token,{...cookies,maxAge:session.expires_in*1000});
+    response.cookie(REFRESH,session.refresh_token,{...cookies,maxAge:7*86_400_000});
+  };
+  const demoSessions=new Map<string,{id:string;expires:number}>();
+  async function identity(request:Request,response:Response) {
+    if (config.demo && request.cookies[DEMO]) {
+      const session=demoSessions.get(request.cookies[DEMO]);
+      if (session && session.expires>Date.now()) return {id:session.id,assured:true,token:null};
+      return null;
+    }
+    const token=request.cookies[ACCESS] as string|undefined;
+    const refresh=request.cookies[REFRESH] as string|undefined;
+    if (!token && !refresh) return null;
+    const client=provider();
+    const current=token ? await client.auth.getUser(token) : null;
+    if (current?.data.user && token) {
+      const claims=await client.auth.getClaims(token);
+      return {id:current.data.user.id,assured:claims.data?.claims.aal==='aal2',token};
+    }
+    if (current?.error && ![400,401,403].includes(current.error.status??0)) throw unavailable('No se pudo validar la sesión con Supabase');
+    if (!refresh) {
+      clear(response);
+      return null;
+    }
+    const renewed=await client.auth.refreshSession({refresh_token:refresh});
+    if (renewed.error && ![400,401,403].includes(renewed.error.status??0)) throw unavailable('No se pudo renovar la sesión');
+    if (!renewed.data.session || !renewed.data.user) {
+      clear(response);
+      return null;
+    }
+    save(response,renewed.data.session);
+    const claims=await client.auth.getClaims(renewed.data.session.access_token);
+    return {id:renewed.data.user.id,assured:claims.data?.claims.aal==='aal2',token:renewed.data.session.access_token};
+  }
+  async function viewer(request:Request,response:Response) {
+    const current=await identity(request,response);
+    if (!current) return null;
+    const state=await store.read();
+    const user=state.users.find(user=>user.id===current.id && user.enabled);
+    const site=state.sites.find(site=>site.id===user?.siteId);
+    return user&&site ? {current,state,user,site} : null;
+  }
+  async function requireUser(request:Request,response:Response) {
+    const view=await viewer(request,response);
+    if (!view) throw unauthenticated();
+    if (view.user.role!=='Usuario' && !view.current.assured) throw new ApiError(403,'Completa la verificación en dos pasos','MFA_REQUIRED');
+    return view;
+  }
+  function access(req:Request,res:Response) {
+    return requireUser(req,res);
+  }
+  const sessionUser=(user:User,siteName:string,assured:boolean)=>({
+    id:user.id,name:user.name,email:user.email,role:user.role,siteId:user.siteId,siteName,
+    mfaRequired:user.role!=='Usuario'&&!assured,
+  });
+  async function link(session:Session) {
+    const authUser=session.user;
+    const address=email.parse(authUser.email);
+    const state=await store.read();
+    const existing=state.users.find(user=>user.id===authUser.id);
+    if (existing&&!existing.enabled) throw forbidden();
+    if (existing) return existing;
+    const defaultSite=state.sites[0];
+    if (!defaultSite) throw unavailable('El centro todavía no admite altas');
+    const proposedName=text(80).safeParse(authUser.user_metadata.display_name);
+    const name=proposedName.success ? proposedName.data : 'Socio';
+    const initialMeasures=signupMeasures.safeParse(authUser.user_metadata.initial_measures);
+    if (!initialMeasures.success) throw new ApiError(422,'No se han podido validar las medidas iniciales');
+    if (!secret) throw unavailable('El enlace de perfiles requiere Supabase');
+    const result=await secret.from('profiles').upsert({id:authUser.id,display_name:name},{onConflict:'id',ignoreDuplicates:true});
+    if (result.error) throw unavailable('No se ha podido enlazar el perfil. Inténtalo de nuevo');
+    return store.mutate(draft=>{
+      const found=draft.users.find(user=>user.id===authUser.id);
+      if (found) return scopedUser(draft,found.id);
+      const user:User={id:authUser.id,name,email:address,siteId:defaultSite.id,role:'Usuario',enabled:true};
+      draft.users.push(user);
+      draft.preferences[user.id]={...defaults,progress:true};
+      draft.consent.push({userId:user.id,allowed:true,version:'2026-12-09',at:now()});
+      draft.progress.push({id:crypto.randomUUID(),userId:user.id,at:now(),weight:initialMeasures.data.weight,waist:initialMeasures.data.waist,height:initialMeasures.data.height});
+      return user;
+    });
+  }
+
+  const router=Router();
+  router.get('/session',async(req,res)=>{
+    const view=await viewer(req,res);
+    res.json({user:view ? sessionUser(view.user,view.site.name,view.current.assured) : null});
+  });
+  router.post('/auth/demo',async(req,res)=>{
+    if (!config.demo) throw new ApiError(404,'Ruta no disponible');
+    const {role}=z.strictObject({role:z.enum(roles)}).parse(req.body);
+    const state=await store.read();
+    const user=scopedUser(state,demoIds[role]);
+    const old=req.cookies[DEMO] as string|undefined;
+    if (old) demoSessions.delete(old);
+    for (const [key,value] of demoSessions) if (value.expires<=Date.now()) demoSessions.delete(key);
+    const key=crypto.randomUUID();
+    demoSessions.set(key,{id:user.id,expires:Date.now()+86_400_000});
+    res.clearCookie(ACCESS,cookies);
+    res.clearCookie(REFRESH,cookies);
+    res.cookie(DEMO,key,{...cookies,maxAge:86_400_000});
+    res.json({user:sessionUser(user,state.sites.find(site=>site.id===user.siteId)?.name??'',true)});
+  });
+  router.post('/auth/signup',async(req,res)=>{
+    const body=z.strictObject({email,password,name:text(80),...signupMeasureShape,progressConsent:z.literal(true)}).parse(req.body);
+    const {error}=await provider().auth.signUp({email:body.email,password:body.password,options:{data:{display_name:body.name,initial_measures:{weight:body.weight,waist:body.waist,height:body.height}},emailRedirectTo:`${config.origin}/api/v1/auth/confirm`}});
+    if (error) throw new ApiError(422,'No se ha podido completar el alta. Revisa los datos');
+    res.status(202).json({message:'Revisa tu correo para confirmar el alta.'});
+  });
+  router.post('/auth/login',async(req,res)=>{
+    const body=z.strictObject({email,password:z.string().min(1).max(128)}).parse(req.body);
+    const {data,error}=await provider().auth.signInWithPassword(body);
+    if (error || !data.session) throw new ApiError(401,'Revisa el correo, la contraseña y la verificación de tu cuenta','INVALID_LOGIN');
+    const user=await link(data.session);
+    save(res,data.session);
+    const state=await store.read();
+    res.json({user:sessionUser(user,state.sites.find(site=>site.id===user.siteId)?.name??'',false)});
+  });
+  router.post('/auth/recover',async(req,res)=>{
+    const body=z.strictObject({email}).parse(req.body);
+    const {error}=await provider().auth.resetPasswordForEmail(body.email,{redirectTo:`${config.origin}/api/v1/auth/confirm`});
+    if (error && (error.status??0)>=500) throw unavailable('La recuperación de cuenta no está disponible temporalmente');
+    res.status(202).json({message:'Si el correo está registrado recibirás un enlace de recuperación.'});
+  });
+  router.get('/auth/confirm',async(req,res)=>{
+    const params=z.object({token_hash:z.string().min(12).max(512),type:z.enum(['email','signup','recovery'])}).safeParse(req.query);
+    if (!params.success) return res.redirect(303,'/acceso?confirmacion=error');
+    const {data,error}=await provider().auth.verifyOtp(params.data);
+    if (error||!data.session) return res.redirect(303,'/acceso?confirmacion=error');
+    await link(data.session);
+    save(res,data.session);
+    res.redirect(303,params.data.type==='recovery'?'/acceso?recuperar=1':'/app');
+  });
+  async function currentClient(req:Request,res:Response) {
+    const view=await viewer(req,res);
+    const refresh=req.cookies[REFRESH] as string|undefined;
+    if (!view?.current.token || !refresh) throw unauthenticated();
+    const client=provider();
+    const {error}=await client.auth.setSession({access_token:view.current.token,refresh_token:refresh});
+    if (error) throw unauthenticated();
+    return {client,view};
+  }
+  router.post('/auth/password',async(req,res)=>{
+    const body=z.strictObject({password}).parse(req.body);
+    const {client,view}=await currentClient(req,res);
+    if(view.user.role!=='Usuario'&&!view.current.assured) throw new ApiError(403,'Completa la verificación en dos pasos','MFA_REQUIRED');
+    const {error}=await client.auth.updateUser(body);
+    if(error) throw new ApiError(422,'No se ha podido actualizar la contraseña');
+    res.status(204).end();
+  });
+  router.get('/auth/mfa',async(req,res)=>{
+    const {client,view}=await currentClient(req,res);
+    const {data,error}=await client.auth.mfa.listFactors();
+    if(error) throw unavailable('No se pudo cargar la verificación en dos pasos');
+    res.json({required:view.user.role!=='Usuario'&&!view.current.assured,factors:data.all.filter(factor=>factor.factor_type==='totp').map(factor=>({id:factor.id,name:factor.friendly_name,status:factor.status}))});
+  });
+  router.post('/auth/mfa/enroll',async(req,res)=>{
+    const {client}=await currentClient(req,res);
+    const current=await client.auth.mfa.listFactors();
+    if(current.error) throw unavailable('No se pudo cargar la verificación en dos pasos');
+    if(current.data.totp.some(factor=>factor.status==='verified')) throw new ApiError(409,'Ya tienes un autenticador configurado');
+    for (const factor of current.data.all) {
+      if(factor.status==='unverified'&&factor.factor_type==='totp') await client.auth.mfa.unenroll({factorId:factor.id});
+    }
+    const {data,error}=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'App-Gym'});
+    if(error) throw unavailable('No se pudo configurar el autenticador');
+    res.json({factorId:data.id,secret:data.totp.secret,uri:data.totp.uri});
+  });
+  router.post('/auth/mfa/verify',async(req,res)=>{
+    const {factorId,code}=z.strictObject({factorId:z.uuid(),code:z.string().regex(/^\d{6}$/)}).parse(req.body);
+    const {client}=await currentClient(req,res);
+    const {data,error}=await client.auth.mfa.challengeAndVerify({factorId,code});
+    if(error) throw new ApiError(422,'El código del autenticador es incorrecto o ha caducado');
+    res.cookie(ACCESS,data.access_token,{...cookies,maxAge:data.expires_in*1000});
+    res.cookie(REFRESH,data.refresh_token,{...cookies,maxAge:7*86_400_000});
+    res.status(204).end();
+  });
+  router.post('/auth/logout',async(req,res)=>{
+    try {
+      if (req.cookies[DEMO]) demoSessions.delete(req.cookies[DEMO]);
+      const current=await identity(req,res);
+      if (current?.token && secret) await secret.auth.admin.signOut(current.token,'local');
+    } finally {clear(res);}
+    res.status(204).end();
+  });
+  return {router,access,secret};
+}
+
+export type Auth = ReturnType<typeof authService>;

@@ -1,0 +1,348 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const base = '/api/v1';
+const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
+const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+async function login(page: Page, role: typeof roles[number]) {
+  await page.goto('/acceso');
+  await page.getByRole('button', { name: role, exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/?$/);
+  const session = await page.request.get(`${base}/session`);
+  expect(session.ok()).toBe(true);
+  expect((await session.json()).user.role).toBe(role);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+}
+
+test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ page, browserName }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Entrena a\s*tu ritmo/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Historias de la sede' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Accede para ver las historias' })).toBeVisible();
+  await expect(page.locator('.story-orbit')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Cuotas del gimnasio.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Horario', exact: true })).toBeVisible();
+
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Saltar al contenido' });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#contenido$/);
+  expect((await new AxeBuilder({ page }).withTags(wcag).setLegacyMode(browserName==='firefox').analyze()).violations).toEqual([]);
+
+  await page.getByRole('link', { name: 'Mi cuenta', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Accede a tu cuenta' })).toBeVisible();
+  await page.goto('/acceso');
+  await expect(page.getByRole('textbox', { name: 'Correo electrónico' })).toHaveValue('');
+  await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue('');
+  for (const role of roles) await expect(page.getByRole('button', { name: role, exact: true })).toBeVisible();
+});
+
+test('auditoría automatizada de accesibilidad del acceso', async ({page,browserName})=>{
+  test.skip(browserName==='firefox','El motor Firefox distribuido por Playwright en Windows cierra la página al ejecutar axe en /acceso.');
+  await page.goto('/acceso');
+  await expect(page.getByRole('button',{name:'Usuario',exact:true})).toBeVisible();
+  expect((await new AxeBuilder({page}).withTags(wcag).analyze()).violations).toEqual([]);
+});
+
+test('solicita altura y medidas personales al crear la cuenta', async ({page})=>{
+  await page.goto('/acceso');
+  await page.getByRole('button',{name:'Crear una cuenta',exact:true}).click();
+  await expect(page.getByLabel('Peso (kg)',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Cintura (cm)',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
+  await expect(page.getByLabel(/Acepto registrar estas medidas/)).toBeVisible();
+  await login(page,'Usuario');
+  await page.goto('/app/progreso');
+  await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
+});
+
+for (const role of roles) {
+  test(`abre el panel con la sesión de ${role}`, async ({ page }) => {
+    await login(page, role);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/app\/?$/);
+    await expect(page.getByRole('navigation', { name: 'Navegación del panel' }).getByRole('link', { name: 'Historias', exact: true })).toHaveCount(0);
+  });
+}
+
+test('el socio encuentra su QR personal y el entrenador puede abrir el escáner',async({page,browser})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/ajustes');
+  await expect(page.getByRole('heading',{name:'Mi código QR personal'})).toBeVisible();
+  await expect(page.getByRole('img',{name:'Código QR personal de Lucía Martín'})).toBeVisible();
+  await expect(page.getByText('Este código no permite acceder a tu cuenta.')).toBeVisible();
+
+  const trainerContext=await browser.newContext();
+  try {
+    const trainer=await trainerContext.newPage();
+    await trainer.addInitScript(()=>Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:undefined}));
+    await login(trainer,'Entrenador');
+    await trainer.goto('/app/agenda');
+    await trainer.getByRole('button',{name:'Escanear código QR'}).click();
+    const scanner=trainer.getByRole('dialog',{name:'Escanear código QR'});
+    await expect(scanner).toBeVisible();
+    await expect(scanner).toContainText('No se puede acceder a la cámara');
+  } finally {
+    await trainerContext.close();
+  }
+});
+
+test('muestra las historias entre el banner y el resumen del inicio de Usuario', async ({page})=>{
+  await login(page,'Usuario');
+  await expect(page.locator('.overview-stories .story-orbit')).toHaveCount(2);
+  await expect(page.locator('.overview-stories button[aria-label="Más historias"]')).toHaveCount(0);
+  await expect(page.locator('.overview-stories button[aria-label="Historias anteriores"]')).toHaveCount(0);
+  await expect(page.locator('.overview-stories .story-carousel')).toHaveCSS('overflow-x','auto');
+  await expect(page.locator('.overview-stories button[aria-label="Añadir historia"]')).toBeVisible();
+  await expect(page.locator('.overview-stories .panel')).toHaveCount(0);
+  await expect(page.locator('.overview-stories').getByRole('heading',{name:'Historias de la sede'})).toHaveCount(0);
+  await expect(page.getByText('Entrenamientos registrados',{exact:true})).toBeVisible();
+  await expect(page.getByText('Próximas citas',{exact:true})).toBeVisible();
+  await expect(page.locator('.metric-row>div').filter({hasText:'Cuota pendiente'})).toContainText('Sin cuota');
+  const order=await page.locator('.dash-feature').evaluate(feature=>{
+    const stories=feature.nextElementSibling;
+    return stories?.classList.contains('overview-stories')&&stories.nextElementSibling?.classList.contains('metric-row');
+  });
+  expect(order).toBe(true);
+});
+
+test('permite añadir una historia desde la cámara o la galería', async ({page})=>{
+  await login(page,'Usuario');
+  await page.getByRole('button',{name:'Añadir historia'}).click();
+  const chooser=page.getByRole('dialog',{name:'Añadir una historia'});
+  await expect(chooser).toBeVisible();
+  await expect(chooser.getByRole('button',{name:'Usar cámara'})).toBeVisible();
+  await expect(chooser.getByRole('button',{name:'Elegir de galería'})).toBeVisible();
+  await expect(page.locator('input[name="cameraMedia"]')).toHaveAttribute('capture','environment');
+  await chooser.getByRole('button',{name:'Elegir de galería'}).click();
+  await page.locator('input[name="galleryMedia"]').setInputFiles('public/media/gym-training.webp');
+  await expect(page.getByRole('button',{name:'Ver 1 historia de Lucía Martín'})).toBeVisible();
+  await expect(chooser).toBeHidden();
+});
+
+test('muestra el número de cuotas abiertas con saldo pendiente', async ({page})=>{
+  let invoices=[
+    {id:'pending-one',amount:1200,paid:0,currency:'EUR',status:'open',at:new Date().toISOString()},
+    {id:'pending-partial',amount:900,paid:300,currency:'EUR',status:'open',at:new Date().toISOString()},
+    {id:'already-paid',amount:800,paid:800,currency:'EUR',status:'paid',at:new Date().toISOString()},
+    {id:'void-invoice',amount:700,paid:0,currency:'EUR',status:'void',at:new Date().toISOString()},
+  ];
+  await page.route('**/api/v1/dashboard',async route=>{
+    const response=await route.fetch();
+    const dashboard=await response.json();
+    dashboard.membership={status:'active',planId:'demo'};
+    dashboard.invoices=invoices;
+    await route.fulfill({response,body:JSON.stringify(dashboard)});
+  });
+  await login(page,'Usuario');
+  const feeCard=page.locator('.metric-row>div').filter({hasText:'Cuota pendiente'});
+  await expect(feeCard).toContainText('2 cuotas pendientes');
+  invoices=invoices.slice(0,1);
+  await page.reload();
+  await expect(feeCard).toContainText('1 cuota pendiente');
+});
+
+test('abre una historia desde el carrusel de portada y muestra su contenido protegido', async ({page})=>{
+  await login(page,'Usuario');
+  await page.setViewportSize({width:320,height:720});
+  await page.goto('/');
+  expect(await page.locator('html').evaluate(element=>element.scrollWidth-element.clientWidth)).toBeLessThanOrEqual(1);
+  const story=page.getByRole('button',{name:'Ver 1 historia de Marcos Vega'});
+  await expect(story).toBeVisible();
+  const heroBottom=await page.locator('.hero').evaluate(element=>element.getBoundingClientRect().bottom);
+  const stories=page.locator('.landing-stories');
+  const storiesTop=await stories.evaluate(element=>element.getBoundingClientRect().top);
+  const storiesBottom=await stories.evaluate(element=>element.getBoundingClientRect().bottom);
+  const overviewTop=await page.locator('.public-overview').evaluate(element=>element.getBoundingClientRect().top);
+  expect(storiesTop).toBeGreaterThanOrEqual(heroBottom);
+  expect(overviewTop).toBeGreaterThanOrEqual(storiesBottom);
+  await story.click();
+  await expect(page.getByRole('dialog',{name:'Marcos Vega'})).toBeVisible();
+  await expect(page.getByRole('img',{name:'Nuestro espacio de fuerza'})).toBeVisible();
+});
+
+test('Administrativo puede publicar historias desde su panel', async ({page})=>{
+  await login(page,'Administrativo');
+  await page.goto('/app/historias');
+  await expect(page.getByRole('heading',{name:'Publicar una historia'})).toBeVisible();
+  await expect(page.getByLabel('Imagen o vídeo corto')).toBeVisible();
+});
+
+test('agrupa varias historias del mismo autor en un círculo segmentado', async ({page})=>{
+  await login(page,'Usuario');
+  await page.route('**/api/v1/dashboard',async route=>{
+    const response=await route.fetch();
+    const dashboard=await response.json();
+    const story=dashboard.stories.find((item:{author:string})=>item.author==='Marcos Vega');
+    dashboard.stories.push({...story,id:'ffffffff-ffff-4fff-8fff-ffffffffffff',at:new Date(Date.parse(story.at)-60_000).toISOString()});
+    await route.fulfill({response,body:JSON.stringify(dashboard)});
+  });
+  await page.goto('/');
+  const author=page.getByRole('button',{name:'Ver 2 historias de Marcos Vega'});
+  await expect(author).toBeVisible();
+  const ring=author.locator('.story-orbit-ring');
+  await expect.poll(()=>ring.evaluate(element=>getComputedStyle(element).backgroundImage)).toContain('conic-gradient');
+});
+
+test('mantiene el panel de socio utilizable en móvil, tableta y escritorio', async ({ page, browserName }) => {
+  await login(page, 'Usuario');
+  for (const [width, height] of [[320, 720], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const overflow = await page.locator('html').evaluate(element => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  }
+  expect((await new AxeBuilder({ page }).withTags(wcag).setLegacyMode(browserName==='firefox').analyze()).violations).toEqual([]);
+});
+
+test('reserva desde el panel y muestra la cita en la agenda del entrenador', async ({ page, browser }) => {
+  await login(page, 'Usuario');
+  await page.goto('/app/reservas');
+  const memberBookings = page.getByRole('list').filter({ has: page.getByRole('button', { name: 'Reprogramar', exact: true }) });
+  await expect(memberBookings).toBeVisible();
+  const before = await memberBookings.getByRole('listitem').count();
+  await page.locator('.calendar-day--available').first().click();
+  const timeLabels = await page.locator('.calendar-time').evaluateAll(elements => elements.map(element => element.getAttribute('aria-label') ?? ''));
+  expect(timeLabels.length).toBeGreaterThan(0);
+  expect(timeLabels.every(label => /^\d{2}:00 \d+ min, /.test(label))).toBe(true);
+  await page.getByRole('button', { name: /^\d{2}:\d{2} \d+ min, disponible$/ }).first().click();
+  await page.getByRole('button', { name: 'Solicitar cita', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Solicitud enviada al entrenador; espera su confirmación.' })).toBeVisible();
+  await expect(memberBookings.getByRole('listitem')).toHaveCount(before + 1);
+  await expect(memberBookings.getByRole('listitem').last()).toContainText('Esperando confirmación del entrenador');
+  const reservation = await memberBookings.getByRole('listitem').allTextContents();
+  await page.reload();
+  await expect(memberBookings.getByRole('listitem')).toHaveCount(before + 1);
+
+  const coachContext = await browser.newContext();
+  try {
+    const coach = await coachContext.newPage();
+    const origin = new URL(page.url()).origin;
+    await coach.goto(`${origin}/acceso`);
+    await coach.getByRole('button', { name: 'Entrenador', exact: true }).click();
+    await expect(coach).toHaveURL(/\/app\/?$/);
+    await coach.goto(`${origin}/app/agenda`);
+    const agenda = coach.getByRole('list').filter({ hasText: 'Lucía Martín' });
+    await expect(agenda.getByText('Lucía Martín', { exact: true })).toHaveCount(reservation.length);
+    await expect(agenda.getByText('Esperando tu confirmación')).toBeVisible();
+    await expect(agenda.getByRole('button',{name:'Rechazar',exact:true})).toBeVisible();
+    await coach.goto(`${origin}/app/avisos`);
+    const requestNotice=coach.getByRole('listitem').filter({hasText:'Nueva solicitud de cita'});
+    const noticeData=await (await coach.request.get(`${origin}${base}/dashboard`)).json();
+    const linkedNotice=noticeData.notices.find((notice:{title:string})=>notice.title==='Nueva solicitud de cita');
+    const requestedBooking=noticeData.bookings.find((booking:{id:string})=>booking.id===linkedNotice.bookingId);
+    const requestedDate=new Intl.DateTimeFormat('es-ES',{dateStyle:'medium',timeStyle:'short',timeZone:noticeData.site.timezone}).format(new Date(requestedBooking.start));
+    const currentRequestNotice=requestNotice.filter({hasText:requestedDate}).first();
+    await expect(currentRequestNotice).toContainText('Confirma o rechaza esta cita desde este aviso.');
+    await expect(currentRequestNotice).toContainText('Lucía Martín');
+    await expect(currentRequestNotice.getByRole('button',{name:'Confirmar',exact:true})).toBeVisible();
+    await expect(currentRequestNotice.getByRole('button',{name:'Rechazar',exact:true})).toBeVisible();
+    await currentRequestNotice.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await expect(coach.getByRole('status').filter({hasText:'Cita confirmada.'})).toBeVisible();
+    await page.reload();
+    await expect(memberBookings.getByText('Confirmada').first()).toBeVisible();
+  } finally {
+    await coachContext.close();
+  }
+});
+
+test('el entrenador propone una cita y el socio la confirma desde su inicio',async({page,browser},testInfo)=>{
+  await login(page,'Entrenador');
+  await page.goto('/app/agenda');
+  const dayOffset=testInfo.project.name==='chromium'?8:testInfo.project.name==='firefox'?9:12;
+  const start=await page.evaluate(dayOffset=>{
+    const date=new Date(Date.now()+dayOffset*24*60*60*1000);
+    date.setHours(19,0,0,0);
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}T${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+  },dayOffset);
+  const end=await page.evaluate(value=>{
+    const date=new Date(`${value}:00`);
+    date.setMinutes(date.getMinutes()+60);
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}T${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+  },start);
+  await expect(page.getByRole('heading',{name:'Proponer una cita'})).toHaveCount(0);
+  await page.getByLabel('Socio').selectOption({label:'Lucía Martín'});
+  await page.getByLabel('Fecha y hora de inicio').fill(start);
+  await page.getByLabel('Fecha y hora de fin').fill(end);
+  await expect(page.getByRole('button',{name:'Enviar propuesta',exact:true})).toBeDisabled();
+  await page.getByRole('button',{name:'Publicar franja'}).click();
+  await expect(page.getByText('Franja publicada.',{exact:true})).toBeVisible();
+  await page.locator(`[data-date="${start.slice(0,10)}"]`).click();
+  await page.getByLabel('Duración de la sesión').selectOption('60');
+  await page.getByRole('button',{name:'19:00 60 min, disponible',exact:true}).click();
+  await page.getByRole('button',{name:'Enviar propuesta',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Propuesta enviada; espera la confirmación del usuario.'})).toBeVisible();
+  await expect(page.getByText('Esperando confirmación del usuario')).toBeVisible();
+
+  const memberContext=await browser.newContext();
+  try {
+    const member=await memberContext.newPage();
+    const origin=new URL(page.url()).origin;
+    await member.goto(`${origin}/acceso`);
+    await member.getByRole('button',{name:'Usuario',exact:true}).click();
+    await expect(member).toHaveURL(/\/app\/?$/);
+    const pendingStatus=member.getByText('Esperando tu confirmación',{exact:true});
+    if(!await pendingStatus.count()) await member.goto(`${origin}/app/reservas`);
+    await expect(pendingStatus).toBeVisible();
+    await member.goto(`${origin}/app/reservas`);
+    const pendingBooking=member.getByRole('listitem').filter({hasText:'Esperando tu confirmación'}).first();
+    await expect(pendingBooking).toBeVisible();
+    const bookingTime=await pendingBooking.locator('.list-main div span').innerText();
+    await pendingBooking.getByRole('button',{name:'Confirmar',exact:true}).click();
+    await expect(member.getByRole('status').filter({hasText:'Cita confirmada.'})).toBeVisible();
+    await member.goto(`${origin}/app/reservas`);
+    const confirmedBooking=member.getByRole('listitem').filter({hasText:bookingTime});
+    await expect(confirmedBooking.getByText('Confirmada',{exact:true})).toBeVisible();
+  } finally {
+    await memberContext.close();
+  }
+});
+
+test('sirve el manifiesto y conserva la portada sin conexión', async ({ page, context }) => {
+  await page.goto('/');
+  const response = await page.request.get('/manifest.webmanifest');
+  expect(response.ok()).toBe(true);
+  const manifest: { display: string; icons: { src: string; sizes: string }[] } = await response.json();
+  expect(manifest.display).toBe('standalone');
+  for (const size of ['192x192', '512x512']) {
+    const icon = manifest.icons.find(icon => icon.sizes === size);
+    expect(icon).toBeDefined();
+    expect((await page.request.get(icon!.src)).ok()).toBe(true);
+  }
+
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Entrena a\s*tu ritmo/i })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Entrena a\s*tu ritmo/i })).toBeVisible();
+});
+test('registra una serie y modifica el horario de una receta desde el móvil', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await login(page,'Usuario');
+  await page.goto('/app/rutina');
+  await page.getByRole('button',{name:'Iniciar entrenamiento'}).click();
+  await page.getByRole('checkbox',{name:/Realizada de Sentadilla a banco, serie 1/i}).check();
+  await page.getByLabel('Nota de la sesión (opcional)').fill('Una serie de demostración');
+  await page.getByRole('button',{name:'Guardar entrenamiento'}).click();
+  await expect(page.getByText('Entrenamiento registrado.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Una serie de demostración').first()).toBeVisible();
+  await page.goto('/app/nutricion');
+  await page.getByRole('button',{name:/Ver receta Bowl de arroz y garbanzos/}).click();
+  await expect(page.getByRole('img',{name:/Plato terminado/})).toBeVisible();
+  const step=page.getByRole('img',{name:/Ilustración del paso 1/});
+  await step.scrollIntoViewIfNeeded();
+  await expect.poll(()=>step.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('spinbutton',{name:'Raciones'}).fill('4');
+  await expect(page.getByText('440 g de Garbanzos cocidos')).toBeVisible();
+  const meal=page.getByRole('listitem').filter({hasText:'Lunes · Comida'});
+  await meal.getByLabel('Hora de Comida del Lunes').fill('13:50');
+  await meal.getByRole('button',{name:'Guardar hora'}).click();
+  await expect(meal.getByText('Hora guardada.')).toBeVisible();
+  await page.reload();
+  await expect(meal.getByLabel('Hora de Comida del Lunes')).toHaveValue('13:50');
+});

@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { WifiOff } from 'lucide-react';
+import { api, messageOf, write } from './api';
+import {ResetPassword,TwoFactor} from './account-auth';
+import { Dashboard } from './dashboard';
+import { Access, Landing, Privacy } from './public';
+import type { PublicData, User } from './types';
+import { Brand, Feedback, Loading } from './ui';
+import './styles.css';
+
+type Session = { user: User | null };
+
+function useLocation() {
+  const [location, setLocation] = useState(() => window.location.pathname + window.location.search);
+
+  const go = useCallback((target: string, replace = false) => {
+    if (replace) window.history.replaceState({}, '', target);
+    else window.history.pushState({}, '', target);
+    setLocation(window.location.pathname + window.location.search);
+    if (window.location.hash) {
+      requestAnimationFrame(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView());
+    } else window.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    function pop() { setLocation(window.location.pathname + window.location.search); }
+    function follow(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey || !(event.target instanceof Element)) return;
+      const link = event.target.closest('a');
+      if (!link || link.target || link.hasAttribute('download')) return;
+      const next = new URL(link.href, window.location.href);
+      if (next.origin !== window.location.origin || next.pathname.startsWith('/api/')) return;
+      if (next.pathname === window.location.pathname && next.hash) return;
+      event.preventDefault();
+      go(next.pathname + next.search + next.hash);
+    }
+    window.addEventListener('popstate', pop);
+    document.addEventListener('click', follow);
+    return () => { window.removeEventListener('popstate', pop); document.removeEventListener('click', follow); };
+  }, [go]);
+
+  return { location, go };
+}
+
+function App() {
+  const { location, go } = useLocation();
+  const path = location.split('?')[0];
+  const privateRoute = path === '/app' || path.startsWith('/app/');
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+  const [publicData, setPublicData] = useState<PublicData>();
+  const [sessionMessage, setSessionMessage] = useState('');
+  const [online, setOnline] = useState(navigator.onLine);
+  const hasNavigated = useRef(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<PublicData>('/public', { signal: controller.signal }).then(setPublicData).catch(() => undefined);
+    void api<Session>('/session', { signal: controller.signal }).then(current => setUser(current.user)).catch(() => undefined).finally(() => { if (!controller.signal.aborted) setReady(true); });
+    const connected = () => setOnline(true);
+    const disconnected = () => setOnline(false);
+    window.addEventListener('online', connected);
+    window.addEventListener('offline', disconnected);
+    return () => { controller.abort(); window.removeEventListener('online', connected); window.removeEventListener('offline', disconnected); };
+  }, []);
+
+  useEffect(() => {
+    const title = path === '/' ? 'App-Gym · Entrena a tu ritmo' : path === '/privacidad' ? 'Privacidad · App-Gym' : privateRoute ? 'Mi panel · App-Gym' : 'Acceso · App-Gym';
+    document.title = title;
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (privateRoute || path === '/acceso') {
+      const tag = robots ?? document.createElement('meta');
+      tag.setAttribute('name', 'robots');
+      tag.setAttribute('content', 'noindex, nofollow');
+      if (!robots) document.head.append(tag);
+    } else robots?.remove();
+    if (hasNavigated.current) requestAnimationFrame(() => document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true }));
+    else hasNavigated.current = true;
+  }, [path, privateRoute]);
+
+  useEffect(() => {
+    if (ready && !user && privateRoute && online) go(`/acceso?destino=${encodeURIComponent(location)}`, true);
+  }, [ready, user, privateRoute, online, location, go]);
+
+  async function onSession() {
+    const current = await api<Session>('/session');
+    setUser(current.user);
+    if (!current.user) return false;
+    setSessionMessage('');
+    const destination = new URLSearchParams(window.location.search).get('destino');
+    go(destination && /^\/app(?:\/|\?|$)/.test(destination) ? destination : '/app', true);
+    return true;
+  }
+
+  const expire = useCallback(() => {
+    setUser(null);
+    setSessionMessage('Accede de nuevo para continuar.');
+    go('/acceso', true);
+  }, [go]);
+
+  useEffect(()=>{window.addEventListener('app-gym-session-expired',expire);return ()=>window.removeEventListener('app-gym-session-expired',expire);},[expire]);
+
+  async function logout() {
+    setUser(null);
+    setSessionMessage('');
+    go('/acceso', true);
+    try { await write('/auth/logout'); }
+    catch (issue) { setSessionMessage(messageOf(issue)); }
+  }
+
+  let content;
+  if (path === '/') content = <Landing data={publicData} user={user} />;
+  else if (path === '/privacidad') content = <Privacy />;
+  else if (user?.mfaRequired&&(privateRoute||path==='/acceso')) content=<TwoFactor done={async()=>{if(new URLSearchParams(location.split('?')[1]).has('recuperar')) {setUser((await api<Session>('/session')).user);return true;}return onSession();}} logout={logout}/>;
+  else if (path==='/acceso'&&user&&new URLSearchParams(location.split('?')[1]).has('recuperar')) content=<ResetPassword done={onSession}/>;
+  else if (path === '/acceso') content = user ? <main className="standalone-state"><Brand /><h1>Tu cuenta está abierta</h1><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} onSession={onSession} initialMessage={sessionMessage||(new URLSearchParams(location.split('?')[1]).get('confirmacion')==='error'?'El enlace de confirmación ha caducado o ya se utilizó.':'')} />;
+  else if (privateRoute) {
+    if (!ready) content = <main className="standalone-state"><Brand /><Loading label="Abriendo tu panel…" /></main>;
+    else if (user) content = <Dashboard key={user.id} user={user} location={location} demo={publicData?.demo} onLogout={logout} onSessionExpired={expire} online={online} />;
+    else content = <main className="standalone-state"><Brand /><h1>Tu panel</h1><Feedback text={online ? 'Accede a tu cuenta para continuar.' : 'Conéctate a internet para acceder a tu panel.'} /></main>;
+  } else content = <main className="standalone-state"><Brand /><h1>Página no disponible</h1><a className="button button--primary" href="/">Volver al inicio</a></main>;
+
+  return <>{!online && <div className="offline-banner" role="status"><WifiOff size={16} aria-hidden="true" /> Sin conexión. Las acciones de tu cuenta requieren internet.</div>}{content}</>;
+}
+
+const root = document.getElementById('root');
+if (root) createRoot(root).render(<App />);
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => undefined); });
+}

@@ -1,0 +1,1751 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "App-Gym",
+    "version": "0.1.0",
+    "description": "Las mutaciones del navegador requieren el origen de la aplicación. UTC para los instantes y HH:mm para la hora local semanal. Importes en unidades menores. Cada acceso privado se autoriza por cuenta, rol y sede."
+  },
+  "servers": [{"url": "/api/v1"}],
+  "paths": {
+    "/public": {
+      "get": {
+        "summary": "Ficha pública de una sede",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "demo": {"type": "boolean"},
+                    "site": {"oneOf": [{"$ref": "#/components/schemas/Site"}, {"type": "null"}]},
+                    "trainers": {"type": "array", "items": {"$ref": "#/components/schemas/Trainer"}},
+                    "plans": {"type": "array", "items": {"$ref": "#/components/schemas/Plan"}}
+                  },
+                  "required": ["demo", "site", "trainers", "plans"]
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "siteId", "in": "query", "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Estado y aprovisionamiento",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"status": {"type": "string"}, "setup": {"type": "boolean"}, "demo": {"type": "boolean"}},
+                  "required": ["status", "setup", "demo"]
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/session": {
+      "get": {
+        "summary": "Consultar sesión",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"user": {"oneOf": [{"$ref": "#/components/schemas/User"}, {"type": "null"}]}},
+                  "required": ["user"]
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/auth/demo": {
+      "post": {
+        "summary": "Iniciar sesión de prueba",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"user": {"oneOf": [{"$ref": "#/components/schemas/User"}, {"type": "null"}]}},
+                  "required": ["user"]
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"role": {"type": "string", "enum": ["Usuario", "Entrenador", "Administrativo", "Superadmin"]}},
+                "required": ["role"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Acceder con correo verificado",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"user": {"oneOf": [{"$ref": "#/components/schemas/User"}, {"type": "null"}]}},
+                  "required": ["user"]
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"email": {"type": "string"}, "password": {"type": "string"}},
+                "required": ["email", "password"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/signup": {
+      "post": {
+        "summary": "Solicitar alta",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Aceptado",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"email": {"type": "string"}, "password": {"type": "string", "minLength": 12}, "name": {"type": "string"}, "weight": {"type": "number", "minimum": 20, "maximum": 500}, "waist": {"type": "number", "minimum": 25, "maximum": 400}, "height": {"type": "number", "minimum": 50, "maximum": 300}, "progressConsent": {"const": true}},
+                "required": ["email", "password", "name", "weight", "waist", "height", "progressConsent"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/recover": {
+      "post": {
+        "summary": "Solicitar enlace de recuperación",
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Aceptado",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"email": {"type": "string"}}, "required": ["email"]}}}
+        }
+      }
+    },
+    "/auth/confirm": {
+      "get": {
+        "summary": "Consumir enlace de correo",
+        "security": [],
+        "responses": {
+          "303": {"description": "Redirección"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [
+          {"name": "token_hash", "in": "query", "schema": {"type": "string"}},
+          {"name": "type", "in": "query", "schema": {"enum": ["signup", "email", "recovery"]}}
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Cerrar sesión",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/auth/password": {
+      "post": {
+        "summary": "Cambiar contraseña",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"type": "object", "properties": {"password": {"type": "string", "minLength": 12}}, "required": ["password"]}
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa": {
+      "get": {
+        "summary": "Listar autenticadores",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/auth/mfa/enroll": {
+      "post": {
+        "summary": "Vincular autenticador",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"factorId": {"type": "string", "format": "uuid"}, "secret": {"type": "string"}, "uri": {"type": "string"}},
+                  "required": ["factorId", "secret", "uri"]
+                }
+              }
+            }
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/auth/mfa/verify": {
+      "post": {
+        "summary": "Verificar código TOTP",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"factorId": {"type": "string", "format": "uuid"}, "code": {"type": "string"}},
+                "required": ["factorId", "code"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "Obtener datos del panel según rol",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Correcto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Dashboard"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/slots": {
+      "get": {
+        "summary": "Consultar franjas libres",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Slot"}}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [
+          {"name": "trainerId", "in": "query", "schema": {"type": "string", "format": "uuid"}},
+          {"name": "memberId", "in": "query", "description": "Socio asignado; solo para consultar franjas de una propuesta del entrenador.", "schema": {"type": "string", "format": "uuid"}}
+        ]
+      },
+      "post": {
+        "summary": "Crear franja propia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Creado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Slot"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {"start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}},
+                    "required": ["start", "end"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {"localStart": {"type": "string"}, "minutes": {"type": "integer"}},
+                    "required": ["localStart", "minutes"]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/blackouts": {
+      "post": {
+        "summary": "Registrar excepción del entrenador",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Creado", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "start": {"type": "string", "format": "date-time"},
+                  "end": {"type": "string", "format": "date-time"},
+                  "reason": {"type": "string"}
+                },
+                "required": ["start", "end", "reason"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings": {
+      "post": {
+        "summary": "Solicitar una cita",
+        "description": "Crea una solicitud pendiente de confirmación por el entrenador.",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Creado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"slotId": {"type": "string", "format": "uuid"}, "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}, "required": ["slotId", "start", "end"]}}
+          }
+        }
+      }
+    },
+    "/bookings/proposals": {
+      "post": {
+        "summary": "Proponer una cita a un socio",
+        "description": "El entrenador asignado propone una franja; queda pendiente de confirmación del socio.",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Propuesta creada", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"slotId": {"type": "string", "format": "uuid"}, "memberId": {"type": "string", "format": "uuid"}, "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}, "required": ["slotId", "memberId", "start", "end"]}}
+          }
+        }
+      }
+    },
+    "/bookings/{id}/confirmation": {
+      "patch": {
+        "summary": "Confirmar una solicitud de cita",
+        "description": "Solo puede confirmar la persona destinataria de la solicitud.",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Cita confirmada", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/bookings/{id}": {
+      "patch": {
+        "summary": "Reprogramar reserva",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Correcto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"slotId": {"type": "string", "format": "uuid"}, "start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}, "required": ["slotId", "start", "end"]}}
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancelar reserva o rechazar solicitud pendiente",
+        "description": "El entrenador puede rechazar solicitudes pendientes y el usuario puede rechazar propuestas pendientes. Quien inició una solicitud pendiente puede cancelarla; las citas confirmadas solo las puede cancelar el usuario dentro del plazo de su sede.",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/routines": {
+      "post": {
+        "summary": "Asignar versión de rutina",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Creado", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memberId": {"type": "string", "format": "uuid"},
+                  "title": {"type": "string"},
+                  "level": {"type": "string"},
+                  "objective": {"type": "string"},
+                  "items": {"type": "array", "items": {"$ref": "#/components/schemas/RoutineItem"}}
+                },
+                "required": ["memberId", "title", "level", "objective", "items"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/training": {
+      "post": {
+        "summary": "Registrar una sesión",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Creado", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "routineId": {"type": "string", "format": "uuid"},
+                  "note": {"type": "string"},
+                  "sets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "itemId": {"type": "string", "format": "uuid"},
+                        "reps": {"type": "integer"},
+                        "load": {"type": "number"},
+                        "duration": {"type": "integer"}
+                      },
+                      "required": ["itemId", "reps", "load", "duration"]
+                    }
+                  }
+                },
+                "required": ["routineId", "sets"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/training/{id}": {
+      "delete": {
+        "summary": "Eliminar sesión propia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/progress": {
+      "post": {
+        "summary": "Guardar medida con consentimiento",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Creado", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"weight": {"type": ["number", "null"], "minimum": 20, "maximum": 500}, "waist": {"type": ["number", "null"], "minimum": 25, "maximum": 400}, "height": {"type": ["number", "null"], "minimum": 50, "maximum": 300}},
+                "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/progress/{id}": {
+      "patch": {
+        "summary": "Guardar medida con consentimiento",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"weight": {"type": ["number", "null"], "minimum": 20, "maximum": 500}, "waist": {"type": ["number", "null"], "minimum": 25, "maximum": 400}, "height": {"type": ["number", "null"], "minimum": 50, "maximum": 300}},
+                "required": []
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Eliminar medida propia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/recipes": {
+      "post": {
+        "summary": "Publicar receta editorial",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Correcto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Recipe"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {"type": "string"},
+                  "description": {"type": "string"},
+                  "servings": {"type": "integer"},
+                  "prep": {"type": "integer"},
+                  "cook": {"type": "integer"},
+                  "allergens": {"type": "array", "items": {"type": "string"}},
+                  "ingredients": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {"name": {"type": "string"}, "amount": {"type": "number"}, "unit": {"type": "string"}, "fdcId": {"type": "integer"}},
+                      "required": ["name", "amount", "unit"]
+                    }
+                  },
+                  "steps": {"type": "array", "items": {"type": "string"}}
+                },
+                "required": ["title", "description", "servings", "prep", "cook", "allergens", "ingredients", "steps"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recipes/{id}/preference": {
+      "post": {
+        "summary": "Guardar o valorar receta",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"saved": {"type": "boolean"}, "rating": {"type": "integer"}},
+                "required": ["saved", "rating"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meals/plan": {
+      "post": {
+        "summary": "Crear plan semanal editorial",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "array", "items": {"type": "object", "additionalProperties": true}}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"type": "object", "properties": {"goal": {"enum": ["mantenimiento", "aumento", "reduccion"]}}, "required": ["goal"]}
+            }
+          }
+        }
+      }
+    },
+    "/meals/{id}": {
+      "patch": {
+        "summary": "Cambiar hora de comida",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "properties": {"time": {"type": "string"}}, "required": ["time"]}}}
+        }
+      }
+    },
+    "/notices/{id}/read": {
+      "post": {
+        "summary": "Marcar aviso como leído",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/preferences": {
+      "get": {
+        "summary": "Consultar preferencias",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Correcto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preferences"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      },
+      "patch": {
+        "summary": "Actualizar preferencias y consentimiento",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Correcto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preferences"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preferences"}}}}
+      }
+    },
+    "/stories": {
+      "post": {
+        "summary": "Publicar historia de imagen o vídeo",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "201": {"description": "Creado", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {"media": {"type": "string", "format": "binary"}, "caption": {"type": "string"}},
+                "required": ["media"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stories/{id}/access": {
+      "get": {
+        "summary": "Renovar acceso firmado a historia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/stories/{id}/media": {
+      "get": {
+        "summary": "Leer archivo privado",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Correcto", "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "grant", "in": "query", "schema": {"type": "string"}}
+        ]
+      }
+    },
+    "/stories/{id}": {
+      "delete": {
+        "summary": "Eliminar historia propia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    },
+    "/stories/{id}/report": {
+      "post": {
+        "summary": "Reportar historia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"]}}
+          }
+        }
+      }
+    },
+    "/stories/{id}/moderate": {
+      "patch": {
+        "summary": "Ocultar o restaurar historia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"hidden": {"type": "boolean"}}, "required": ["hidden"]}}
+          }
+        }
+      }
+    },
+    "/billing/checkout": {
+      "post": {
+        "summary": "Abrir Checkout",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"planId": {"type": "string", "format": "uuid"}}, "required": ["planId"]}}
+          }
+        }
+      }
+    },
+    "/billing/return": {
+      "get": {
+        "summary": "Consultar estado verificado de la sesión de pago propia",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [{"name": "sessionId", "in": "query", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Estado", "content": {"application/json": {"schema": {"type": "object", "properties": {"status": {"type": "string"}}}}}},
+          "404": {"$ref": "#/components/responses/Status404"}
+        }
+      }
+    },
+    "/billing/portal": {
+      "post": {
+        "summary": "Abrir portal de cobro propio",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/stripe/webhook": {
+      "post": {
+        "summary": "Verificar y persistir un evento de Stripe",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {
+              "application/json": {"schema": {"type": "object", "properties": {"received": {"type": "boolean"}}, "required": ["received"]}}
+            }
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [{"name": "Stripe-Signature", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}}
+      }
+    },
+    "/privacy/export": {
+      "get": {
+        "summary": "Descargar copia de los datos propios",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/privacy/requests": {
+      "post": {
+        "summary": "Solicitar rectificación o borrado",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "202": {
+            "description": "Aceptado",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"type": {"enum": ["rectification", "erasure"]}, "detail": {"type": "string"}},
+                "required": ["type", "detail"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site": {
+      "patch": {
+        "summary": "Editar datos públicos de la sede",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Correcto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Site"}}}},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {"type": "string"},
+                  "address": {"type": "string"},
+                  "timezone": {"type": "string"},
+                  "currency": {"type": "string"},
+                  "country": {"type": "string"},
+                  "openingHours": {"type": "string"},
+                  "storyHours": {"type": "integer"},
+                  "cancellationHours": {"type": "integer"}
+                },
+                "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/roles": {
+      "patch": {
+        "summary": "Actualizar asignación de rol",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {"type": "string", "format": "uuid"},
+                  "role": {"type": "string", "enum": ["Usuario", "Entrenador", "Administrativo", "Superadmin"]},
+                  "enabled": {"type": "boolean"}
+                },
+                "required": ["userId", "role", "enabled"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assignments": {
+      "post": {
+        "summary": "Vincular socio y entrenador",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {"trainerId": {"type": "string", "format": "uuid"}, "memberId": {"type": "string", "format": "uuid"}},
+                "required": ["trainerId", "memberId"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assignments/{trainerId}/{memberId}": {
+      "delete": {
+        "summary": "Revocar vinculación",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [
+          {"name": "trainerId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "memberId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ]
+      }
+    },
+    "/push/key": {
+      "get": {
+        "summary": "Consultar clave pública VAPID",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/push": {
+      "post": {
+        "summary": "Registrar suscripción push",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {"type": "string"},
+                  "keys": {
+                    "type": "object",
+                    "properties": {"auth": {"type": "string"}, "p256dh": {"type": "string"}},
+                    "required": ["auth", "p256dh"]
+                  }
+                },
+                "required": ["endpoint", "keys"]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Eliminar suscripción push",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Operación completada"},
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"endpoint": {"type": "string"}}, "required": ["endpoint"]}}
+          }
+        }
+      }
+    },
+    "/catalog/exercises": {
+      "get": {
+        "summary": "Consultar equivalentes locales y catálogo wger",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [
+          {"name": "offset", "in": "query", "schema": {"type": "integer"}},
+          {"name": "q", "in": "query", "schema": {"type": "string"}}
+        ]
+      }
+    },
+    "/catalog/foods": {
+      "get": {
+        "summary": "Consultar composición de alimentos",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
+          },
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "parameters": [
+          {"name": "id", "in": "query", "schema": {"type": "integer"}},
+          {"name": "q", "in": "query", "schema": {"type": "string"}}
+        ]
+      }
+    },
+    "/recipes/{id}": {
+      "patch": {
+        "summary": "Actualizar receta de la sede",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "400": {"$ref": "#/components/responses/Status400"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "409": {"$ref": "#/components/responses/Status409"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"},
+          "200": {"description": "Correcto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Recipe"}}}}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}},
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {"type": "apiKey", "in": "cookie", "name": "gym_access"},
+      "demo": {"type": "apiKey", "in": "cookie", "name": "gym_demo"}
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {"type": "string"},
+          "message": {"type": "string"},
+          "fields": {"type": "array", "items": {"type": "string"}},
+          "requestId": {"type": "string"}
+        },
+        "required": ["message"]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "email": {"type": "string"},
+          "role": {"type": "string", "enum": ["Usuario", "Entrenador", "Administrativo", "Superadmin"]},
+          "siteId": {"type": "string", "format": "uuid"},
+          "siteName": {"type": "string"},
+          "mfaRequired": {"type": "boolean"}
+        },
+        "required": ["id", "name", "email", "role", "siteId", "siteName", "mfaRequired"]
+      },
+      "Site": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "address": {"type": "string"},
+          "timezone": {"type": "string"},
+          "currency": {"type": "string"},
+          "country": {"type": "string"},
+          "openingHours": {"type": "string"},
+          "storyHours": {"type": "integer"},
+          "cancellationHours": {"type": "integer"}
+        },
+        "required": ["id", "name", "address", "timezone", "currency", "country", "openingHours", "storyHours", "cancellationHours"]
+      },
+      "Trainer": {
+        "type": "object",
+        "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "specialty": {"type": "string"}},
+        "required": ["id", "name", "specialty"]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "amount": {"type": "integer"},
+          "currency": {"type": "string"},
+          "interval": {"enum": ["month", "year", "once"]}
+        },
+        "required": ["id", "name", "amount", "currency", "interval"]
+      },
+      "Slot": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "siteId": {"type": "string", "format": "uuid"},
+          "trainerId": {"type": "string", "format": "uuid"},
+          "start": {"type": "string", "format": "date-time"},
+          "end": {"type": "string", "format": "date-time"},
+          "occupied": {"type": "array", "items": {"type": "object", "properties": {"start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}, "status": {"enum": ["pending_trainer", "pending_member", "confirmed", "cancelled"]}}, "required": ["start", "end", "status"]}},
+          "blocked": {"type": "array", "items": {"type": "object", "properties": {"start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}, "required": ["start", "end"]}}
+        },
+        "required": ["id", "siteId", "trainerId", "start", "end"]
+      },
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "trainerId": {"type": "string", "format": "uuid"},
+          "trainerName": {"type": "string"},
+          "memberName": {"type": "string"},
+          "start": {"type": "string", "format": "date-time"},
+          "end": {"type": "string", "format": "date-time"},
+          "status": {"enum": ["pending_trainer", "pending_member", "confirmed", "cancelled"]}
+        },
+        "required": ["id", "trainerId", "trainerName", "memberName", "start", "end", "status"]
+      },
+      "Notice": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "title": {"type": "string"},
+          "body": {"type": "string"},
+          "at": {"type": "string", "format": "date-time"},
+          "read": {"type": "boolean"},
+          "bookingId": {"type": "string", "format": "uuid", "description": "Cita asociada a un aviso de solicitud o propuesta."}
+        },
+        "required": ["id", "title", "body", "at", "read"]
+      },
+      "RoutineItem": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "sets": {"type": "integer"},
+          "reps": {"type": "integer"},
+          "rest": {"type": "integer"},
+          "instructions": {"type": "string"},
+          "alternative": {"type": "string"},
+          "duration": {"type": "integer"},
+          "effort": {"type": "integer"}
+        },
+        "required": ["name", "sets", "reps", "rest", "instructions", "alternative"]
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "meals": {"type": "boolean"},
+          "email": {"type": "boolean"},
+          "push": {"type": "boolean"},
+          "progress": {"type": "boolean"}
+        },
+        "required": []
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "amount": {"type": "integer"},
+          "currency": {"type": "string"},
+          "status": {"type": "string"},
+          "at": {"type": "string", "format": "date-time"},
+          "receipt": {"type": "string", "format": "uri"}
+        },
+        "required": ["id", "amount", "currency", "status", "at"]
+      },
+      "Story": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "at": {"type": "string", "format": "date-time"},
+          "authorId": {"type": "string", "format": "uuid"},
+          "author": {"type": "string"},
+          "caption": {"type": "string"},
+          "expiresAt": {"type": "string", "format": "date-time"},
+          "kind": {"enum": ["image", "video"]},
+          "mine": {"type": "boolean"},
+          "hidden": {"type": "boolean"},
+          "mediaUrl": {"type": "string"}
+        },
+        "required": ["id", "at", "authorId", "author", "caption", "expiresAt", "kind", "mine", "hidden", "mediaUrl"]
+      },
+      "Recipe": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "title": {"type": "string"},
+          "description": {"type": "string"},
+          "servings": {"type": "integer"},
+          "prep": {"type": "integer"},
+          "cook": {"type": "integer"},
+          "kcal": {"type": "number"},
+          "protein": {"type": "number"},
+          "carbs": {"type": "number"},
+          "fat": {"type": "number"},
+          "image": {"type": "string"},
+          "allergens": {"type": "array", "items": {"type": "string"}},
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"name": {"type": "string"}, "amount": {"type": "number"}, "unit": {"type": "string"}, "fdcId": {"type": "integer"}},
+              "required": ["name", "amount", "unit"]
+            }
+          },
+          "steps": {"type": "array", "items": {"type": "string"}},
+          "stepsMedia": {"type": "array", "items": {"type": "string"}},
+          "saved": {"type": "boolean"},
+          "rating": {"type": "integer"}
+        },
+        "required": ["id", "title", "description", "servings", "ingredients", "steps", "saved", "rating"]
+      },
+      "Dashboard": {
+        "type": "object",
+        "properties": {
+          "site": {"$ref": "#/components/schemas/Site"},
+          "trainers": {"type": "array", "items": {"$ref": "#/components/schemas/Trainer"}},
+          "plans": {"type": "array", "items": {"$ref": "#/components/schemas/Plan"}},
+          "bookings": {"type": "array", "items": {"$ref": "#/components/schemas/Booking"}},
+          "routine": {"oneOf": [{"type": "object", "additionalProperties": true}, {"type": "null"}]},
+          "routines": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "recipes": {"type": "array", "items": {"$ref": "#/components/schemas/Recipe"}},
+          "meals": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "notices": {"type": "array", "items": {"$ref": "#/components/schemas/Notice"}},
+          "stories": {"type": "array", "items": {"$ref": "#/components/schemas/Story"}},
+          "membership": {"oneOf": [{"type": "object", "additionalProperties": true}, {"type": "null"}]},
+          "payments": {"type": "array", "items": {"$ref": "#/components/schemas/Payment"}},
+          "invoices": {"type": "array", "items": {"$ref": "#/components/schemas/Payment"}},
+          "progress": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "sessions": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "members": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "users": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "audit": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "reports": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "members": {"type": "integer"},
+              "bookings": {"type": "integer"},
+              "income": {"type": "integer"},
+              "pending": {"type": "integer"}
+            },
+            "required": ["members", "bookings", "income", "pending"]
+          }
+        },
+        "required": [
+          "site",
+          "trainers",
+          "plans",
+          "bookings",
+          "routine",
+          "routines",
+          "recipes",
+          "meals",
+          "notices",
+          "stories",
+          "membership",
+          "payments",
+          "invoices",
+          "progress",
+          "sessions",
+          "members",
+          "users",
+          "audit",
+          "reports",
+          "metrics"
+        ]
+      }
+    },
+    "responses": {
+      "Status400": {
+        "description": "Solicitud incorrecta",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Status401": {"description": "Sesión requerida", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status403": {
+        "description": "Operación restringida",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Status404": {
+        "description": "Recurso fuera de alcance o inexistente",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Status409": {"description": "Conflicto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Status422": {
+        "description": "Datos fuera del contrato",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Status429": {
+        "description": "Límite de frecuencia",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Status503": {
+        "description": "Servicio temporalmente no disponible",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      }
+    }
+  }
+}

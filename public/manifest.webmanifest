@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "App-Gym",
+  "short_name": "App-Gym",
+  "description": "Tu gimnasio, tus entrenamientos y tu progreso.",
+  "lang": "es-ES",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#087568",
+  "background_color": "#F5F7F9",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

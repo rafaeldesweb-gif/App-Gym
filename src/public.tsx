@@ -1,0 +1,158 @@
+import { ArrowDown, ArrowRight, CalendarDays, Clock3, Dumbbell, MapPin, Menu, UsersRound, X } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { formatMoney, messageOf, write } from './api';
+import { HomeStories } from './community';
+import { type PublicData, type Role, type User, roles } from './types';
+import { Brand, Feedback, TextLink } from './ui';
+
+function Hours({ hours }: { hours?: PublicData['site']['openingHours'] }) {
+  if (!hours) return <p>Horario por confirmar.</p>;
+  if (typeof hours === 'string') return <p className="preserve-lines">{hours}</p>;
+  if (Array.isArray(hours)) return <ul className="plain-list">{hours.map(item => <li key={item}>{item}</li>)}</ul>;
+  return <dl className="hours-list">{Object.entries(hours).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
+}
+export function Landing({ data, user }: { data?: PublicData; user: User | null }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [videoOpen,setVideoOpen]=useState(false);
+  const access = user ? '/app' : '/acceso';
+  const siteName = data?.site?.name ?? 'App-Gym';
+  const editorial=data?.site?.editorial;
+  const hero=editorial?.hero??(data?.demo?'/media/gym-hero.webp':undefined);
+  const training=editorial?.training??(data?.demo?'/media/gym-training.webp':undefined);
+  const coaching=editorial?.coaching??(data?.demo?'/media/gym-coaching.webp':undefined);
+  const video=editorial?.video??(data?.demo?'/media/gym-demo.mp4':undefined);
+  const captions=editorial?.captions??(data?.demo?'/media/gym-demo.es.vtt':undefined);
+  return (
+    <div className="public-page">
+      <a className="skip-link" href="#contenido" tabIndex={0}>Saltar al contenido</a>
+      <header className="public-header">
+        <div className="public-header-inner">
+          <Brand />
+          <button type="button" className="icon-button public-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="public-nav">{menuOpen ? <X size={25} /> : <Menu size={25} />}</button>
+          <nav className={`public-nav${menuOpen ? ' public-nav--open' : ''}`} id="public-nav" aria-label="Navegación principal" onClick={() => setMenuOpen(false)}>
+            <a href="#el-centro">El centro</a><a href="#entrenadores">Entrenadores</a><a href="#tarifas">Tarifas</a><a href="#ubicacion">Ubicación</a>
+          </nav>
+          <a className="button button--primary header-access" href={access}>{user ? 'Mi panel' : 'Mi cuenta'}<ArrowRight size={17} aria-hidden="true" /></a>
+        </div>
+      </header>
+      <main id="contenido">
+        <section className="hero" aria-labelledby="hero-title">
+          {hero && <img className="hero-image" src={hero} alt="" fetchPriority="high" width="1536" height="1024" />}
+          <div className="hero-inner wrap">
+            <div className="hero-content">
+              <p className="hero-location"><MapPin size={16} aria-hidden="true" />{siteName}</p>
+              <h1 id="hero-title">Entrena a<br />tu ritmo.</h1>
+              <p>Un espacio para moverte, ganar fuerza y seguir tu progreso, con un equipo que te acompaña.</p>
+              <div className="actions"><a className="button button--lime" href={user ? '/app/reservas' : '/acceso'}>Reserva un entrenamiento<ArrowRight size={17} aria-hidden="true" /></a><a className="button button--glass" href="#el-centro">Conoce el gimnasio<ArrowDown size={16} aria-hidden="true" /></a></div>
+            </div>
+            {data?.demo && <small className="hero-caption">Imagen de demostración generada con IA</small>}
+          </div>
+        </section>
+        <div className="wrap">
+          <HomeStories user={user} />
+          <section className="public-overview" aria-label="Servicios principales">
+            <div><Dumbbell size={23} aria-hidden="true" /><h2>Sala de entrenamiento</h2><p>Equipamiento para fuerza, movilidad y resistencia.</p></div>
+            <div><UsersRound size={23} aria-hidden="true" /><h2>Entrenamiento personal</h2><p>Reserva una sesión y adapta tu rutina con un entrenador.</p></div>
+            <div><CalendarDays size={23} aria-hidden="true" /><h2>Planifica tu semana</h2><p>Consulta tus citas, tus rutinas y tus recetas en un mismo lugar.</p></div>
+          </section>
+          <section className="public-block public-split" id="el-centro">
+            <div className="public-copy"><h2>Tu espacio para moverte.</h2><p>Entrena por tu cuenta o reserva una sesión con un profesional. Desde tu cuenta puedes ver tu rutina, llevar un registro de tus entrenamientos y organizar tus próximas visitas.</p><TextLink href={access}>{user ? 'Abre tu panel' : 'Accede a tu cuenta'}</TextLink></div>
+            {training && <figure className="public-media"><img src={training} alt={editorial?.trainingAlt??"Sala de entrenamiento de demostración con bancos y equipo de fuerza"} loading="lazy" width="1536" height="1024" />{data?.demo&&<figcaption>Imagen de demostración generada con IA</figcaption>}</figure>}
+          </section>
+          <section className="public-block public-split public-split--media-first" id="entrenadores">
+            {coaching && <figure className="public-media"><img src={coaching} alt={editorial?.coachingAlt??"Escena de demostración de una sesión de entrenamiento guiado"} loading="lazy" width="1536" height="1024" />{data?.demo&&<figcaption>Imagen de demostración generada con IA</figcaption>}</figure>}
+            <div className="public-copy"><h2>El equipo que te acompaña.</h2><p>Elige quién te guía y encuentra una hora que encaje contigo.</p>{data?.trainers.length ? <ul className="public-trainers plain-list">{data.trainers.map(trainer => <li key={trainer.id}><strong>{trainer.name}</strong><span>{trainer.specialty}</span></li>)}</ul> : <p>Consulta con el centro las próximas incorporaciones al equipo.</p>}<TextLink href={user ? '/app/reservas' : access}>Consultar disponibilidad</TextLink></div>
+          </section>
+          {video && <section className="public-block public-split" aria-labelledby="video-title"><div className="public-copy"><h2 id="video-title">Un vistazo al centro.</h2><p>Conoce los espacios de entrenamiento en vídeo.</p><details><summary>Leer la descripción del vídeo</summary><p>{editorial?.transcript??"El vídeo recorre una sala de gimnasio de demostración y muestra material de fuerza, el espacio de entrenamiento y una sesión guiada."}</p></details></div><figure className="public-media">{videoOpen?<video controls playsInline preload="none" poster={training} aria-label="Recorrido por el gimnasio"><source src={video} type={video.endsWith('.webm')?'video/webm':'video/mp4'} />{captions&&<track default kind="captions" src={captions} srcLang="es" label="Español" />}Tu navegador no puede reproducir el vídeo. Puedes leer su descripción al lado.</video>:<button className="video-poster" type="button" onClick={()=>setVideoOpen(true)}>{training&&<img src={training} alt="" loading="lazy"/>}<span>Abrir vídeo del gimnasio</span></button>}{data?.demo&&<figcaption>Vídeo de demostración con imágenes generadas con IA</figcaption>}</figure></section>}
+          <section className="public-block" id="tarifas"><div className="public-copy"><h2>Cuotas del gimnasio.</h2><p>Consulta los planes en vigor y gestiona tu cuota desde tu cuenta.</p></div>{data?.plans.length ? <div className="public-rates">{data.plans.map(plan => <article key={plan.id}><h3>{plan.name}</h3><p><strong>{formatMoney(plan.amount, plan.currency)}</strong> {intervalLabel(plan.interval)}</p><TextLink href={user ? '/app/cuotas' : '/acceso'}>Ver opción</TextLink></article>)}</div> : <p>Consulta con el centro las cuotas disponibles.</p>}</section>
+          <section className="visit public-block" id="ubicacion"><div className="public-copy"><h2>Ven a conocernos.</h2><p>Consulta la dirección y el horario de {siteName} antes de tu visita.</p></div><div><div className="visit-item"><MapPin size={21} aria-hidden="true" /><div><h3>Dirección</h3><p>{data?.site?.address || 'Dirección por confirmar.'}</p></div></div><div className="visit-item"><Clock3 size={21} aria-hidden="true" /><div><h3>Horario</h3><Hours hours={data?.site?.openingHours} /></div></div></div></section>
+        </div>
+      </main>
+      <Footer demo={data?.demo} />
+    </div>
+  );
+}
+
+export function intervalLabel(interval: string) {
+  return ({ month: 'al mes', year: 'al año', week: 'a la semana', one_time: 'pago único', once: 'pago único' } as Record<string, string>)[interval] ?? interval;
+}
+
+function Footer({ demo }: { demo?: boolean }) {
+  return <footer className="public-footer"><div className="wrap"><Brand inverse /><div><a href="/#ubicacion">Visítanos</a><a href="/privacidad">Privacidad</a>{demo && <span>Centro y datos ficticios de demostración</span>}</div></div></footer>;
+}
+
+export function Privacy() {
+  return <div className="public-page privacy-page"><header className="public-header"><div className="public-header-inner"><Brand /><TextLink back href="/">Volver al inicio</TextLink></div></header><main className="wrap public-block"><div className="public-copy"><h1>Privacidad en App-Gym</h1><p>App-Gym usa tus datos de cuenta para darte acceso a los servicios del centro. En tu cuenta puedes gestionar tus avisos y el seguimiento de tus medidas, descargar tus datos o solicitar una rectificación o un borrado.</p></div><section><h2>Tu actividad y tus medidas</h2><p>Durante el registro se solicitan peso, cintura y altura con tu autorización para iniciar tu seguimiento. Después puedes añadir, consultar o borrar medidas y retirar la autorización desde los ajustes de tu cuenta.</p></section><section><h2>Historias del centro</h2><p>Las historias se comparten con cuentas autorizadas de la sede. Puedes eliminar tu contenido o reportar una publicación.</p></section><section><h2>Pagos y solicitudes</h2><p>El proveedor de pagos gestiona tus datos de tarjeta. El centro conserva los registros de facturación durante el plazo que le corresponda. Usa los ajustes de tu cuenta para gestionar tus solicitudes de privacidad.</p><TextLink href="/app/ajustes">Abrir ajustes de privacidad</TextLink></section></main><Footer /></div>;
+}
+
+type AccessMode = 'login' | 'signup' | 'reset';
+
+export function Access({ demo, onSession, initialMessage }: { demo?: boolean; onSession: () => Promise<boolean>; initialMessage?: string }) {
+  const [mode, setMode] = useState<AccessMode>('login');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(initialMessage ?? '');
+
+  function choose(next: AccessMode) {
+    setMode(next);
+    setError('');
+    setResult('');
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(mode);
+    setResult('');
+    setError('');
+    try {
+      const email = String(form.get('email')).trim();
+      if (mode === 'reset') {
+        await write('/auth/recover', { email });
+        setResult('Si tu correo está registrado, recibirás un enlace para recuperar la cuenta.');
+      } else {
+        const password = String(form.get('password'));
+        const signup = mode === 'signup' ? { email, password, name: String(form.get('name')).trim(), weight: Number(form.get('weight')), waist: Number(form.get('waist')), height: Number(form.get('height')), progressConsent: form.get('progressConsent') === 'on' } : { email, password };
+        await write(`/auth/${mode}`, signup);
+        if (!(await onSession()) && mode === 'signup') setResult('Revisa tu correo para confirmar tu cuenta antes de acceder.');
+      }
+    } catch (issue) { setError(messageOf(issue)); }
+    finally { setBusy(''); }
+  }
+
+  async function enterDemo(role: Role) {
+    setBusy(role);
+    setResult('');
+    setError('');
+    try {
+      await write('/auth/demo', { role });
+      if (!(await onSession())) setError('La sesión de demostración no está disponible.');
+    } catch (issue) { setError(messageOf(issue)); }
+    finally { setBusy(''); }
+  }
+
+  return (
+    <main className="access-page" id="contenido">
+      <aside className="access-image" aria-hidden="true">{demo && <img src="/media/gym-coaching.webp" width="1536" height="1024" alt="" />}</aside>
+      <div className="access-main"><div className="access-inner"><Brand /><TextLink back href="/">Volver al gimnasio</TextLink>
+        <h1>{mode === 'signup' ? 'Crea tu cuenta' : mode === 'reset' ? 'Recupera tu cuenta' : 'Accede a tu cuenta'}</h1>
+        <p>{mode === 'signup' ? 'Reserva entrenamientos y sigue tu progreso desde App-Gym.' : mode === 'reset' ? 'Introduce el correo de tu cuenta para recibir un enlace.' : 'Tus rutinas, reservas y avisos en un mismo lugar.'}</p>
+        <form className="form" key={mode} onSubmit={submit}>
+          {mode === 'signup' && <label>Nombre<input name="name" autoComplete="name" required maxLength={80} /></label>}
+          <label>Correo electrónico<input name="email" type="email" autoComplete="email" spellCheck={false} required maxLength={254} aria-describedby={error ? 'access-error' : undefined} /></label>
+          {mode !== 'reset' && <label>Contraseña<input name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={mode === 'signup' ? 12 : undefined} maxLength={128} aria-describedby={error ? 'access-error' : undefined} /></label>}
+          {mode === 'signup' && <>
+            <fieldset className="edit-group"><legend>Medidas personales</legend><div className="field-grid"><label>Peso (kg)<input name="weight" type="number" min="20" max="500" step="0.1" required /></label><label>Cintura (cm)<input name="waist" type="number" min="25" max="400" step="0.1" required /></label><label>Altura (cm)<input name="height" type="number" min="50" max="300" step="0.1" required /></label></div></fieldset>
+            <label className="check"><input name="progressConsent" type="checkbox" required />Acepto registrar estas medidas para consultar mi progreso. Podré retirarlas desde los ajustes.</label>
+          </>}
+          {mode === 'signup' && <p className="fine-print">Consulta cómo tratamos tus datos en la <a href="/privacidad">información de privacidad</a>.</p>}
+          {error && <div id="access-error"><Feedback text={error} error /></div>}<Feedback text={result} />
+          <button className="button button--primary" disabled={!!busy}>{busy === mode ? 'Enviando…' : mode === 'signup' ? 'Crear cuenta' : mode === 'reset' ? 'Enviar enlace' : 'Acceder'}</button>
+        </form>
+        <div className="access-links">{mode === 'login' ? <><button type="button" className="link-button" onClick={() => choose('signup')}>Crear una cuenta</button><button type="button" className="link-button" onClick={() => choose('reset')}>He olvidado mi contraseña</button></> : <button type="button" className="link-button" onClick={() => choose('login')}>Volver al acceso</button>}</div>
+        {demo && <section className="demo-login" aria-labelledby="demo-title"><h2 id="demo-title">Acceso de demostración</h2><p>Prueba el panel de cada rol con datos ficticios.</p><div className="demo-roles">{roles.map(role => <button key={role} type="button" className="button button--outline" onClick={() => void enterDemo(role)} disabled={!!busy}>{busy === role ? 'Accediendo…' : role}</button>)}</div></section>}
+      </div></div>
+    </main>
+  );
+}
+

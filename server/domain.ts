@@ -1,0 +1,505 @@
+import {randomUUID} from 'node:crypto';
+import {Router} from 'express';
+import type {Request,Response} from 'express';
+import {z} from 'zod';
+import {Temporal} from '@js-temporal/polyfill';
+import type {Auth} from './auth.ts';
+import {ApiError,conflict,forbidden,id,iso,missing,scopedUser,text,uuidParam} from './http.ts';
+import {audit,defaults,enqueue,notify,now,nutrition,roles} from './model.ts';
+import type {Booking,Recipe,Role,State,User} from './model.ts';
+import type {Store} from './store.ts';
+
+const editorialPath=z.string().regex(/^\/media\/editorial\/[a-z0-9][a-z0-9-]{0,80}\.(?:webp|jpg|png)$/);
+const optionalMedia=(extensions:string)=>z.string().regex(new RegExp(`^/media/editorial/[a-z0-9][a-z0-9-]{0,80}\\.(?:${extensions})$`)).optional();
+const editorial=z.strictObject({hero:editorialPath.optional(),training:editorialPath.optional(),trainingAlt:text(240).optional(),coaching:editorialPath.optional(),coachingAlt:text(240).optional(),video:optionalMedia('mp4|webm'),captions:optionalMedia('vtt'),transcript:text(1800).optional()}).refine(value=>(!value.training||value.trainingAlt)&&(!value.coaching||value.coachingAlt)&&(!value.video||value.captions&&value.transcript));
+const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const time=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const validZone=z.string().max(80).refine(value=>{
+  try {new Intl.DateTimeFormat('es-ES',{timeZone:value});return true;} catch {return false;}
+});
+export const activePlan=(plan:State['plans'][number],siteId:string,date=now())=>plan.published&&plan.siteId===siteId&&(!plan.validFrom||plan.validFrom<=date)&&(!plan.validUntil||plan.validUntil>date);
+const planView=(plan:State['plans'][number])=>({id:plan.id,name:plan.name,amount:plan.amount,currency:plan.currency,interval:plan.interval});
+const trainers=(state:State,siteId:string)=>state.users.filter(user=>user.enabled&&user.siteId===siteId&&user.role==='Entrenador').map(({id,name,specialty})=>({id,name,specialty:specialty??'Entrenamiento personal'}));
+const memberName=(state:State,userId:string)=>state.users.find(user=>user.id===userId)?.name??'Socio';
+const bookingView=(state:State,booking:Booking)=>({
+  id:booking.id,trainerId:booking.trainerId,start:booking.start,end:booking.end,status:booking.status,
+  trainerName:memberName(state,booking.trainerId),memberName:memberName(state,booking.userId),
+});
+function overlaps(first:{start:string;end:string},second:{start:string;end:string}) {
+  return first.start<second.end && second.start<first.end;
+}
+function slotFor(state:State,user:User,slotId:string,interval:{start:string;end:string},bookingId?:string,memberId=user.id) {
+  const slot=state.slots.find(slot=>slot.id===slotId&&slot.siteId===user.siteId&&slot.end>now());
+  if(!slot) throw missing();
+  const site=state.sites.find(site=>site.id===slot.siteId);
+  if(!site) throw missing();
+  const trainer=state.users.find(trainer=>trainer.id===slot.trainerId&&trainer.enabled&&trainer.role==='Entrenador'&&trainer.siteId===user.siteId);
+  if(!trainer) throw missing();
+  const duration=(Date.parse(interval.end)-Date.parse(interval.start))/60_000;
+  const startMinute=Temporal.Instant.from(interval.start).toZonedDateTimeISO(site.timezone).minute;
+  if(!Number.isFinite(duration)||interval.start>=interval.end||interval.start<=now()||interval.start<slot.start||interval.end>slot.end||duration<15||duration>180||duration%15!==0||startMinute!==0) {
+    throw new ApiError(422,'El horario solicitado no cabe en la disponibilidad publicada');
+  }
+  if(state.blackouts.some(block=>block.trainerId===slot.trainerId&&overlaps(block,interval))) throw conflict('Ese horario no está disponible');
+  if(state.bookings.some(booking=>booking.id!==bookingId&&booking.status!=='cancelled'&&overlaps(booking,interval)&&(booking.trainerId===slot.trainerId||booking.userId===memberId))) {
+    throw conflict('Ese horario ya está reservado');
+  }
+  return slot;
+}
+function noticeBooking(state:State,booking:Booking,action:string) {
+  const key=`booking:${booking.id}:${action}:${booking.start}`;
+  for(const uid of [booking.userId,booking.trainerId]) {
+    notify(state,uid,key,action,'Consulta la agenda para ver los detalles de la cita.');
+    if (booking.status==='confirmed') {
+      enqueue(state,`reminder:${booking.id}:${uid}:${booking.start}`,'booking-reminder',{id:booking.id,userId:uid,start:booking.start},Math.max(Date.now(),Date.parse(booking.start)-3_600_000));
+    }
+  }
+}
+function noticeBookingRequest(state:State,booking:Booking,requester:'Usuario'|'Entrenador') {
+  const requesterId=requester==='Usuario'?booking.userId:booking.trainerId;
+  const recipientId=requester==='Usuario'?booking.trainerId:booking.userId;
+  const key=`booking:${booking.id}:request:${booking.start}`;
+  notify(state,recipientId,key,requester==='Usuario'?'Nueva solicitud de cita':'Nueva propuesta de cita',
+    requester==='Usuario'?'Confirma o rechaza esta cita desde este aviso.':'Tu entrenador te propone una cita. Confirma o cancela desde tu agenda.',booking.id);
+  notify(state,requesterId,key,requester==='Usuario'?'Solicitud de cita enviada':'Propuesta de cita enviada','La otra persona debe confirmar la cita.',booking.id);
+}
+
+export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,userId:string,expiry:string)=>string) {
+  const router=Router();
+  async function change<T>(req:Request,res:Response,allowed:Role[]|undefined,fn:(state:State,user:User)=>T) {
+    const {user,current}=await auth.access(req,res);
+    return store.mutate(state=>{
+      const actor=scopedUser(state,user.id,allowed);
+      if(actor.role!=='Usuario'&&!current.assured) throw forbidden();
+      return fn(state,actor);
+    });
+  }
+  router.get('/public',async(req,res)=>{
+    const state=await store.read();
+    const siteId=z.uuid().optional().parse(req.query.siteId);
+    const site=siteId?state.sites.find(site=>site.id===siteId):state.sites[0];
+    res.json({demo:state.demo,site:site??null,trainers:site?trainers(state,site.id):[],plans:site?state.plans.filter(plan=>activePlan(plan,site.id)).map(planView):[]});
+  });
+  router.get('/dashboard',async(_req,res)=>{
+    const {state,user,site}=await auth.access(_req,res);
+    const timestamp=now();
+    const siteId=site.id;
+    const isMember=user.role==='Usuario';
+    const isTrainer=user.role==='Entrenador';
+    const staff=!isMember&&!isTrainer;
+    const owns=(entry:{userId:string})=>entry.userId===user.id;
+    const inScope=(entry:{siteId:string})=>entry.siteId===siteId;
+    const membership=state.memberships.find(entry=>owns(entry)&&inScope(entry));
+    const bookings=state.bookings.filter(booking=>inScope(booking)&&(staff||booking.userId===user.id||booking.trainerId===user.id));
+    const members=state.users.filter(entry=>entry.enabled&&inScope(entry)&&entry.role==='Usuario');
+    const routine=state.routines.filter(entry=>inScope(entry)&&entry.memberId===user.id).sort((a,b)=>b.at.localeCompare(a.at))[0]??null;
+    const storyScope=state.stories.filter(story=>inScope(story)&&!story.deleted&&story.expiresAt>timestamp&&(!story.hidden||user.role==='Superadmin'));
+    const payments=state.payments.filter(entry=>inScope(entry)&&(staff||owns(entry)));
+    const invoices=state.invoices.filter(entry=>inScope(entry)&&(staff||owns(entry)));
+    const activeBookings=bookings.filter(entry=>entry.status==='confirmed');
+    const definitions=state.preferences[user.id]??defaults;
+    res.json({
+      site,trainers:trainers(state,siteId),plans:state.plans.filter(plan=>activePlan(plan,siteId)).map(planView),
+      bookings:bookings.map(booking=>bookingView(state,booking)),routine,
+      routines:isTrainer?state.routines.filter(entry=>inScope(entry)&&entry.trainerId===user.id):[],
+      recipes:state.recipes.filter(inScope).map(recipe=>({...recipe,nutritionSource:recipe.source,...(state.recipePreferences[`${user.id}:${recipe.id}`]??{saved:false,rating:0})})),
+      meals:state.meals.filter(owns), notices:state.notices.filter(owns).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,100).map(({id,title,body,at,read,bookingId})=>({id,title,body,at,read,...(bookingId?{bookingId}:{})})),
+      stories:storyScope.map(story=>({id:story.id,at:story.at,authorId:story.userId,author:memberName(state,story.userId),caption:story.caption,expiresAt:story.expiresAt,kind:story.kind,mine:owns(story),hidden:story.hidden,mediaUrl:`/api/v1/stories/${story.id}/media?grant=${encodeURIComponent(storyToken(story.id,user.id,story.expiresAt))}`})),
+      membership:membership?{status:membership.status,planId:membership.planId,renewal:membership.renewal}:null,
+      payments:payments.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,currency,status,at,receipt})=>({id,amount,currency,status,at,receipt})),
+      invoices:invoices.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,paid,currency,status,at,receipt})=>({id,amount,paid,currency,status,at,receipt})),
+      progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns),
+      members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(({id,name})=>({id,name})),
+      users:user.role==='Superadmin'?state.users.filter(inScope).map(({id,name,role,enabled})=>({id,name,role,enabled})):[],
+      reports:user.role==='Superadmin'?state.reports.filter(report=>storyScope.some(story=>story.id===report.storyId)).map(({id,storyId,reason})=>({id,storyId,reason})):[],
+      audit:user.role==='Superadmin'?state.audit.filter(inScope).slice(-30).reverse().map(({id,action,at})=>({id,action,at})):[],
+      metrics:{
+        members:staff?members.length:0,
+        bookings:activeBookings.length,
+        income:staff?payments.filter(entry=>entry.currency===site.currency&&['paid','partially_refunded'].includes(entry.status)).reduce((sum,entry)=>sum+entry.amount,0):0,
+        pending:staff?invoices.filter(entry=>entry.currency===site.currency&&entry.status==='open').reduce((sum,entry)=>sum+Math.max(0,entry.amount-entry.paid),0):0,
+      },
+    });
+  });
+  router.get('/slots',async(req,res)=>{
+    const {state,user}=await auth.access(req,res);
+    const trainerId=z.uuid().optional().parse(req.query.trainerId);
+    const memberId=z.uuid().optional().parse(req.query.memberId);
+    if(user.role==='Entrenador'&&trainerId&&trainerId!==user.id) throw missing();
+    if(memberId&&user.role!=='Entrenador') throw forbidden();
+    if(memberId&&(!state.users.some(member=>member.id===memberId&&member.siteId===user.siteId&&member.enabled&&member.role==='Usuario')||
+      !state.assignments.some(link=>link.siteId===user.siteId&&link.trainerId===user.id&&link.memberId===memberId))) throw missing();
+    const targetTrainerId=user.role==='Entrenador'?user.id:trainerId;
+    const slots=state.slots.filter(slot=>slot.siteId===user.siteId&&slot.end>now()&&(!targetTrainerId||slot.trainerId===targetTrainerId)&&
+      state.users.some(trainer=>trainer.id===slot.trainerId&&trainer.enabled&&trainer.role==='Entrenador'));
+    res.json(slots.sort((a,b)=>a.start.localeCompare(b.start)).map(slot=>({
+      ...slot,
+      occupied:state.bookings.filter(booking=>booking.slotId===slot.id&&booking.status!=='cancelled').map(({start,end,status})=>({start,end,status})),
+      blocked:state.blackouts.filter(block=>block.trainerId===slot.trainerId&&overlaps(block,slot)).map(({start,end})=>({start,end})),
+    })));
+  });
+  const slotInput=z.union([
+    z.strictObject({start:iso,end:iso}),
+    z.strictObject({localStart:z.string().regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/),minutes:z.number().int().min(15).max(24*60).refine(value=>value%15===0)}),
+  ]);
+  router.post('/slots',async(req,res)=>{
+    const body=slotInput.parse(req.body);
+    const slot=await change(req,res,['Entrenador'],(state,actor)=>{
+      const site=state.sites.find(site=>site.id===actor.siteId);
+      if(!site) throw missing();
+      let interval:{start:string;end:string};
+      try {
+        if('start' in body) {
+          interval={start:body.start,end:body.end};
+        } else {
+          const startLocal=Temporal.PlainDateTime.from(`${body.localStart}:00`);
+          const endLocal=startLocal.add({minutes:body.minutes});
+          interval={
+            start:startLocal.toZonedDateTime(site.timezone,{disambiguation:'reject'}).toInstant().toString(),
+            end:endLocal.toZonedDateTime(site.timezone,{disambiguation:'reject'}).toInstant().toString(),
+          };
+        }
+      } catch {
+        throw new ApiError(422,'La hora local no existe o es ambigua por el cambio horario');
+      }
+      const duration=(Date.parse(interval.end)-Date.parse(interval.start))/60_000;
+      if(!Number.isFinite(duration)||interval.start>=interval.end||interval.start<=now()||duration<15||duration>24*60||duration%15!==0||
+        Date.parse(interval.start)>Date.now()+180*86_400_000) {
+        throw new ApiError(422,'La franja debe ser futura, durar entre 15 minutos y 24 horas y estar dentro de los próximos 180 días');
+      }
+      if(state.slots.some(existing=>existing.trainerId===actor.id&&overlaps(existing,interval))||
+        state.blackouts.some(block=>block.trainerId===actor.id&&overlaps(block,interval))) throw conflict('Una de las franjas se superpone con tu disponibilidad');
+      const created={id:randomUUID(),siteId:actor.siteId,trainerId:actor.id,...interval};
+      state.slots.push(created);
+      return created;
+    });
+    res.status(201).json(slot);
+  });
+  router.post('/blackouts',async(req,res)=>{
+    const body=z.strictObject({start:iso,end:iso,reason:text(140)}).parse(req.body);
+    if(body.start>=body.end||body.end<=now()) throw new ApiError(422,'Revisa el intervalo');
+    const item=await change(req,res,['Entrenador'],(state,actor)=>{
+      if(state.bookings.some(booking=>booking.trainerId===actor.id&&booking.status!=='cancelled'&&overlaps(booking,body))) throw conflict('Primero resuelve las citas que coinciden');
+      const blackout={...body,id:randomUUID(),trainerId:actor.id,siteId:actor.siteId};
+      state.blackouts.push(blackout);
+      return blackout;
+    });
+    res.status(201).json(item);
+  });
+  router.post('/bookings',async(req,res)=>{
+    const body=z.strictObject({slotId:id,start:iso,end:iso}).parse(req.body);
+    const item=await change(req,res,['Usuario'],(state,user)=>{
+      const interval={start:body.start,end:body.end};
+      const slot=slotFor(state,user,body.slotId,interval);
+      const booking:Booking={...interval,id:randomUUID(),slotId:slot.id,trainerId:slot.trainerId,siteId:slot.siteId,userId:user.id,status:'pending_trainer'};
+      state.bookings.push(booking);
+      noticeBookingRequest(state,booking,'Usuario');
+      return bookingView(state,booking);
+    });
+    res.status(201).json(item);
+  });
+  router.post('/bookings/proposals',async(req,res)=>{
+    const body=z.strictObject({slotId:id,memberId:id,start:iso,end:iso}).parse(req.body);
+    const item=await change(req,res,['Entrenador'],(state,trainer)=>{
+      const member=state.users.find(user=>user.id===body.memberId&&user.siteId===trainer.siteId&&user.enabled&&user.role==='Usuario');
+      if(!member||!state.assignments.some(link=>link.siteId===trainer.siteId&&link.trainerId===trainer.id&&link.memberId===member.id)) throw missing();
+      const interval={start:body.start,end:body.end};
+      const slot=slotFor(state,trainer,body.slotId,interval,undefined,member.id);
+      if(slot.trainerId!==trainer.id) throw missing();
+      const booking:Booking={...interval,id:randomUUID(),slotId:slot.id,trainerId:slot.trainerId,siteId:slot.siteId,userId:member.id,status:'pending_member'};
+      state.bookings.push(booking);
+      noticeBookingRequest(state,booking,'Entrenador');
+      return bookingView(state,booking);
+    });
+    res.status(201).json(item);
+  });
+  router.patch('/bookings/:id/confirmation',async(req,res)=>{
+    const bookingId=uuidParam(req);
+    const item=await change(req,res,['Usuario','Entrenador'],(state,actor)=>{
+      const booking=state.bookings.find(item=>item.id===bookingId&&item.siteId===actor.siteId&&
+        (actor.role==='Usuario'?item.userId===actor.id:item.trainerId===actor.id));
+      if(!booking) throw missing();
+      const mayConfirm=booking.status==='pending_trainer'&&actor.role==='Entrenador'||
+        booking.status==='pending_member'&&actor.role==='Usuario';
+      if(!mayConfirm) throw conflict('No hay una cita pendiente de confirmar para tu cuenta');
+      booking.status='confirmed';
+      noticeBooking(state,booking,'Reserva confirmada');
+      return bookingView(state,booking);
+    });
+    res.json(item);
+  });
+  function editableBooking(state:State,user:User,bookingId:string) {
+    const booking=state.bookings.find(item=>item.id===bookingId&&item.siteId===user.siteId&&item.userId===user.id);
+    if(!booking) throw missing();
+    const site=state.sites.find(site=>site.id===user.siteId);
+    if(booking.status==='confirmed'&&Date.parse(booking.start)-Date.now()<(site?.cancellationHours??2)*3_600_000) throw conflict('Ya pasó el plazo de cambio de esta cita');
+    return booking;
+  }
+  router.patch('/bookings/:id',async(req,res)=>{
+    const body=z.strictObject({slotId:id,start:iso,end:iso}).parse(req.body);
+    const bookingId=uuidParam(req);
+    const item=await change(req,res,['Usuario'],(state,user)=>{
+      const booking=editableBooking(state,user,bookingId);
+      if(booking.status!=='confirmed') throw conflict('Solo se pueden reprogramar citas confirmadas');
+       if(booking.slotId===body.slotId&&booking.start===body.start&&booking.end===body.end) return bookingView(state,booking);
+      const oldTrainer=booking.trainerId;
+       const interval={start:body.start,end:body.end};
+       const slot=slotFor(state,user,body.slotId,interval,booking.id);
+       Object.assign(booking,{slotId:slot.id,trainerId:slot.trainerId,siteId:slot.siteId,...interval});
+      noticeBooking(state,booking,'Reserva reprogramada');
+      if(oldTrainer!==slot.trainerId) notify(state,oldTrainer,`move:${booking.id}:${slot.id}`,'Reserva reprogramada','Una de tus citas ha cambiado. Consulta la agenda.');
+      return bookingView(state,booking);
+    });
+    res.json(item);
+  });
+  router.delete('/bookings/:id',async(req,res)=>{
+    const bookingId=uuidParam(req);
+    await change(req,res,['Usuario','Entrenador'],(state,actor)=>{
+      const booking=state.bookings.find(item=>item.id===bookingId&&item.siteId===actor.siteId&&
+        (actor.role==='Usuario'?item.userId===actor.id:item.trainerId===actor.id));
+      if(!booking) throw missing();
+      if(booking.status==='cancelled') return;
+      if(booking.status==='confirmed') {
+        if(actor.role!=='Usuario') throw forbidden();
+        const site=state.sites.find(site=>site.id===actor.siteId);
+        if(Date.parse(booking.start)-Date.now()<(site?.cancellationHours??2)*3_600_000) throw conflict('Ya pasó el plazo de cambio de esta cita');
+      }
+      const previousStatus=booking.status;
+      booking.status='cancelled';
+      const action=previousStatus==='pending_trainer'&&actor.role==='Entrenador'?'Solicitud de cita rechazada'
+        :previousStatus==='pending_member'&&actor.role==='Usuario'?'Propuesta de cita rechazada':'Reserva cancelada';
+      noticeBooking(state,booking,action);
+    });
+    res.status(204).end();
+  });
+
+  const routineItem=z.strictObject({name:text(120),sets:z.number().int().min(1).max(12),reps:z.number().int().min(1).max(1000),rest:z.number().int().min(0).max(1200),instructions:text(700),alternative:z.string().trim().max(250),duration:z.number().int().min(1).max(3600).optional(),effort:z.number().int().min(1).max(10).optional()});
+  router.post('/routines',async(req,res)=>{
+    const body=z.strictObject({memberId:id,title:text(100),level:text(60),objective:text(120),items:z.array(routineItem).min(1).max(30)}).parse(req.body);
+    const routine=await change(req,res,['Entrenador'],(state,user)=>{
+      if(!state.assignments.some(link=>link.siteId===user.siteId&&link.trainerId===user.id&&link.memberId===body.memberId)||
+        !state.users.some(member=>member.id===body.memberId&&member.siteId===user.siteId&&member.enabled&&member.role==='Usuario')) throw forbidden();
+      const previous=state.routines.filter(item=>item.memberId===body.memberId&&item.siteId===user.siteId&&item.title===body.title);
+      const routine={...body,id:randomUUID(),trainerId:user.id,siteId:user.siteId,items:body.items.map(item=>({...item,id:randomUUID()})),at:now(),version:Math.max(0,...previous.map(item=>item.version))+1};
+      state.routines.push(routine);
+      notify(state,body.memberId,`routine:${routine.id}`,'Nueva rutina disponible','Consulta tu ficha de entrenamiento desde Inicio.');
+      return routine;
+    });
+    res.status(201).json(routine);
+  });
+  router.post('/training',async(req,res)=>{
+    const body=z.strictObject({routineId:id,note:z.string().trim().max(1000).default(''),sets:z.array(z.strictObject({itemId:id,reps:z.number().int().min(0).max(1000),load:z.number().min(0).max(2000),duration:z.number().int().min(0).max(86_400)})).min(1).max(360)}).parse(req.body);
+    const session=await change(req,res,['Usuario'],(state,user)=>{
+      const routine=state.routines.find(entry=>entry.id===body.routineId&&entry.memberId===user.id&&entry.siteId===user.siteId);
+      if(!routine) throw missing();
+      if(body.sets.some(set=>!routine.items.some(item=>item.id===set.itemId))) throw new ApiError(422,'La sesión contiene ejercicios ajenos a la rutina');
+      if(routine.items.some(item=>body.sets.filter(set=>set.itemId===item.id).length>item.sets)) throw new ApiError(422,'Revisa la cantidad de series por ejercicio');
+      const session={...body,id:randomUUID(),userId:user.id,at:now()};
+      state.sessions.push(session);
+      return session;
+    });
+    res.status(201).json(session);
+  });
+  router.delete('/training/:id',async(req,res)=>{
+    const itemId=uuidParam(req);
+    await change(req,res,['Usuario'],(state,user)=>{
+      if(!state.sessions.some(entry=>entry.id===itemId&&entry.userId===user.id)) throw missing();
+      state.sessions=state.sessions.filter(entry=>entry.id!==itemId);
+      audit(state,user,'training.remove',itemId);
+    });
+    res.status(204).end();
+  });
+  const measures=z.strictObject({weight:z.number().min(20).max(500).nullish(),waist:z.number().min(25).max(400).nullish(),height:z.number().min(50).max(300).nullish()}).refine(value=>value.weight!=null||value.waist!=null||value.height!=null);
+  router.post('/progress',async(req,res)=>{
+    const body=measures.parse(req.body);
+    const item=await change(req,res,['Usuario'],(state,user)=>{
+      if(!state.preferences[user.id]?.progress) throw forbidden();
+      const item={id:randomUUID(),userId:user.id,at:now(),weight:body.weight??null,waist:body.waist??null,height:body.height??null};
+      state.progress.push(item);
+      return item;
+    });
+    res.status(201).json(item);
+  });
+  router.patch('/progress/:id',async(req,res)=>{
+    const body=measures.parse(req.body);
+    const itemId=uuidParam(req);
+    const item=await change(req,res,['Usuario'],(state,user)=>{
+      if(!state.preferences[user.id]?.progress) throw forbidden();
+      const entry=state.progress.find(item=>item.id===itemId&&item.userId===user.id);
+      if(!entry) throw missing();
+      if(body.weight!==undefined) entry.weight=body.weight;
+      if(body.waist!==undefined) entry.waist=body.waist;
+      if(body.height!==undefined) entry.height=body.height;
+      audit(state,user,'progress.correct',itemId);
+      return entry;
+    });
+    res.json(item);
+  });
+  router.delete('/progress/:id',async(req,res)=>{
+    const itemId=uuidParam(req);
+    await change(req,res,['Usuario'],(state,user)=>{
+      if(!state.progress.some(entry=>entry.id===itemId&&entry.userId===user.id)) throw missing();
+      state.progress=state.progress.filter(entry=>entry.id!==itemId);
+      audit(state,user,'progress.remove',itemId);
+    });
+    res.status(204).end();
+  });
+
+  const recipeInput=z.strictObject({title:text(110),description:text(300),servings:z.number().int().min(1).max(24),prep:z.number().int().min(0).max(2880),cook:z.number().int().min(0).max(2880),allergens:z.array(text(90)).min(1).max(30),ingredients:z.array(z.strictObject({name:text(90),amount:z.number().positive().max(10000),unit:z.enum(['g','ml','uds']),fdcId:z.number().int().positive().optional()})).min(1).max(40),steps:z.array(text(500)).min(1).max(30),utensils:z.array(text(100)).max(25).optional(),substitutions:z.array(text(250)).max(20).optional(),image:editorialPath.or(z.literal('')).optional(),stepsMedia:z.array(editorialPath.or(z.literal(''))).max(30).optional()});
+  router.post('/recipes',async(req,res)=>{
+    const body=recipeInput.parse(req.body);
+    const item=await change(req,res,['Superadmin'],(state,user)=>{
+      const recipe:Recipe={...body,id:randomUUID(),siteId:user.siteId,image:body.image??'',source:'USDA FoodData Central · estimación parcial si faltan referencias',...nutrition(body.ingredients,body.servings)};
+      state.recipes.push(recipe);
+      audit(state,user,'recipe.publish',recipe.id);
+      return recipe;
+    });
+    res.status(201).json(item);
+  });
+  router.patch('/recipes/:id',async(req,res)=>{
+    const recipeId=uuidParam(req);
+    const body=recipeInput.partial().parse(req.body);
+    const item=await change(req,res,['Superadmin'],(state,user)=>{
+      const recipe=state.recipes.find(entry=>entry.id===recipeId&&entry.siteId===user.siteId);
+      if(!recipe) throw missing();
+      Object.assign(recipe,body);
+      Object.assign(recipe,nutrition(recipe.ingredients,recipe.servings));
+      audit(state,user,'recipe.edit',recipe.id);
+      return recipe;
+    });
+    res.json(item);
+  });
+  router.post('/recipes/:id/preference',async(req,res)=>{
+    const recipeId=uuidParam(req);
+    const body=z.strictObject({saved:z.boolean(),rating:z.number().int().min(0).max(5)}).parse(req.body);
+    await change(req,res,['Usuario'],(state,user)=>{
+      if(!state.recipes.some(recipe=>recipe.id===recipeId&&recipe.siteId===user.siteId)) throw missing();
+      state.recipePreferences[`${user.id}:${recipeId}`]=body;
+    });
+    res.status(204).end();
+  });
+  router.post('/meals/plan',async(req,res)=>{
+    const {goal}=z.strictObject({goal:z.enum(['mantenimiento','aumento','reduccion'])}).parse(req.body);
+    const items=await change(req,res,['Usuario'],(state,user)=>{
+      const recipes=state.recipes.filter(recipe=>recipe.siteId===user.siteId);
+      if(!recipes.length) throw conflict('La sede todavía no ha publicado recetas');
+      const previous=state.meals.filter(entry=>entry.userId===user.id);
+      state.meals=state.meals.filter(entry=>entry.userId!==user.id);
+      const labels:{label:string;time:string}[]=[{label:'Desayuno',time:'08:30'},{label:'Comida',time:'14:00'},{label:'Cena',time:'20:30'}];
+      if(goal==='aumento') labels.splice(2,0,{label:'Merienda',time:'17:30'});
+      const plan=days.flatMap((day,index)=>labels.map(({label,time},mealIndex)=>({
+        id:randomUUID(),userId:user.id,day,label,time:previous.find(item=>item.day===day&&item.label===label)?.time??time,recipeId:recipes[(index+mealIndex)%recipes.length].id,
+      })));
+      state.meals.push(...plan);
+      return plan;
+    });
+    res.json(items);
+  });
+  router.patch('/meals/:id',async(req,res)=>{
+    const mealId=uuidParam(req);
+    const body=z.strictObject({time}).parse(req.body);
+    const item=await change(req,res,['Usuario'],(state,user)=>{
+      const meal=state.meals.find(entry=>entry.userId===user.id&&entry.id===mealId);
+      if(!meal) throw missing();
+      meal.time=body.time;
+      return meal;
+    });
+    res.json(item);
+  });
+  router.post('/notices/:id/read',async(req,res)=>{
+    const noticeId=uuidParam(req);
+    await change(req,res,undefined,(state,user)=>{
+      const notice=state.notices.find(item=>item.id===noticeId&&item.userId===user.id);
+      if(!notice) throw missing();
+      notice.read=true;
+    });
+    res.status(204).end();
+  });
+  router.get('/preferences',async(req,res)=>{
+    const {state,user}=await auth.access(req,res);
+    res.json(state.preferences[user.id]??defaults);
+  });
+  router.patch('/preferences',async(req,res)=>{
+    const body=z.strictObject({meals:z.boolean(),email:z.boolean(),push:z.boolean(),progress:z.boolean()}).partial().parse(req.body);
+    const output=await change(req,res,undefined,(state,user)=>{
+      const previous=state.preferences[user.id]??defaults;
+      if(body.progress&&user.role!=='Usuario') throw forbidden();
+      if(body.progress!==undefined&&body.progress!==previous.progress) {
+        state.consent.push({userId:user.id,allowed:body.progress,version:'2026-12-08',at:now()});
+        if(!body.progress) state.progress=state.progress.filter(entry=>entry.userId!==user.id);
+      }
+      state.preferences[user.id]={...previous,...body};
+      return state.preferences[user.id];
+    });
+    res.json(output);
+  });
+  router.get('/privacy/export',async(req,res)=>{
+    const {state,user}=await auth.access(req,res);
+    const own=(entry:{userId:string})=>entry.userId===user.id;
+    res.attachment('app-gym-datos.json').json({
+      account:{id:user.id,name:user.name,email:user.email,role:user.role,siteId:user.siteId},
+      bookings:state.bookings.filter(own),training:state.sessions.filter(own),meals:state.meals.filter(own),
+      progress:state.progress.filter(own),consent:state.consent.filter(own),notices:state.notices.filter(own),
+      memberships:state.memberships.filter(own),payments:state.payments.filter(own),invoices:state.invoices.filter(own),
+      stories:state.stories.filter(own).map(({id,caption,at,kind,expiresAt,deleted})=>({id,caption,at,kind,expiresAt,deleted})),
+      requests:state.privacy.filter(own),preferences:state.preferences[user.id]??defaults,
+      recipePreferences:Object.entries(state.recipePreferences).filter(([key])=>key.startsWith(`${user.id}:`)).map(([key,value])=>({recipeId:key.split(':')[1],...value})),
+    });
+  });
+  router.post('/privacy/requests',async(req,res)=>{
+    const body=z.strictObject({type:z.enum(['rectification','erasure']),detail:text(1000)}).parse(req.body);
+    const item=await change(req,res,undefined,(state,user)=>{
+      const prior=state.privacy.find(entry=>entry.userId===user.id&&entry.type===body.type&&entry.status==='pending');
+      if(prior) return {id:prior.id,status:prior.status};
+      const item={...body,id:randomUUID(),userId:user.id,at:now(),status:'pending'};
+      state.privacy.push(item);
+      audit(state,user,`privacy.${body.type}`,item.id);
+      return {id:item.id,status:item.status};
+    });
+    res.status(202).json(item);
+  });
+  router.patch('/site',async(req,res)=>{
+    const body=z.strictObject({name:text(100),address:text(150),openingHours:text(300),storyHours:z.number().int().min(1).max(72),timezone:validZone,currency:z.enum(['EUR','USD','GBP']),country:z.string().regex(/^[A-Z]{2}$/),cancellationHours:z.number().int().min(0).max(48),editorial}).partial().parse(req.body);
+    const site=await change(req,res,['Superadmin'],(state,user)=>{
+      const site=state.sites.find(site=>site.id===user.siteId);
+      if(!site) throw missing();
+      Object.assign(site,body);
+      audit(state,user,'site.update',site.id);
+      return site;
+    });
+    res.json(site);
+  });
+  router.patch('/roles',async(req,res)=>{
+    const body=z.strictObject({userId:id,role:z.enum(roles),enabled:z.boolean()}).parse(req.body);
+    await change(req,res,['Superadmin'],(state,user)=>{
+      if(body.userId===user.id||body.role==='Superadmin') throw forbidden();
+      const target=state.users.find(item=>item.id===body.userId&&item.siteId===user.siteId);
+      if(!target) throw missing();
+      if(target.role==='Superadmin') throw forbidden();
+      target.role=body.role;
+      target.enabled=body.enabled;
+      audit(state,user,'role.update',target.id);
+    });
+    res.status(204).end();
+  });
+  router.post('/assignments',async(req,res)=>{
+    const body=z.strictObject({trainerId:id,memberId:id}).parse(req.body);
+    await change(req,res,['Administrativo','Superadmin'],(state,user)=>{
+      if(!state.users.some(entry=>entry.id===body.trainerId&&entry.siteId===user.siteId&&entry.enabled&&entry.role==='Entrenador')||
+        !state.users.some(entry=>entry.id===body.memberId&&entry.siteId===user.siteId&&entry.enabled&&entry.role==='Usuario')) throw missing();
+      if(!state.assignments.some(entry=>entry.trainerId===body.trainerId&&entry.memberId===body.memberId&&entry.siteId===user.siteId)) state.assignments.push({...body,siteId:user.siteId});
+      audit(state,user,'assignment.grant',body.memberId);
+    });
+    res.status(204).end();
+  });
+  router.delete('/assignments/:trainerId/:memberId',async(req,res)=>{
+    const trainerId=uuidParam(req,'trainerId');
+    const memberId=uuidParam(req,'memberId');
+    await change(req,res,['Administrativo','Superadmin'],(state,user)=>{
+      state.assignments=state.assignments.filter(link=>link.trainerId!==trainerId||link.memberId!==memberId||link.siteId!==user.siteId);
+      audit(state,user,'assignment.revoke',memberId);
+    });
+    res.status(204).end();
+  });
+  return router;
+}

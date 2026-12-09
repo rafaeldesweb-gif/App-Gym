@@ -1,0 +1,147 @@
+import { Activity, CirclePlay, Dumbbell, Plus, Timer, Trash2 } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { type Refresh, useAction } from './actions';
+import { api, formatDate, messageOf, write } from './api';
+import type { DashboardData, Preferences, Routine, RoutineItem, TrainingSet } from './types';
+import { Empty, Feedback, Loading, Panel, TextLink } from './ui';
+
+const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+
+function ExerciseMedia({ item }: { item: RoutineItem }) {
+  const [motion, setMotion] = useState(false);
+  if (!item.startImage && !item.endImage && !item.demoImage) return null;
+  return <div className="exercise-media">
+    {motion && item.demoImage ? <figure><img src={item.demoImage} alt={`Secuencia de ${item.name}`} /><figcaption>Demostración con movimiento</figcaption></figure> : <>
+      {item.startImage && <figure><img src={item.startImage} alt={`Posición inicial de ${item.name}`} loading="lazy" /><figcaption>Posición inicial</figcaption></figure>}
+      {item.endImage && <figure><img src={item.endImage} alt={`Posición final de ${item.name}`} loading="lazy" /><figcaption>Posición final</figcaption></figure>}
+    </>}
+    {item.demoImage && <button className="button button--outline button--small" type="button" onClick={() => setMotion(!motion)}>{motion ? 'Detener demostración' : 'Reproducir demostración'}</button>}
+  </div>;
+}
+function Workout({ routine, refresh }: { routine: Routine; refresh: Refresh }) {
+  const [recording, setRecording] = useState(false);
+  const [recorded, setRecorded] = useState<Record<string, boolean>>({});
+  const [timer, setTimer] = useState(0);
+  const [timerName, setTimerName] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const { busy, message, error, run, setError } = useAction(refresh);
+  const remaining = Math.max(0, Math.ceil((timer - now) / 1000));
+
+  useEffect(() => {
+    if (!timer) return;
+    const interval = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= timer) window.clearInterval(interval);
+    }, 250);
+    return () => window.clearInterval(interval);
+  }, [timer]);
+
+  function startTimer(duration: number, name: string) {
+    const current = Date.now();
+    setNow(current);
+    setTimer(current + duration * 1000);
+    setTimerName(name);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const sets = routine.items.flatMap(item => Array.from({ length: item.sets }, (_, index): TrainingSet | null => {
+      const key = `${item.id}-${index}`;
+      if (!recorded[key]) return null;
+      return { itemId: item.id, reps: Number(values.get(`reps-${key}`)), load: Number(values.get(`load-${key}`)), duration: Number(values.get(`duration-${key}`)) };
+    }).filter((set): set is TrainingSet => set !== null));
+    if (!sets.length) { setError('Marca al menos una serie realizada.'); return; }
+    if (sets.some(set => !set.reps && !set.duration)) { setError('Indica las repeticiones o la duración de cada serie marcada.'); return; }
+    if (await run('training', () => write('/training', { routineId: routine.id, note: String(values.get('note')).trim(), sets }), 'Entrenamiento registrado.')) { form.reset(); setRecording(false); setRecorded({}); setTimer(0); }
+  }
+
+  return <Panel title={routine.title} action={<Dumbbell size={23} aria-hidden="true" />}>
+    <div className="section-meta"><span className="pill">{routine.level}</span><span>{routine.objective}</span><span>{routine.items.length} ejercicios</span></div>
+    <Feedback text={message} /><Feedback text={error} error />
+    {timer !== 0 && <div className="timer-box"><Timer size={20} aria-hidden="true" /><span role="timer" aria-label={`Descanso de ${timerName}`}>{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span><span>{timerName}</span>{remaining === 0 && <span role="status">Descanso terminado</span>}<button type="button" className="link-button" onClick={() => setTimer(0)}>{remaining ? 'Detener' : 'Cerrar'}</button></div>}
+    <form className="form workout-form" onSubmit={save}>
+      <ol className="exercise-list">{routine.items.map(item => <li key={item.id}><h3>{item.name}</h3><p className="muted">{item.sets} series · {item.reps} repeticiones · {item.rest} s de descanso</p><p>{item.instructions}</p>{item.alternative && <p><strong>Alternativa</strong> {item.alternative}</p>}<ExerciseMedia item={item} />
+        {recording && <><div className="training-sets">{Array.from({ length: item.sets }, (_, index) => {
+          const key = `${item.id}-${index}`;
+          return <fieldset key={key} className="training-set"><legend>Serie {index + 1}</legend><label className="check-label"><input type="checkbox" checked={!!recorded[key]} onChange={event => setRecorded({ ...recorded, [key]: event.target.checked })} />Realizada<span className="sr-only"> de {item.name}, serie {index + 1}</span></label><div className="training-inputs"><label>Repeticiones<input name={`reps-${key}`} type="number" min="0" max="999" defaultValue={Number.isFinite(Number(item.reps)) ? Number(item.reps) : 0} /></label><label>Carga (kg)<input name={`load-${key}`} type="number" min="0" max="1000" step="0.01" defaultValue="0" /></label><label>Duración (s)<input name={`duration-${key}`} type="number" min="0" max="86400" defaultValue="0" /></label></div></fieldset>;
+        })}</div><button type="button" className="button button--outline button--small" onClick={() => startTimer(item.rest, item.name)}><Timer size={17} aria-hidden="true" />Iniciar descanso</button></>}
+      </li>)}</ol>
+      {recording ? <><label>Nota de la sesión (opcional)<textarea name="note" rows={3} maxLength={1000} /></label><div className="actions"><button className="button button--primary" disabled={!!busy}>{busy ? 'Guardando…' : 'Guardar entrenamiento'}</button><button type="button" className="button button--outline" onClick={() => { setRecording(false); setRecorded({}); setTimer(0); }}>Descartar registro</button></div></> : <button className="button button--primary" type="button" onClick={() => setRecording(true)}><CirclePlay size={19} aria-hidden="true" />Iniciar entrenamiento</button>}
+    </form>
+  </Panel>;
+}
+
+export function Training({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
+  return <div className="page-stack">{data.routine ? <Workout key={data.routine.id} routine={data.routine} refresh={refresh} /> : <Panel title="Rutina asignada"><Empty>Tu entrenador todavía no te ha asignado una rutina.</Empty><TextLink href="/app/reservas">Reservar entrenamiento</TextLink></Panel>}<Panel title="Historial de entrenamientos"><TrainingHistory sessions={data.sessions} zone={data.site.timezone} /></Panel></div>;
+}
+
+function TrainingHistory({ sessions, zone }: { sessions: DashboardData['sessions']; zone: string }) {
+  if (!sessions.length) return <Empty>Tus entrenamientos registrados aparecerán aquí.</Empty>;
+  return <ul className="data-list">{sessions.map(session => {
+    const volume = session.sets.reduce((sum, set) => sum + set.reps * set.load, 0);
+    return <li key={session.id}><div className="list-main"><span className="list-icon"><Dumbbell size={19} aria-hidden="true" /></span><div><strong>{formatDate(session.at, zone, true)}</strong><span>{session.sets.length} series · {decimal.format(volume)} kg de volumen</span>{session.note && <p>{session.note}</p>}</div></div></li>;
+  })}</ul>;
+}
+
+export function ProgressView({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
+  const [preference, setPreference] = useState<boolean>();
+  const [prefError, setPrefError] = useState('');
+  const [deleting, setDeleting] = useState('');
+  const [period, setPeriod] = useState(30);
+  const { busy, message, error, run, setError } = useAction(refresh);
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<Preferences>('/preferences', { signal: controller.signal }).then(value => setPreference(value.progress)).catch(issue => { if (!controller.signal.aborted) setPrefError(messageOf(issue)); });
+    return () => controller.abort();
+  }, []);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const weight = Number(values.get('weight'));
+    const waist = Number(values.get('waist'));
+    const height = Number(values.get('height'));
+    if (!weight && !waist && !height) { setError('Introduce al menos una medida.'); return; }
+    if (await run('measure', () => write('/progress', { ...(weight ? { weight } : {}), ...(waist ? { waist } : {}), ...(height ? { height } : {}) }), 'Medida guardada.')) form.reset();
+  }
+
+  const start = Date.now() - period * 86400000;
+  const sessions = data.sessions.filter(item => Date.parse(item.at) >= start);
+  const records = data.progress.filter(item => Date.parse(item.at) >= start);
+  const sets = sessions.flatMap(session => session.sets);
+  return <div className="page-stack"><Panel title="Resumen de actividad" action={<Activity size={21} aria-hidden="true" />}>
+    <label className="field-narrow standalone-label">Periodo<select value={period} onChange={event => setPeriod(Number(event.target.value))}><option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option></select></label>
+    <dl className="metrics"><div><dt>Entrenamientos</dt><dd>{sessions.length}</dd></div><div><dt>Series registradas</dt><dd>{sets.length}</dd></div><div><dt>Volumen registrado</dt><dd>{decimal.format(sets.reduce((sum, set) => sum + set.reps * set.load, 0))} kg</dd></div><div><dt>Mayor carga de una serie</dt><dd>{sets.length ? `${decimal.format(Math.max(...sets.map(set => set.load)))} kg` : 'Sin datos'}</dd></div></dl>
+    <p className="muted">El volumen es la suma de las repeticiones por la carga registrada en cada serie.</p>
+    </Panel><Panel title="Medidas personales">
+    <Feedback text={message} /><Feedback text={error || prefError} error />
+    {preference === undefined && !prefError && <Loading label="Consultando tu autorización…" />}
+    {preference === false && <><Empty>El seguimiento de medidas es opcional.</Empty><TextLink href="/app/ajustes">Gestionar autorización en ajustes</TextLink></>}
+    {preference === true && <form className="form" onSubmit={save}><div className="field-grid"><label>Peso (kg)<input name="weight" type="number" min="20" max="500" step="0.1" /></label><label>Cintura (cm)<input name="waist" type="number" min="25" max="400" step="0.1" /></label><label>Altura (cm)<input name="height" type="number" min="50" max="300" step="0.1" /></label></div><button className="button button--primary" disabled={!!busy}>Guardar medida</button></form>}
+    {records.length ? <div className="table-scroll"><table><caption>Medidas en los últimos {period} días</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Peso</th><th scope="col">Cintura</th><th scope="col">Altura</th><th scope="col">Acción</th></tr></thead><tbody>{records.map(item => <tr key={item.id}><th scope="row">{formatDate(item.at, data.site.timezone)}</th><td>{item.weight == null ? '—' : `${decimal.format(item.weight)} kg`}</td><td>{item.waist == null ? '—' : `${decimal.format(item.waist)} cm`}</td><td>{item.height == null ? '—' : `${decimal.format(item.height)} cm`}</td><td>{deleting === item.id ? <button className="link-button danger-text" type="button" disabled={!!busy} onClick={() => { void run(item.id, () => write(`/progress/${item.id}`, undefined, 'DELETE'), 'Medida eliminada.').then(() => setDeleting('')); }}>Confirmar borrado</button> : <button type="button" className="icon-button" aria-label={`Eliminar medida de ${formatDate(item.at, data.site.timezone)}`} onClick={() => setDeleting(item.id)}><Trash2 size={18} /></button>}</td></tr>)}</tbody></table></div> : <Empty>No hay medidas registradas para este periodo.</Empty>}
+  </Panel></div>;
+}
+
+export function RoutineEditor({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
+  const [rows, setRows] = useState([0]);
+  const [key, setKey] = useState(1);
+  const { busy, error, message, run } = useAction(refresh);
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const text = (name: string) => String(fields.get(name) ?? '').trim();
+    const items = rows.map(row => ({ name: text(`exercise-${row}`), sets: Number(fields.get(`sets-${row}`)), reps: Number(fields.get(`reps-${row}`)), rest: Number(fields.get(`rest-${row}`)), instructions: text(`instructions-${row}`), alternative: text(`alternative-${row}`) }));
+    if (await run('routine', () => write('/routines', { memberId: text('member'), title: text('title'), level: text('level'), objective: text('objective'), items }), 'Rutina asignada.')) { form.reset(); setRows([0]); }
+  }
+  return <Panel title="Crear y asignar una rutina">{!data.members.length ? <Empty>No tienes socios asignados.</Empty> : <form className="form" onSubmit={save}>
+    <div className="field-grid"><label>Socio<select name="member" required><option value="">Elige un socio</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label><label>Título<input name="title" maxLength={100} required /></label><label>Nivel<select name="level"><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></select></label><label>Objetivo<input name="objective" maxLength={120} required /></label></div>
+    {rows.map((row, index) => <fieldset className="edit-group" key={row}><legend>Ejercicio {index + 1}</legend><div className="form"><label>Nombre del ejercicio<input name={`exercise-${row}`} maxLength={120} required /></label><div className="field-grid field-grid--three"><label>Series<input type="number" name={`sets-${row}`} min="1" max="12" defaultValue="3" required /></label><label>Repeticiones<input type="number" name={`reps-${row}`} min="1" max="200" defaultValue="10" required /></label><label>Descanso (s)<input type="number" name={`rest-${row}`} min="0" max="900" defaultValue="60" required /></label></div><label>Instrucciones<textarea name={`instructions-${row}`} rows={2} maxLength={600} required /></label><label>Alternativa<input name={`alternative-${row}`} maxLength={250} /></label>{rows.length > 1 && <button type="button" className="link-button danger-text" onClick={() => setRows(rows.filter(value => value !== row))}>Eliminar ejercicio {index + 1}</button>}</div></fieldset>)}
+    <Feedback text={message} /><Feedback text={error} error /><div className="actions"><button type="button" className="button button--outline" onClick={() => { setRows([...rows, key]); setKey(key + 1); }}><Plus size={18} aria-hidden="true" />Añadir ejercicio</button><button className="button button--primary" disabled={!!busy}>{busy ? 'Asignando…' : 'Asignar rutina'}</button></div>
+  </form>}</Panel>;
+}
+
