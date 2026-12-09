@@ -36,6 +36,8 @@ summary {cursor:pointer;padding-block:.5rem}
 .button--lime:hover {background:#d7fb9d}
 .button--outline {border:1px solid #aebcbc;background:white;color:#11463e}
 .button--outline:hover {background:#e8f4ef}
+.button--playing {border-color:#edf9f0;background:#a8c7bb;color:#285247}
+.button--playing:hover {border-color:#edf9f0;background:#a8c7bb;color:#285247}
 .button--glass {background:#213b39;color:#fff;border-color:#94afaa}
 .button--small {padding:.42rem .68rem}
 .button--danger {background:#9c2536;color:white}

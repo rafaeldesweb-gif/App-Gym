@@ -15,7 +15,7 @@ function ExerciseMedia({ item }: { item: RoutineItem }) {
       {item.startImage && <figure><img src={item.startImage} alt={`Posición inicial de ${item.name}`} loading="lazy" /><figcaption>Posición inicial</figcaption></figure>}
       {item.endImage && <figure><img src={item.endImage} alt={`Posición final de ${item.name}`} loading="lazy" /><figcaption>Posición final</figcaption></figure>}
     </>}
-    {item.demoImage && <button className="button button--outline button--small" type="button" onClick={() => setMotion(!motion)}>{motion ? 'Detener demostración' : 'Reproducir demostración'}</button>}
+    {item.demoImage && <button className={`button button--outline button--small${motion ? ' button--playing' : ''}`} type="button" aria-pressed={motion} onClick={() => setMotion(!motion)}>{motion ? 'Reproduciendo' : 'Reproducir demostración'}</button>}
   </div>;
 }
 function Workout({ routine, refresh }: { routine: Routine; refresh: Refresh }) {

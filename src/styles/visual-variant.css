@@ -958,6 +958,18 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .button--primary:not(:disabled):hover {
   background: linear-gradient(145deg, #62efc7, #24d6a5);
 }
+.button--playing {
+  border-color: #edf9f0;
+  background: #a8c7bb;
+  color: #285247;
+  box-shadow: 7px 7px 15px #000f008c, -6px -6px 13px #d7eee444, 0 0 22px #a8c7bb66, inset 0 1px #ffffffaa;
+}
+.button--playing:hover {
+  border-color: #edf9f0;
+  background: #a8c7bb;
+  color: #285247;
+  box-shadow: 10px 10px 20px #000f0094, -7px -7px 15px #d7eee455, 0 0 30px #a8c7bb80, inset 0 1px #ffffffb3;
+}
 .public-photo-stack-action:hover {
   transform: translate(-50%, calc(-50% - 2px));
 }

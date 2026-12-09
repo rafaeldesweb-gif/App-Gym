@@ -81,6 +81,20 @@ test('mantiene la alerta mientras quedan avisos sin leer', async ({page})=>{
   await expect(page.locator('.list-icon--unread')).toHaveCount(1);
 });
 
+test('cambia el botón de demostración al reproducir', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/rutina');
+  const play=page.getByRole('button',{name:'Reproducir demostración',exact:true}).first();
+  await expect(play).toBeVisible();
+  await play.click();
+  const playing=page.getByRole('button',{name:'Reproduciendo',exact:true}).first();
+  await expect(playing).toHaveClass(/button--playing/);
+  await expect(playing).toHaveAttribute('aria-pressed','true');
+  expect(await playing.evaluate(element => { const style=getComputedStyle(element); return [style.borderTopColor,style.backgroundColor,style.color]; })).toEqual(['rgb(237, 249, 240)','rgb(168, 199, 187)','rgb(40, 82, 71)']);
+  await playing.click();
+  await expect(page.getByRole('button',{name:'Reproducir demostración',exact:true}).first()).toBeVisible();
+});
+
 for (const role of roles) {
   test(`abre el panel con la sesión de ${role}`, async ({ page }) => {
     await login(page, role);
