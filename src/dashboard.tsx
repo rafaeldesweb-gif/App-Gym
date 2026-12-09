@@ -13,7 +13,7 @@ import {SuperadminAgenda} from './superadmin-agenda';
 import {SuperadminNutrition,SuperadminRoutines} from './superadmin-content';
 import {EditorialMediaEditor} from './site-editorial';
 import type {DashboardData,Preferences,Role,User} from './types';
-import {Brand,Empty,Feedback,Loading,Panel,TextLink,UserAvatar,WaveTitle} from './ui';
+import {Brand,Empty,Feedback,Loading,Panel,UserAvatar,WaveTitle} from './ui';
 
 const entries={
   inicio:{name:'Inicio',icon:Home},
@@ -146,8 +146,8 @@ function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refr
     <div className="metric-row wave-grid" aria-label="Resumen acumulado de esta sede">{cards.map(([label,value])=><div className="wave-item" key={label}><div>{label}</div><strong>{value}</strong></div>)}</div>
     {member&&data.sessions.length>0&&<Panel title="Entrenamientos realizados" action={<Dumbbell size={20} aria-hidden="true" />}><TrainingHistoryList sessions={data.sessions} zone={data.site.timezone}/></Panel>}
     <div className="dash-split">
-      <Panel title={member?'Próxima cita':'Siguiente cita de agenda'} interactiveHref={member?'/app/reservas':undefined} interactiveLabel={member?'Abrir mis reservas':undefined} action={<CalendarDays size={20} aria-hidden="true"/>}>{next?<><BookingSummary booking={next} zone={data.site.timezone} showMember={!member}/><div className="booking-next-status"><span className={`pill ${next.status!=='confirmed'?'pill--neutral':''}`}>{bookingStatusText(next,user)}</span>{(next.status==='pending_trainer'||next.status==='pending_member')&&<PendingBookingActions booking={next} user={user} busy={!!busy} onConfirm={()=>void confirmNext()} onCancel={()=>void cancelNext()}/>}<Feedback text={bookingMessage}/><Feedback text={bookingError} error/></div></>:<Empty>No hay citas próximas.</Empty>}{!member&&<TextLink href="/app/agenda">Consultar agenda</TextLink>}</Panel>
-      <Panel title={member?'Plan de comida':'Avisos recientes'} interactiveHref={member?'/app/nutricion':undefined} interactiveLabel={member?'Explorar nutrición':undefined} action={member?<Utensils size={20} aria-hidden="true"/>:<Bell size={20} aria-hidden="true"/>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p>{data.notices[0].title}</p>:<Empty>Tu bandeja está vacía.</Empty>}{!member&&<TextLink href="/app/avisos">Abrir avisos</TextLink>}</Panel>
+      <Panel title={member?'Próxima cita':'Siguiente cita de agenda'} interactiveHref={member?'/app/reservas':'/app/agenda'} interactiveLabel={member?'Abrir mis reservas':'Consultar agenda'} action={<CalendarDays size={20} aria-hidden="true"/>}>{next?<><BookingSummary booking={next} zone={data.site.timezone} showMember={!member}/><div className="booking-next-status"><span className={`pill ${next.status!=='confirmed'?'pill--neutral':''}`}>{bookingStatusText(next,user)}</span>{(next.status==='pending_trainer'||next.status==='pending_member')&&<PendingBookingActions booking={next} user={user} busy={!!busy} onConfirm={()=>void confirmNext()} onCancel={()=>void cancelNext()}/>}<Feedback text={bookingMessage}/><Feedback text={bookingError} error/></div></>:<Empty>No hay citas próximas.</Empty>}</Panel>
+      <Panel title={member?'Plan de comida':'Avisos recientes'} interactiveHref={member?'/app/nutricion':'/app/avisos'} interactiveLabel={member?'Explorar nutrición':'Abrir avisos'} action={member?<Utensils size={20} aria-hidden="true"/>:<Bell size={20} aria-hidden="true"/>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p>{data.notices[0].title}</p>:<Empty>Tu bandeja está vacía.</Empty>}</Panel>
     </div>
   </div>;
 }

@@ -86,6 +86,19 @@ test('las fichas del socio conservan la navegación al quitar los enlaces visibl
   await expect(page).toHaveURL(/\/app\/nutricion/);
 });
 
+test('las fichas operativas conservan Agenda y Avisos sin links visibles', async ({ page }) => {
+  await login(page, 'Superadmin');
+  await expect(page.getByText('Consultar agenda', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Abrir avisos', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Consultar agenda' }).click();
+  await expect(page).toHaveURL(/\/app\/agenda/);
+
+  await page.goto('/app');
+  await page.getByRole('link', { name: 'Abrir avisos' }).filter({ has: page.getByRole('heading', { name: 'Avisos recientes' }) }).click();
+  await expect(page).toHaveURL(/\/app\/avisos/);
+});
+
 test('el Superadmin consulta el almanaque operativo de la sede', async ({ page }) => {
   await login(page, 'Superadmin');
   await page.goto('/app/agenda');
