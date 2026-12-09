@@ -151,5 +151,7 @@ async function mysqlStore(mysqlUrl: string, demo: boolean): Promise<Store> {
 }
 
 export async function createStore(options: StoreOptions): Promise<Store> {
-  return options.mysqlUrl ? mysqlStore(options.mysqlUrl, options.demo) : sqliteStore(options);
+  // La demo siempre debe quedar aislada en SQLite, incluso si el proceso
+  // hereda un MYSQL_URL de otro entorno local o de una terminal de despliegue.
+  return options.mysqlUrl && !options.demo ? mysqlStore(options.mysqlUrl, options.demo) : sqliteStore(options);
 }

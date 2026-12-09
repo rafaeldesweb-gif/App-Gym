@@ -99,7 +99,7 @@ export function authService(config:Config,store:Store) {
     if (existing&&!existing.enabled) throw forbidden();
     if (existing) return existing;
     const defaultSite=state.sites[0];
-    if (!defaultSite) throw unavailable('El centro todavía no admite altas');
+    if (!defaultSite) throw new ApiError(503,'El centro todavía no admite altas','SETUP_REQUIRED');
     const proposedName=text(80).safeParse(authUser.user_metadata.display_name);
     const name=proposedName.success ? proposedName.data : 'Socio';
     const initialMeasures=signupMeasures.safeParse(authUser.user_metadata.initial_measures);
@@ -165,7 +165,16 @@ export function authService(config:Config,store:Store) {
     if (!params.success) return res.redirect(303,'/acceso?confirmacion=error');
     const {data,error}=await provider().auth.verifyOtp(params.data);
     if (error||!data.session) return res.redirect(303,'/acceso?confirmacion=error');
-    await link(data.session);
+    try {
+      await link(data.session);
+    } catch (issue) {
+      // El token ya queda consumido por verifyOtp. No dejamos una excepción
+      // técnica en el navegador: el usuario necesita una indicación accionable.
+      if (issue instanceof ApiError && issue.code==='SETUP_REQUIRED') {
+        return res.redirect(303,'/acceso?confirmacion=centro');
+      }
+      return res.redirect(303,'/acceso?confirmacion=error');
+    }
     save(res,data.session);
     res.redirect(303,params.data.type==='recovery'?'/acceso?recuperar=1':'/app');
   });

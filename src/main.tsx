@@ -55,6 +55,17 @@ function App() {
   const hasNavigated = useRef(false);
 
   useEffect(() => {
+    // El flujo por defecto de Supabase devuelve errores en el fragmento. El
+    // fragmento no llega al servidor, pero sí podemos convertirlo aquí en un
+    // mensaje útil si alguien abre un enlace antiguo o ya consumido.
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const errorCode = fragment.get('error_code');
+    if (!fragment.get('error')) return;
+    const confirmation = errorCode === 'otp_expired' ? 'caducado' : 'error';
+    go(`/acceso?confirmacion=${confirmation}`, true);
+  }, [go]);
+
+  useEffect(() => {
     const controller = new AbortController();
     void api<PublicData>('/public', { signal: controller.signal }).then(setPublicData).catch(() => undefined);
     void api<Session>('/session', { signal: controller.signal }).then(current => setUser(current.user)).catch(() => undefined).finally(() => { if (!controller.signal.aborted) setReady(true); });
@@ -114,7 +125,17 @@ function App() {
   else if (path === '/privacidad') content = <Privacy />;
   else if (user?.mfaRequired&&(privateRoute||path==='/acceso')) content=<TwoFactor done={async()=>{if(new URLSearchParams(location.split('?')[1]).has('recuperar')) {setUser((await api<Session>('/session')).user);return true;}return onSession();}} logout={logout}/>;
   else if (path==='/acceso'&&user&&new URLSearchParams(location.split('?')[1]).has('recuperar')) content=<ResetPassword done={onSession}/>;
-  else if (path === '/acceso') content = user ? <main className="standalone-state"><Brand /><h1>Tu cuenta está abierta</h1><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} onSession={onSession} initialMessage={sessionMessage||(new URLSearchParams(location.split('?')[1]).get('confirmacion')==='error'?'El enlace de confirmación ha caducado o ya se utilizó.':'')} />;
+  else if (path === '/acceso') {
+    const confirmation = new URLSearchParams(location.split('?')[1]).get('confirmacion');
+    const confirmationMessage = confirmation === 'centro'
+      ? 'Tu correo se ha confirmado, pero el centro todavía no admite altas. Contacta con la administración para activar tu sede.'
+      : confirmation === 'caducado'
+        ? 'El enlace de confirmación ha caducado o ya se utilizó. Solicita un correo nuevo y ábrelo una sola vez.'
+        : confirmation === 'error'
+          ? 'No se ha podido confirmar el correo. Solicita un enlace nuevo y comprueba que el dominio sea el de App-Gym.'
+          : '';
+    content = user ? <main className="standalone-state"><Brand /><h1>Tu cuenta está abierta</h1><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} onSession={onSession} initialMessage={sessionMessage||confirmationMessage} />;
+  }
   else if (privateRoute) {
     if (!ready) content = <main className="standalone-state"><Brand /><Loading label="Abriendo tu panel…" /></main>;
     else if (user) content = <Dashboard key={user.id} user={user} location={location} demo={publicData?.demo} onLogout={logout} onSessionExpired={expire} online={online} />;

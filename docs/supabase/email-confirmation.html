@@ -1,0 +1,17 @@
+<div style="margin:0;background:#f4f7f8;color:#14202b;font-family:Arial,Helvetica,sans-serif;padding:32px 16px">
+  <div style="margin:0 auto;max-width:620px;background:#ffffff;border:1px solid #dfe7ea;border-radius:20px;overflow:hidden">
+    <div style="background:#087f72;padding:28px 32px;color:#ffffff">
+      <div style="font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">App-Gym</div>
+      <h1 style="margin:12px 0 0;font-size:30px;line-height:1.15">Confirma tu correo</h1>
+    </div>
+    <div style="padding:32px">
+      <p style="font-size:17px;line-height:1.6;margin:0 0 16px">Hola{{ if .Data.display_name }}, {{ .Data.display_name }}{{ end }}.</p>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 24px">Solo falta confirmar tu dirección para activar tu cuenta de App-Gym y poder consultar tus rutinas, reservas y avisos del gimnasio.</p>
+      <p style="margin:0 0 28px"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=signup" style="display:inline-block;background:#087f72;border-radius:10px;color:#ffffff;font-size:16px;font-weight:700;padding:14px 22px;text-decoration:none">Confirmar mi correo</a></p>
+      <p style="color:#52616d;font-size:14px;line-height:1.6;margin:0">Si el botón no funciona, copia y pega el enlace del botón en tu navegador. Este enlace es de un solo uso y puede caducar por seguridad.</p>
+      <hr style="border:0;border-top:1px solid #e6ecef;margin:28px 0 20px">
+      <p style="color:#6b7780;font-size:13px;line-height:1.6;margin:0">Si no has creado esta cuenta, puedes ignorar este mensaje. No respondas a este correo.</p>
+    </div>
+    <div style="background:#f8fafb;color:#6b7780;font-size:12px;line-height:1.5;padding:18px 32px">App-Gym · Gestión de tu gimnasio</div>
+  </div>
+</div>
