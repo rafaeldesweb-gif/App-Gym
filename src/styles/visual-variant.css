@@ -10,14 +10,14 @@
   --radius: 22px;
 }
 
-html { background: var(--bg); }
+html { background: #071714; }
 body {
   background:
     radial-gradient(circle at 85% 4%, #1b725b33, transparent 26rem),
     linear-gradient(135deg, #071714 0%, #0c211b 48%, #071714 100%);
   color: var(--ink);
 }
-#root { background: var(--bg); }
+#root { background: #071714; }
 
 body::before {
   content: "";
@@ -142,7 +142,7 @@ body::before {
     radial-gradient(ellipse at 78% 88%, #285247b8 0%, transparent 38%),
     linear-gradient(135deg, #000f00 0%, #06120f 48%, #10251f 100%);
 }
-.dashboard-main { min-height: 100dvh; background: transparent; }
+.dashboard-main { min-height: 100dvh; background: inherit; }
 .dashboard::before {
   content: "";
   position: absolute;
