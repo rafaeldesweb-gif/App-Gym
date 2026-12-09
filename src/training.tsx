@@ -196,7 +196,7 @@ function MeasurementMiniChart({ records, metric, zone }: { records: DashboardDat
   const points = records.filter(record => record[metric.key] != null).sort((a, b) => a.at.localeCompare(b.at));
   const width = 1000;
   const height = 220;
-  const plot = { left: 58, right: 20, top: 20, bottom: 42 };
+  const plot = { left: 78, right: 20, top: 20, bottom: 42 };
   const plotWidth = width - plot.left - plot.right;
   const plotHeight = height - plot.top - plot.bottom;
   const values = points.map(record => record[metric.key] as number);

@@ -626,7 +626,9 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .progress-measurement-chart { background: #10251f; border-color: #7de8ff2b; }
 .progress-measurement-heading { color: #a8c7bb; }
 .progress-measurement-gridline { stroke: #285247; }
-.progress-measurement-value,.progress-measurement-axislabel { fill: #a8c7bb; }
+.progress-measurement-value,.progress-measurement-axislabel { fill: #d7eee4; }
+.progress-measurement-value { font-weight: 780; }
+.progress-measurement-axislabel { font-weight: 700; }
 .progress-measurement-point { stroke: #071714; }
 .dashboard .booking-next-status { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.55rem; margin-top:.75rem; min-height:1.65rem; }
 .dashboard .booking-next-status>.pill { margin-left:auto; }
