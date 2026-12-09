@@ -178,6 +178,23 @@ textarea {resize:vertical}
 .metric-row strong {display:block;color:var(--ink);font-size:clamp(1.3rem,3.5vw,2rem);padding-top:.25rem}
 .mini-recipe {display:flex;align-items:center;gap:.7rem}
 .mini-recipe img {border-radius:8px;object-fit:cover;width:68px;height:56px}
+.progress-activity {display:grid;gap:.9rem;margin-top:1rem;padding:1rem;border:1px solid var(--line);border-radius:14px;background:#fbfdfc;min-width:0}
+.progress-activity-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.progress-activity-heading h3 {margin:0 0 .25rem;font-size:1.08rem}
+.progress-activity-heading p {margin:0;font-size:.86rem}
+.progress-activity-stats {display:grid;grid-template-columns:repeat(4,minmax(7rem,1fr));gap:.5rem;flex:1 1 32rem;min-width:min(100%,32rem)}
+.progress-activity-stats>div {display:grid;gap:.12rem;padding:.5rem .65rem;border-left:3px solid var(--metric-color,var(--teal));background:#fff;border-radius:8px;min-width:0}
+.progress-activity-stats span {font-size:.72rem;color:var(--muted);overflow-wrap:anywhere}
+.progress-activity-stats strong {font-variant-numeric:tabular-nums;font-size:1rem}
+.progress-activity-legend {display:flex;flex-wrap:wrap;gap:.5rem 1rem;color:var(--muted);font-size:.78rem}
+.progress-activity-legend span {display:inline-flex;align-items:center;gap:.35rem}
+.progress-activity-legend i {width:.55rem;height:.55rem;border-radius:50%;box-shadow:0 0 0 3px color-mix(in srgb,currentColor,transparent 85%)}
+.progress-activity-plot {width:100%;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#f7fbf9,#eef6f1)}
+.progress-activity-plot svg {display:block;width:100%;height:clamp(220px,32vw,300px);overflow:visible}
+.progress-activity-gridline {stroke:var(--line);stroke-width:1;opacity:.7}
+.progress-activity-gridlabel,.progress-activity-axislabel {fill:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.progress-activity-line {fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 2px 3px #00000018)}
+.progress-activity-point {stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .bottom-nav,.mobile-nav-toggle {display:none}
 .slot-day {padding:0;border:0}
 .slot-day legend {font-weight:720;margin-bottom:.5rem;text-transform:capitalize}
@@ -367,6 +384,11 @@ th {font-size:.88rem}
   .hero::after {background:linear-gradient(90deg,#081c1cf2,#081c1c89)}
   .hero h1 {font-size:clamp(3.55rem,13vw,6.3rem)}
   .public-overview,.public-split,.visit,.dash-split,.agenda-summary-grid {grid-template-columns:minmax(0,1fr)}
+  .progress-activity {padding:.75rem}
+  .progress-activity-stats {grid-template-columns:repeat(2,minmax(0,1fr));min-width:100%;gap:.4rem}
+  .progress-activity-stats>div {padding:.45rem .55rem}
+  .progress-activity-stats span {font-size:.68rem}
+  .progress-activity-plot svg {height:230px}
   .account-settings-grid {grid-template-columns:minmax(0,1fr);gap:1.25rem}
   .account-settings-section + .account-settings-section {border-top:1px solid var(--line);border-left:0;padding-top:1.25rem;padding-left:0}
   .public-overview>div,.public-overview>div+div {border-left:0;border-bottom:1px solid var(--line);padding:1.1rem 0 .65rem}

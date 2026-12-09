@@ -60,6 +60,8 @@ test('el registro no solicita medidas personales', async ({page})=>{
   await expect(page.getByRole('button',{name:'Ocultar contraseña',exact:true})).toBeVisible();
   await login(page,'Usuario');
   await page.goto('/app/progreso');
+  await expect(page.getByRole('heading',{name:'Actividad por días'})).toBeVisible();
+  await expect(page.locator('.progress-activity-plot svg')).toBeVisible();
   await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
 });
 

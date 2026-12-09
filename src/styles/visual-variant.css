@@ -608,6 +608,20 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .hero-caption { color: #dffcff; }
 .panel:hover { transform: none; border-color: rgba(125, 232, 255, .32); }
 .panel:focus-within { border-color: rgba(125, 232, 255, .44); box-shadow: var(--visual-blue-shadow), 0 0 0 1px rgba(125, 232, 255, .12); }
+.progress-activity {
+  background: linear-gradient(145deg, #0b211bd9, #071714e8);
+  border-color: #7de8ff2b;
+  box-shadow: inset 0 1px #ffffff0d, 0 10px 24px #000f0038;
+}
+.progress-activity-stats>div { background: #10251f; border-color: var(--metric-color,var(--teal)); }
+.progress-activity-stats strong { color: var(--ink); }
+.progress-activity-plot { background: linear-gradient(180deg, #102d26, #071714); border-color: #7de8ff38; }
+.progress-activity-gridline { stroke: #285247; opacity: .8; }
+.progress-activity-gridlabel,.progress-activity-axislabel { fill: #a8c7bb; }
+.progress-activity-point { stroke: #071714; }
+.dashboard .booking-next-status { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.55rem; margin-top:.75rem; min-height:1.65rem; }
+.dashboard .booking-next-status>.pill { margin-left:auto; }
+.dashboard .booking-next-status>.feedback { flex-basis:100%; }
 
 .public-rates article,
 .recipe-cards article,

@@ -1,5 +1,5 @@
 import { Activity, ChevronDown, CirclePlay, Dumbbell, Plus, Timer, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { api, formatDate, messageOf, write } from './api';
 import type { DashboardData, Preferences, Routine, RoutineItem, TrainingSet } from './types';
@@ -103,6 +103,83 @@ export function TrainingHistoryList({ sessions, zone }: { sessions: DashboardDat
   })}</div>;
 }
 
+type ActivityMetric = { key: 'trainings' | 'sets' | 'volume' | 'maxLoad'; label: string; color: string; unit: string };
+
+const activityMetrics: ActivityMetric[] = [
+  { key: 'trainings', label: 'Entrenamientos', color: '#24D6A5', unit: '' },
+  { key: 'sets', label: 'Series registradas', color: '#D7FF70', unit: '' },
+  { key: 'volume', label: 'Volumen registrado', color: '#7DE8FF', unit: ' kg' },
+  { key: 'maxLoad', label: 'Mayor carga de una serie', color: '#FF8D70', unit: ' kg' },
+];
+
+function zonedDayKey(value: string, zone: string) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+}
+
+function buildActivityDays(period: number, zone: string) {
+  const todayKey = zonedDayKey(new Date().toISOString(), zone);
+  const today = new Date(`${todayKey}T12:00:00Z`);
+  return Array.from({ length: period }, (_, index) => {
+    const date = new Date(today.getTime() - (period - 1 - index) * 86400000);
+    return {
+      key: date.toISOString().slice(0, 10),
+      label: new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(date).replace('.', ''),
+    };
+  });
+}
+
+function activityValue(value: number, metric: ActivityMetric) {
+  return `${decimal.format(value)}${metric.unit}`;
+}
+
+export function ActivityTimelineChart({ sessions, period, zone }: { sessions: DashboardData['sessions']; period: number; zone: string }) {
+  const days = buildActivityDays(period, zone).map(day => {
+    const daySessions = sessions.filter(session => zonedDayKey(session.at, zone) === day.key);
+    const sets = daySessions.flatMap(session => session.sets);
+    return {
+      ...day,
+      trainings: daySessions.length,
+      sets: sets.length,
+      volume: sets.reduce((sum, set) => sum + set.reps * set.load, 0),
+      maxLoad: sets.length ? Math.max(...sets.map(set => set.load)) : 0,
+    };
+  });
+  const width = 1000;
+  const height = 300;
+  const plot = { left: 34, right: 18, top: 24, bottom: 46 };
+  const plotWidth = width - plot.left - plot.right;
+  const plotHeight = height - plot.top - plot.bottom;
+  const x = (index: number) => days.length === 1 ? plot.left + plotWidth / 2 : plot.left + index * plotWidth / (days.length - 1);
+  const pathFor = (metric: ActivityMetric) => {
+    const maximum = Math.max(1, ...days.map(day => day[metric.key]));
+    return days.map((day, index) => `${index === 0 ? 'M' : 'L'} ${x(index).toFixed(2)} ${(plot.top + plotHeight - (day[metric.key] / maximum) * plotHeight).toFixed(2)}`).join(' ');
+  };
+  const statValues = {
+    trainings: days.reduce((sum, day) => sum + day.trainings, 0),
+    sets: days.reduce((sum, day) => sum + day.sets, 0),
+    volume: days.reduce((sum, day) => sum + day.volume, 0),
+    maxLoad: Math.max(0, ...days.map(day => day.maxLoad)),
+  };
+  const hasLoad = days.some(day => day.maxLoad > 0);
+  const labelIndexes = [...new Set([0, Math.floor((days.length - 1) / 2), days.length - 1])];
+  const chartTitle = `Actividad de los últimos ${period} días`;
+
+  return <div className="progress-activity" aria-label={chartTitle}>
+    <div className="progress-activity-heading"><div><h3>Actividad por días</h3><p className="muted">Cada color muestra la evolución relativa de una métrica.</p></div><div className="progress-activity-stats">{activityMetrics.map(metric => <div key={metric.key}><span style={{ '--metric-color': metric.color } as CSSProperties}>{metric.label}</span><strong>{metric.key === 'maxLoad' && !hasLoad ? 'Sin datos' : activityValue(statValues[metric.key], metric)}</strong></div>)}</div></div>
+    <div className="progress-activity-legend">{activityMetrics.map(metric => <span key={metric.key}><i style={{ backgroundColor: metric.color }} />{metric.label}</span>)}</div>
+    <div className="progress-activity-plot">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="activity-chart-title activity-chart-description" preserveAspectRatio="none">
+        <title id="activity-chart-title">{chartTitle}</title>
+        <desc id="activity-chart-description">Gráfica de líneas con entrenamientos, series, volumen y mayor carga registrados por día.</desc>
+        {[0, 25, 50, 75, 100].map(level => { const y = plot.top + plotHeight - level / 100 * plotHeight; return <g key={level}><line className="progress-activity-gridline" x1={plot.left} x2={width - plot.right} y1={y} y2={y} /><text className="progress-activity-gridlabel" x={plot.left - 10} y={y + 4} textAnchor="end">{level}%</text></g>; })}
+        {activityMetrics.map(metric => <path key={metric.key} className="progress-activity-line" d={pathFor(metric)} stroke={metric.color} />)}
+        {activityMetrics.map(metric => { const maximum = Math.max(1, ...days.map(day => day[metric.key])); return days.map((day, index) => <circle key={`${metric.key}-${day.key}`} className="progress-activity-point" cx={x(index)} cy={plot.top + plotHeight - (day[metric.key] / maximum) * plotHeight} r={days.length > 45 ? 2 : 3.5} fill={metric.color}><title>{`${day.label}: ${metric.label} ${activityValue(day[metric.key], metric)}`}</title></circle>); })}
+        {labelIndexes.map(index => <text key={days[index].key} className="progress-activity-axislabel" x={x(index)} y={height - 13} textAnchor={index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'}>{days[index].label}</text>)}
+      </svg>
+    </div>
+  </div>;
+}
+
 export function ProgressView({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
   const [preference, setPreference] = useState<boolean>();
   const [prefError, setPrefError] = useState('');
@@ -129,10 +206,9 @@ export function ProgressView({ data, refresh }: { data: DashboardData; refresh: 
   const start = Date.now() - period * 86400000;
   const sessions = data.sessions.filter(item => Date.parse(item.at) >= start);
   const records = data.progress.filter(item => Date.parse(item.at) >= start);
-  const sets = sessions.flatMap(session => session.sets);
   return <div className="page-stack"><Panel title="Resumen de actividad" action={<Activity size={21} aria-hidden="true" />}>
     <label className="field-narrow standalone-label">Periodo<select value={period} onChange={event => setPeriod(Number(event.target.value))}><option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option></select></label>
-    <dl className="metrics"><div><dt>Entrenamientos</dt><dd>{sessions.length}</dd></div><div><dt>Series registradas</dt><dd>{sets.length}</dd></div><div><dt>Volumen registrado</dt><dd>{decimal.format(sets.reduce((sum, set) => sum + set.reps * set.load, 0))} kg</dd></div><div><dt>Mayor carga de una serie</dt><dd>{sets.length ? `${decimal.format(Math.max(...sets.map(set => set.load)))} kg` : 'Sin datos'}</dd></div></dl>
+    <ActivityTimelineChart sessions={sessions} period={period} zone={data.site.timezone} />
     <p className="muted">El volumen es la suma de las repeticiones por la carga registrada en cada serie.</p>
     </Panel><Panel title="Medidas personales">
     <Feedback text={message} /><Feedback text={error || prefError} error />
