@@ -169,7 +169,10 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
   });
   router.get('/profile/avatar',async(req,res)=>{
     const {state,user}=await auth.access(req,res);
-    const path=state.users.find(item=>item.id===user.id)?.avatarPath;
+    const requestedId=z.uuid().optional().parse(req.query.userId);
+    const target=state.users.find(item=>item.id===(requestedId??user.id)&&item.enabled);
+    if(!target||target.siteId!==user.siteId&&user.role!=='Superadmin') throw missing();
+    const path=target.avatarPath;
     if(!path||!avatarPattern.test(path)) throw missing();
     res.type('image/webp').set('Cache-Control','private, no-store');
     if(config.demo) return res.sendFile(disk(path,avatarPattern),{cacheControl:false});

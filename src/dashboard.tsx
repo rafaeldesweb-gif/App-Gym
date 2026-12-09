@@ -13,7 +13,7 @@ import {SuperadminAgenda} from './superadmin-agenda';
 import {SuperadminNutrition,SuperadminRoutines} from './superadmin-content';
 import {EditorialMediaEditor} from './site-editorial';
 import type {DashboardData,Preferences,Role,User} from './types';
-import {Brand,Empty,Feedback,Loading,Panel,TextLink,WaveTitle} from './ui';
+import {Brand,Empty,Feedback,Loading,Panel,TextLink,UserAvatar,WaveTitle} from './ui';
 
 const entries={
   inicio:{name:'Inicio',icon:Home},
@@ -49,6 +49,16 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   const [issue,setIssue]=useState('');
   const [expanded,setExpanded]=useState(false);
   const unread=data?.notices.filter(notice=>!notice.read).length??0;
+  const updateAvatar=useCallback((url?:string)=>{
+    setAvatarUrl(url);
+    setData(current=>current?{
+      ...current,
+      trainers:current.trainers.map(item=>item.id===user.id?{...item,avatarUrl:url}:item),
+      members:current.members.map(item=>item.id===user.id?{...item,avatarUrl:url}:item),
+      users:current.users?.map(item=>item.id===user.id?{...item,avatarUrl:url}:item),
+      bookings:current.bookings.map(item=>({...item,...(item.memberId===user.id?{memberAvatarUrl:url}:{}),...(item.trainerId===user.id?{trainerAvatarUrl:url}:{})})),
+    }:current);
+  },[user.id]);
   const refresh=useCallback(async()=>{
     try {
       setData(await api<DashboardData>('/dashboard'));
@@ -71,7 +81,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     <aside className={`sidebar${expanded?' sidebar--open':''}`} id="panel-nav">
       <Brand inverse logo={data?.site.editorial?.logo}/><p className="sidebar-context">{names[user.role]}</p>
       <nav aria-label="Navegación del panel">{nav(links[user.role])}</nav>
-      <div className="sidebar-end"><span className={`avatar${avatarUrl?' avatar--image':''}`}>{avatarUrl?<img src={avatarUrl} alt=""/>:user.name[0]}</span><div><strong>{user.name}</strong><small>{user.role}</small></div><button className="icon-button" aria-label="Cerrar sesión" onClick={()=>void onLogout()}><LogOut size={18}/></button></div>
+      <div className="sidebar-end"><UserAvatar name={user.name} url={avatarUrl} /><div><strong>{user.name}</strong><small>{user.role}</small></div><button className="icon-button" aria-label="Cerrar sesión" onClick={()=>void onLogout()}><LogOut size={18}/></button></div>
     </aside>
     <div className="dashboard-main">
       <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className="icon-button" href="/app/avisos" aria-label="Abrir avisos"><Bell size={20}/></a></div></header>
@@ -91,7 +101,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
         {data&&section==='cuotas'&&<Billing data={data} user={user} location={location} refresh={refresh}/>}
         {data&&section==='socios'&&<Members data={data} user={user} refresh={refresh}/>}
         {data&&section==='sede'&&<SiteSettings data={data} user={user} refresh={refresh}/>}
-        {data&&section==='ajustes'&&<Account user={user} avatarUrl={avatarUrl} onAvatarChange={setAvatarUrl} onLogout={onLogout}/>}
+        {data&&section==='ajustes'&&<Account user={user} avatarUrl={avatarUrl} onAvatarChange={updateAvatar} onLogout={onLogout}/>}
       </main>
     </div>
     {user.role==='Usuario'&&<nav className="bottom-nav" aria-label="Navegación rápida">{nav(['inicio','reservas','rutina','nutricion'])}<button onClick={()=>setExpanded(!expanded)} aria-expanded={expanded} aria-controls="panel-nav"><ChevronDown size={20}/><span>Más</span></button></nav>}
@@ -178,7 +188,7 @@ function Members({data,user,refresh}:{data:DashboardData;user:User;refresh:Refre
     const values=Object.fromEntries(new FormData(event.currentTarget));
     void run('assign',()=>write('/assignments',values),'Asignación guardada.');
   }
-  return <div className="page-stack"><Panel title={staff?'Socios activos de la sede':'Mis socios asignados'}>{data.members.length?<ul className="data-list">{data.members.map(member=><li key={member.id}><div className="list-main"><span className="avatar">{member.name[0]}</span><strong>{member.name}</strong></div></li>)}</ul>:<Empty>No hay socios para mostrar.</Empty>}</Panel>
+  return <div className="page-stack"><Panel title={staff?'Socios activos de la sede':'Mis socios asignados'}>{data.members.length?<ul className="data-list">{data.members.map(member=><li key={member.id}><div className="list-main"><UserAvatar name={member.name} url={member.avatarUrl} /><strong>{member.name}</strong></div></li>)}</ul>:<Empty>No hay socios para mostrar.</Empty>}</Panel>
     {staff&&data.trainers.length>0&&data.members.length>0&&<Panel title="Vincular socio y entrenador"><form className="form" onSubmit={assign}><label>Socio<select name="memberId">{data.members.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Entrenador<select name="trainerId">{data.trainers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><Feedback text={message}/><Feedback text={error} error/><button className="button button--primary" disabled={!!busy}>Guardar asignación</button></form></Panel>}</div>;
 }
 
@@ -191,7 +201,7 @@ function SiteSettings({data,user,refresh}:{data:DashboardData;user:User;refresh:
   }
   return <div className="page-stack"><Feedback text={message}/><Feedback text={error} error/>
     <Panel title="Información pública"><form className="form" onSubmit={submit}><label>Nombre<input name="name" defaultValue={data.site.name} required maxLength={100}/></label><label>Dirección<input name="address" defaultValue={data.site.address} required maxLength={150}/></label><label>Horario<textarea name="openingHours" defaultValue={typeof data.site.openingHours==='string'?data.site.openingHours:''} rows={3} required maxLength={300}/></label><div className="form-grid"><label>Zona horaria<input name="timezone" defaultValue={data.site.timezone} required/></label><label>Moneda<select name="currency" defaultValue={data.site.currency}><option>EUR</option><option>USD</option><option>GBP</option></select></label><label>Duración de historias (horas)<input name="storyHours" type="number" min="1" max="72" defaultValue={data.site.storyHours} required/></label></div><div className="form-grid"><label>Teléfono<input name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={data.site.contact?.phone??''} maxLength={40}/></label><label>Correo<input name="email" type="email" inputMode="email" autoComplete="email" defaultValue={data.site.contact?.email??''} maxLength={254}/></label><label>Responsable<input name="responsible" defaultValue={data.site.contact?.responsible??''} maxLength={120}/></label><label>Número de cuenta del gimnasio<input name="bankAccountNumber" autoComplete="off" defaultValue={data.site.contact?.bankAccountNumber??''} maxLength={40}/></label></div><details><summary>Medios editoriales autorizados</summary><EditorialMediaEditor site={data.site} refresh={refresh}/></details><button className="button button--primary" disabled={!!busy}>Guardar sede</button></form></Panel>
-    <Panel title="Roles de la sede">{data.users?.length?<ul className="data-list">{data.users.map(item=><li key={item.id}><strong>{item.name}</strong>{item.id===user.id||item.role==='Superadmin'?<span className="pill">{item.role}</span>:<form className="inline-actions" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);void run(item.id,()=>write('/roles',{userId:item.id,role:form.get('role'),enabled:item.enabled},'PATCH'),'Rol actualizado.');}}><label>Rol<select name="role" defaultValue={item.role}><option>Usuario</option><option>Entrenador</option><option>Administrativo</option></select></label><button className="button button--outline button--small" type="submit" disabled={!!busy}>Guardar rol</button><button className="button button--small" type="button" disabled={!!busy} onClick={()=>void run(`${item.id}:status`,()=>write('/roles',{userId:item.id,role:item.role,enabled:!item.enabled},'PATCH'),item.enabled?'Rol desactivado.':'Rol activado.')}>{item.enabled?'Desactivar':'Activar'}</button></form>}</li>)}</ul>:<Empty>No hay cuentas.</Empty>}</Panel>
+    <Panel title="Roles de la sede">{data.users?.length?<ul className="data-list">{data.users.map(item=><li key={item.id}><div className="list-main"><UserAvatar name={item.name} url={item.avatarUrl} /><strong>{item.name}</strong></div>{item.id===user.id||item.role==='Superadmin'?<span className="pill">{item.role}</span>:<form className="inline-actions" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);void run(item.id,()=>write('/roles',{userId:item.id,role:form.get('role'),enabled:item.enabled},'PATCH'),'Rol actualizado.');}}><label>Rol<select name="role" defaultValue={item.role}><option>Usuario</option><option>Entrenador</option><option>Administrativo</option></select></label><button className="button button--outline button--small" type="submit" disabled={!!busy}>Guardar rol</button><button className="button button--small" type="button" disabled={!!busy} onClick={()=>void run(`${item.id}:status`,()=>write('/roles',{userId:item.id,role:item.role,enabled:!item.enabled},'PATCH'),item.enabled?'Rol desactivado.':'Rol activado.')}>{item.enabled?'Desactivar':'Activar'}</button></form>}</li>)}</ul>:<Empty>No hay cuentas.</Empty>}</Panel>
     <Panel title="Auditoría reciente" action={<ClipboardList size={20} aria-hidden="true"/>}>{data.audit?.length?<ul className="data-list">{data.audit.map(item=><li key={item.id}><strong>{item.action}</strong><span>{formatDate(item.at,data.site.timezone,true)}</span></li>)}</ul>:<Empty>Aún no hay cambios auditados.</Empty>}</Panel>
   </div>;
 }

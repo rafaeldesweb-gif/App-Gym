@@ -253,6 +253,9 @@ textarea {resize:vertical}
 .agenda-schedule-availability {position:absolute;z-index:1;left:.3rem;right:.3rem;border:1px solid #4ca9ff80;border-left:3px solid #4ca9ff;border-right:3px solid var(--staff-color,var(--teal));border-radius:4px;background:#4ca9ff22;pointer-events:none}
 .agenda-schedule-booking {position:absolute;z-index:3;left:1rem;right:1rem;display:grid;align-content:center;gap:.04rem;min-height:1.8rem;overflow:hidden;padding:.22rem .35rem;border:1px solid #d7ff70aa;border-left:3px solid var(--lime);border-radius:5px;background:#1a3e31e8;box-shadow:0 6px 16px #0000002e;color:var(--ink);line-height:1.1;cursor:pointer;touch-action:manipulation;transition:left .2s ease,right .2s ease,min-height .2s ease,padding .2s ease,transform .2s ease,box-shadow .2s ease}
 .agenda-schedule-booking strong,.agenda-schedule-booking span,.agenda-schedule-booking small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-booking-person {display:flex;align-items:center;gap:.32rem;min-width:0;overflow:hidden}
+.agenda-booking-person strong {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-booking-avatar {width:1.35rem!important;height:1.35rem!important;border-radius:50%!important;flex:none;font-size:.64rem}
 .agenda-schedule-booking span {font-size:.68rem;font-variant-numeric:tabular-nums;color:inherit}
 .agenda-schedule-booking small {font-size:.62rem;color:inherit;opacity:.82}
 .agenda-schedule-booking--pending_trainer,.agenda-schedule-booking--pending_member {border-left-color:#f4c84a;border-color:#f4c84aaa;background:#594b1ee8;color:#fff4c2}

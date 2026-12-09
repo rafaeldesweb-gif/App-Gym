@@ -28,6 +28,7 @@ export interface Trainer {
   id: string;
   name: string;
   specialty: string;
+  avatarUrl?: string;
 }
 
 export interface Plan {
@@ -55,8 +56,11 @@ export interface Slot {
 }
 
 export interface Booking extends Slot {
+  memberId: string;
   trainerName: string;
+  trainerAvatarUrl?: string;
   memberName: string;
+  memberAvatarUrl?: string;
   status: 'pending_trainer' | 'pending_member' | 'confirmed' | 'cancelled';
 }
 
@@ -66,9 +70,9 @@ export interface SuperadminAgenda {
   site: Pick<Site, 'id' | 'name' | 'timezone' | 'openingHours'>;
   sites: { id: string; name: string; timezone: string }[];
   opening: AgendaRange[];
-  trainers: { id: string; name: string; specialty: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
-  administrators: { id: string; name: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
-  bookings: { id: string; trainerId: string; memberName: string; trainerName: string; start: string; end: string; status: Booking['status'] }[];
+  trainers: { id: string; name: string; specialty: string; avatarUrl?: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
+  administrators: { id: string; name: string; avatarUrl?: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
+  bookings: { id: string; memberId: string; trainerId: string; memberName: string; memberAvatarUrl?: string; trainerName: string; trainerAvatarUrl?: string; start: string; end: string; status: Booking['status'] }[];
   timeline: { start: string; end: string; status: 'available' | 'reserved' | 'closed'; bookingId?: string; label?: string }[];
 }
 
@@ -223,13 +227,13 @@ export interface DashboardData {
   membership: Membership | null;
   payments: Payment[];
   invoices?: Invoice[];
-  users?: {id:string;name:string;role:Role;enabled:boolean}[];
+  users?: {id:string;name:string;avatarUrl?:string;role:Role;enabled:boolean}[];
   audit?: {id:string;action:string;at:string}[];
   progress: Progress[];
   sessions: TrainingSession[];
   trainers: Trainer[];
   plans: Plan[];
-  members: { id: string; name: string; role?: Role }[];
+  members: { id: string; name: string; avatarUrl?: string; role?: Role }[];
   metrics: { members: number; bookings: number; income: number; pending: number };
   site: Site;
 }

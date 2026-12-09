@@ -10,6 +10,11 @@ export function Brand({ href = '/', inverse = false, logo }: { href?: string; in
   );
 }
 
+export function UserAvatar({ name, url, className = '' }: { name: string; url?: string; className?: string }) {
+  const initial = name.trim().charAt(0).toUpperCase() || '?';
+  return <span className={`avatar${url ? ' avatar--image' : ''}${className ? ` ${className}` : ''}`} aria-hidden="true">{url ? <img src={url} alt="" /> : initial}</span>;
+}
+
 export function Loading({ label = 'Cargando…' }: { label?: string }) {
   return <p className="status-line" role="status"><LoaderCircle className="spinner" size={19} aria-hidden="true" />{label}</p>;
 }

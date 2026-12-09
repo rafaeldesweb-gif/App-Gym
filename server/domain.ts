@@ -34,7 +34,8 @@ function siteView(site:State['sites'][number]) {
 }
 const publicSite=(site:State['sites'][number])=>{const {contact:_contact,...safe}=siteView(site);return safe;};
 const planView=(plan:State['plans'][number])=>({id:plan.id,name:plan.name,amount:plan.amount,currency:plan.currency,interval:plan.interval});
-const trainers=(state:State,siteId:string)=>state.users.filter(user=>user.enabled&&user.siteId===siteId&&user.role==='Entrenador').map(({id,name,specialty})=>({id,name,specialty:specialty??'Entrenamiento personal'}));
+const avatarUrl=(userId:string)=>`/api/v1/profile/avatar?userId=${encodeURIComponent(userId)}`;
+const trainers=(state:State,siteId:string,includeAvatars=false)=>state.users.filter(user=>user.enabled&&user.siteId===siteId&&user.role==='Entrenador').map(user=>({id:user.id,name:user.name,specialty:user.specialty??'Entrenamiento personal',...(includeAvatars&&user.avatarPath?{avatarUrl:avatarUrl(user.id)}:{})}));
 const memberName=(state:State,userId:string)=>state.users.find(user=>user.id===userId)?.name??'Socio';
 const dayNames=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 const normalized=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es-ES');
@@ -76,10 +77,16 @@ function agendaTimeline(opening:{start:string;end:string}[],bookings:{id:string;
     return [{start,end,status:booking?'reserved':open?'available':'closed',...(booking?{bookingId:booking.id,label:`${booking.memberName} · ${booking.trainerName}`}:{})}];
   });
 }
-const bookingView=(state:State,booking:Booking)=>({
-  id:booking.id,trainerId:booking.trainerId,start:booking.start,end:booking.end,status:booking.status,
-  trainerName:memberName(state,booking.trainerId),memberName:memberName(state,booking.userId),
-});
+const bookingView=(state:State,booking:Booking)=>{
+  const member=state.users.find(user=>user.id===booking.userId);
+  const trainer=state.users.find(user=>user.id===booking.trainerId);
+  return {
+    id:booking.id,memberId:booking.userId,trainerId:booking.trainerId,start:booking.start,end:booking.end,status:booking.status,
+    trainerName:trainer?.name??'Entrenador',memberName:member?.name??'Socio',
+    ...(trainer?.avatarPath?{trainerAvatarUrl:avatarUrl(trainer.id)}:{}),
+    ...(member?.avatarPath?{memberAvatarUrl:avatarUrl(member.id)}:{}),
+  };
+};
 function overlaps(first:{start:string;end:string},second:{start:string;end:string}) {
   return first.start<second.end && second.start<first.end;
 }
@@ -154,7 +161,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     const activeBookings=bookings.filter(entry=>entry.status==='confirmed');
     const definitions=state.preferences[user.id]??defaults;
     res.json({
-      site:user.role==='Superadmin'?siteView(site):publicSite(site),trainers:trainers(state,siteId),plans:state.plans.filter(plan=>activePlan(plan,siteId)).map(planView),
+      site:user.role==='Superadmin'?siteView(site):publicSite(site),trainers:trainers(state,siteId,true),plans:state.plans.filter(plan=>activePlan(plan,siteId)).map(planView),
       bookings:bookings.map(booking=>bookingView(state,booking)),routine,
       routines:user.role==='Superadmin'
         ? state.routines.filter(inScope).map(entry=>({...entry,memberName:memberName(state,entry.memberId),trainerName:memberName(state,entry.trainerId),siteName:site.name,sessions:state.sessions.filter(session=>session.routineId===entry.id)}))
@@ -166,8 +173,8 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
       payments:payments.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,currency,status,at,receipt})=>({id,amount,currency,status,at,receipt})),
       invoices:invoices.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,paid,currency,status,at,receipt})=>({id,amount,paid,currency,status,at,receipt})),
       progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns),
-      members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(({id,name})=>({id,name})),
-      users:user.role==='Superadmin'?state.users.filter(inScope).map(({id,name,role,enabled})=>({id,name,role,enabled})):[],
+      members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(entry=>({id:entry.id,name:entry.name,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})),
+      users:user.role==='Superadmin'?state.users.filter(inScope).map(entry=>({id:entry.id,name:entry.name,role:entry.role,enabled:entry.enabled,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})):[],
       reports:user.role==='Superadmin'?state.reports.filter(report=>storyScope.some(story=>story.id===report.storyId)).map(({id,storyId,reason,status,createdAt,updatedAt})=>({id,storyId,reason,status,createdAt,updatedAt})):[],
       audit:user.role==='Superadmin'?state.audit.filter(inScope).slice(-30).reverse().map(({id,action,at})=>({id,action,at})):[],
       metrics:{
@@ -200,15 +207,15 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     };
     const trainersForDay=selectedUsers.filter(entry=>entry.role==='Entrenador').flatMap(entry=>{
       const ranges=rangesFor(entry);
-      return ranges.length?[{id:entry.id,name:entry.name,specialty:entry.specialty??'Entrenamiento personal',siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
+      return ranges.length?[{id:entry.id,name:entry.name,specialty:entry.specialty??'Entrenamiento personal',avatarUrl:entry.avatarPath?avatarUrl(entry.id):undefined,siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
     });
     const administratorsForDay=selectedUsers.filter(entry=>entry.role==='Administrativo').flatMap(entry=>{
       const ranges=rangesFor(entry);
-      return ranges.length?[{id:entry.id,name:entry.name,siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
+      return ranges.length?[{id:entry.id,name:entry.name,avatarUrl:entry.avatarPath?avatarUrl(entry.id):undefined,siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
     });
     const bookings=state.bookings.filter(booking=>booking.siteId===selectedSite.id&&booking.status!=='cancelled'&&booking.start<dayEnd&&booking.end>dayStart)
       .sort((a,b)=>a.start.localeCompare(b.start))
-      .map(booking=>({id:booking.id,trainerId:booking.trainerId,memberName:memberName(state,booking.userId),trainerName:memberName(state,booking.trainerId),start:booking.start,end:booking.end,status:booking.status}));
+      .map(booking=>bookingView(state,booking));
     const opening=openingRanges(selectedSite.openingHours,plainDate.dayOfWeek);
     res.json({
       date,site:{id:selectedSite.id,name:selectedSite.name,timezone:selectedSite.timezone,openingHours:selectedSite.openingHours},

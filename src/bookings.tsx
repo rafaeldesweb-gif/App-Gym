@@ -1,10 +1,10 @@
-import { Camera, CalendarClock, CalendarDays, Clock3, Plus, X } from 'lucide-react';
+import { Camera, CalendarDays, Clock3, Plus, X } from 'lucide-react';
 import { lazy, Suspense, type CSSProperties, type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { api, formatDate, messageOf, write } from './api';
 import { AppointmentCalendar, openingSchedule, type AppointmentChoice } from './appointment-calendar';
 import type { Booking, DashboardData, Slot, User } from './types';
-import { Empty, Feedback, Loading, Panel } from './ui';
+import { Empty, Feedback, Loading, Panel, UserAvatar } from './ui';
 
 const MemberQrScanner = lazy(() => import('./member-qr-scanner').then(module => ({ default: module.MemberQrScanner })));
 
@@ -67,7 +67,7 @@ function BookingTimeGrid({ bookings, zone, title, openingHours }: { bookings: Bo
         <div className="booking-time-grid-heading"><span>Hora</span><div className="booking-time-grid-days" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>{dates.map(date => <strong key={date}>{localDateLabel(date)}</strong>)}</div></div>
         <div className="booking-time-grid-body">
           <div className="booking-time-grid-axis" aria-hidden="true">{hours.map(hour => <span key={hour} style={{ top: `${(hour - start) / span * 100}%` }}>{`${String(Math.floor(hour / 60)).padStart(2, '0')}:00`}</span>)}</div>
-          <div className="booking-time-grid-lanes" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(9rem, 1fr))` }}>{dates.map(date => <div className="booking-time-grid-lane" key={date} style={{ '--booking-hours': String(span / 60) } as CSSProperties}>{scheduleSegments(openingFor(date), start, end).map(segment => <span className={`agenda-schedule-state agenda-schedule-state--${segment.status}`} key={`${date}-${segment.start}-${segment.end}`} style={{ top: `${(segment.start - start) / span * 100}%`, height: `${(segment.end - segment.start) / span * 100}%` }} aria-hidden="true" />)}{visibleBookings.filter(booking => localDateKey(booking.start, zone) === date).map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}${expandedBooking === booking.id ? ' agenda-schedule-booking--expanded' : ''}`} key={booking.id} style={position(booking)} role="button" tabIndex={0} aria-expanded={expandedBooking === booking.id} onClick={event => { event.stopPropagation(); setExpandedBooking(current => current === booking.id ? undefined : booking.id); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setExpandedBooking(current => current === booking.id ? undefined : booking.id); } }}><strong>{booking.memberName}</strong><span>{slotTime(booking.start, zone)}–{slotTime(booking.end, zone)}</span><small>{booking.trainerName} · {booking.status === 'confirmed' ? 'Confirmada' : booking.status === 'pending_trainer' ? 'Pendiente del entrenador' : 'Pendiente del socio'}</small></article>)}</div>)}</div>
+          <div className="booking-time-grid-lanes" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(9rem, 1fr))` }}>{dates.map(date => <div className="booking-time-grid-lane" key={date} style={{ '--booking-hours': String(span / 60) } as CSSProperties}>{scheduleSegments(openingFor(date), start, end).map(segment => <span className={`agenda-schedule-state agenda-schedule-state--${segment.status}`} key={`${date}-${segment.start}-${segment.end}`} style={{ top: `${(segment.start - start) / span * 100}%`, height: `${(segment.end - segment.start) / span * 100}%` }} aria-hidden="true" />)}{visibleBookings.filter(booking => localDateKey(booking.start, zone) === date).map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}${expandedBooking === booking.id ? ' agenda-schedule-booking--expanded' : ''}`} key={booking.id} style={position(booking)} role="button" tabIndex={0} aria-expanded={expandedBooking === booking.id} onClick={event => { event.stopPropagation(); setExpandedBooking(current => current === booking.id ? undefined : booking.id); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setExpandedBooking(current => current === booking.id ? undefined : booking.id); } }}><span className="agenda-booking-person"><UserAvatar name={booking.memberName} url={booking.memberAvatarUrl} className="agenda-booking-avatar" /><strong>{booking.memberName}</strong></span><span>{slotTime(booking.start, zone)}–{slotTime(booking.end, zone)}</span><small>{booking.trainerName} · {booking.status === 'confirmed' ? 'Confirmada' : booking.status === 'pending_trainer' ? 'Pendiente del entrenador' : 'Pendiente del socio'}</small></article>)}</div>)}</div>
         </div>
       </div>
     </div>
@@ -75,7 +75,9 @@ function BookingTimeGrid({ bookings, zone, title, openingHours }: { bookings: Bo
 }
 
 export function BookingSummary({ booking, zone, showMember = false }: { booking: Booking; zone: string; showMember?: boolean }) {
-  return <div className="list-main"><span className="list-icon"><CalendarClock size={20} aria-hidden="true" /></span><div><strong>{showMember ? booking.memberName : booking.trainerName}</strong><span>{formatDate(booking.start, zone, true)}–{slotTime(booking.end, zone)}</span></div></div>;
+  const name = showMember ? booking.memberName : booking.trainerName;
+  const avatar = showMember ? booking.memberAvatarUrl : booking.trainerAvatarUrl;
+  return <div className="list-main"><UserAvatar name={name} url={avatar} /><div><strong>{name}</strong><span>{formatDate(booking.start, zone, true)}–{slotTime(booking.end, zone)}</span></div></div>;
 }
 
 export function bookingStatusText(booking:Booking,user:User) {
