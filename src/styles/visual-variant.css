@@ -17,6 +17,7 @@ body {
     linear-gradient(135deg, #071714 0%, #0c211b 48%, #071714 100%);
   color: var(--ink);
 }
+#root { background: var(--bg); }
 
 body::before {
   content: "";
@@ -134,12 +135,14 @@ body::before {
 
 .dashboard {
   isolation: isolate;
+  min-height: 100dvh;
   background:
     radial-gradient(ellipse at 8% 12%, #24d6a538 0%, transparent 28%),
     radial-gradient(ellipse at 88% 18%, #d7ff7020 0%, transparent 24%),
     radial-gradient(ellipse at 78% 88%, #285247b8 0%, transparent 38%),
     linear-gradient(135deg, #000f00 0%, #06120f 48%, #10251f 100%);
 }
+.dashboard-main { min-height: 100dvh; background: transparent; }
 .dashboard::before {
   content: "";
   position: absolute;
