@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight, CalendarDays, Clock3, Dumbbell, MapPin, Menu, UsersRound, X } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { formatMoney, messageOf, write } from './api';
 import { HomeStories } from './community';
 import { type PublicData, type Role, type User, roles } from './types';
@@ -20,6 +20,8 @@ function EditorialMedia({src,alt,className,loading='lazy',controls=false}:{src:s
 export function Landing({ data, user }: { data?: PublicData; user: User | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [videoOpen,setVideoOpen]=useState(false);
+  const heroRef=useRef<HTMLElement>(null);
+  const pointerFrame=useRef<number|undefined>(undefined);
   const access = user ? '/app' : '/acceso';
   const siteName = data?.site?.name ?? 'App-Gym';
   const editorial=data?.site?.editorial;
@@ -47,6 +49,26 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
   const coachingText=editorial?.coachingText?.trim()||'Elige quién te guía y encuentra una hora que encaje contigo.';
   const pricingTitle=editorial?.pricingTitle?.trim()||'Cuotas del gimnasio.';
   const pricingText=editorial?.pricingText?.trim()||'Consulta los planes en vigor y gestiona tu cuota desde tu cuenta.';
+  function moveHeroSpotlight(event:ReactPointerEvent<HTMLElement>) {
+    if(event.pointerType==='touch'||!heroRef.current) return;
+    const hero=heroRef.current;
+    const rect=hero.getBoundingClientRect();
+    const shiftX=event.clientX-(rect.left+rect.width*.7);
+    const shiftY=event.clientY-(rect.top+rect.height*.34);
+    if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);
+    pointerFrame.current=requestAnimationFrame(()=>{
+      hero.style.setProperty('--spotlight-shift-x',`${Math.max(-180,Math.min(180,shiftX))}px`);
+      hero.style.setProperty('--spotlight-shift-y',`${Math.max(-120,Math.min(120,shiftY))}px`);
+    });
+  }
+  function resetHeroSpotlight() {
+    if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);
+    if(heroRef.current) {
+      heroRef.current.style.setProperty('--spotlight-shift-x','0px');
+      heroRef.current.style.setProperty('--spotlight-shift-y','0px');
+    }
+  }
+  useEffect(()=>()=>{if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);},[]);
   return (
     <div className="public-page">
       <a className="skip-link" href="#contenido" tabIndex={0}>Saltar al contenido</a>
@@ -61,8 +83,9 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
         </div>
       </header>
       <main id="contenido">
-        <section className="hero" aria-labelledby="hero-title">
+        <section ref={heroRef} className="hero" aria-labelledby="hero-title" onPointerMove={moveHeroSpotlight} onPointerLeave={resetHeroSpotlight}>
           {hero && <EditorialMedia className="hero-image" src={hero} alt="" loading="eager" />}
+          <span className="hero-spotlight" aria-hidden="true" />
           <div className="hero-inner wrap">
             <div className="hero-content">
               <p className="hero-location"><MapPin size={16} aria-hidden="true" />{siteName}</p>

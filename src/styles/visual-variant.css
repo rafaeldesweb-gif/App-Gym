@@ -124,3 +124,181 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
   .hero-content, .hero::before { animation: none; }
   .button:hover, .public-rates article:hover, .panel:hover, .recipe-cards article:hover { transform: none; }
 }
+
+/* Premium motion layer: conserva el teal/lima y añade cyan solo en puntos de jerarquía. */
+:root {
+  --visual-blue: #4cc9f0;
+  --visual-cyan: #7de8ff;
+  --visual-deep-blue: #123b55;
+  --visual-glass: rgba(7, 23, 20, .68);
+  --visual-glass-border: rgba(125, 232, 255, .2);
+  --visual-blue-shadow: 0 16px 42px rgba(18, 59, 85, .2);
+}
+
+.public-header,
+.dash-top {
+  background: rgba(4, 16, 13, .72);
+  border-color: var(--visual-glass-border);
+  box-shadow: 0 10px 34px rgba(4, 16, 13, .18);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+.skip-link { color: #075e54; }
+.public-header { transition: background .28s ease, border-color .28s ease; }
+.public-nav a:hover { color: var(--visual-cyan); }
+
+.hero {
+  --spotlight-shift-x: 0px;
+  --spotlight-shift-y: 0px;
+  background: #06130f;
+}
+.hero-spotlight {
+  position: absolute;
+  z-index: 1;
+  left: 70%;
+  top: 34%;
+  width: min(34rem, 45vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: .58;
+  background: radial-gradient(circle, rgba(125, 232, 255, .2) 0%, rgba(76, 201, 240, .1) 23%, transparent 68%);
+  mix-blend-mode: screen;
+  transform: translate3d(var(--spotlight-shift-x), var(--spotlight-shift-y), 0) translate(-50%, -50%);
+  transition: transform 760ms cubic-bezier(.22, 1, .36, 1), opacity 420ms ease;
+  will-change: transform;
+}
+.hero-content { animation: none; }
+.hero-content > * {
+  animation: visual-content-rise .72s cubic-bezier(.22, 1, .36, 1) both;
+}
+.hero-content > :nth-child(1) { animation-delay: 80ms; }
+.hero-content > :nth-child(2) { animation-delay: 150ms; }
+.hero-content > :nth-child(3) { animation-delay: 220ms; }
+.hero-content > :nth-child(4) { animation-delay: 300ms; }
+.hero h1 { text-shadow: 0 0 34px rgba(125, 232, 255, .12), 0 0 34px #2ce3ab2b; }
+
+@keyframes visual-content-rise {
+  from { opacity: 0; transform: translateY(14px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.hero-caption,
+.panel,
+.metric-row > div,
+.dash-feature,
+.demo-login,
+.story-viewer,
+.member-qr-dialog,
+.story-source-dialog {
+  background: var(--visual-glass);
+  border-color: var(--visual-glass-border);
+  box-shadow: var(--visual-blue-shadow);
+  backdrop-filter: blur(16px) saturate(120%);
+}
+.hero-caption { color: #dffcff; }
+.panel:hover { transform: none; border-color: rgba(125, 232, 255, .32); }
+.panel:focus-within { border-color: rgba(125, 232, 255, .44); box-shadow: var(--visual-blue-shadow), 0 0 0 1px rgba(125, 232, 255, .12); }
+
+.public-rates article,
+.recipe-cards article,
+.admin-library-card {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--visual-glass-border);
+  transition: transform 280ms cubic-bezier(.22, 1, .36, 1), border-color 280ms ease, box-shadow 280ms ease;
+}
+.public-rates article::after,
+.recipe-cards article::after,
+.admin-library-card::after,
+.dash-feature::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -35% auto auto -55%;
+  width: 42%;
+  height: 190%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(105deg, transparent, rgba(125, 232, 255, .16), transparent);
+  transform: rotate(14deg) translateX(-120%);
+  transition: opacity 260ms ease, transform 520ms cubic-bezier(.22, 1, .36, 1);
+}
+.public-rates article:hover,
+.recipe-cards article:hover,
+.admin-library-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(125, 232, 255, .5);
+  box-shadow: var(--visual-blue-shadow), 0 0 26px rgba(76, 201, 240, .1);
+}
+.public-rates article:hover::after,
+.recipe-cards article:hover::after,
+.admin-library-card:hover::after,
+.dash-feature:hover::before {
+  opacity: 1;
+  transform: rotate(14deg) translateX(360%);
+}
+.public-rates article > *,
+.recipe-cards article > *,
+.admin-library-card > *,
+.dash-feature > * { position: relative; z-index: 1; }
+
+.dash-feature {
+  border: 1px solid rgba(125, 232, 255, .22);
+  box-shadow: var(--visual-blue-shadow), 0 18px 45px #00000033;
+}
+.dash-feature:hover { transform: translateY(-4px); border-color: rgba(125, 232, 255, .48); }
+.metric-row > div {
+  border-color: rgba(125, 232, 255, .16);
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1), border-color 260ms ease, box-shadow 260ms ease;
+}
+.metric-row > div:hover {
+  transform: translateY(-3px);
+  border-color: rgba(125, 232, 255, .42);
+  box-shadow: var(--visual-blue-shadow);
+}
+.metric-row strong { text-shadow: 0 0 18px rgba(215, 255, 112, .16); }
+
+.button--primary,
+.button--lime {
+  box-shadow: 0 10px 28px rgba(76, 201, 240, .12), 0 0 24px rgba(215, 255, 112, .08);
+}
+.button--primary:hover,
+.button--lime:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px rgba(76, 201, 240, .2), 0 0 30px rgba(215, 255, 112, .15);
+}
+:focus-visible {
+  outline-color: var(--visual-cyan);
+  box-shadow: 0 0 0 4px rgba(125, 232, 255, .2), 0 0 22px rgba(76, 201, 240, .18);
+}
+
+@supports not ((backdrop-filter: blur(1px))) {
+  .public-header,
+  .dash-top,
+  .hero-caption,
+  .panel,
+  .metric-row > div,
+  .dash-feature,
+  .demo-login,
+  .story-viewer,
+  .member-qr-dialog,
+  .story-source-dialog { background: #10251f; }
+}
+
+@media (max-width: 720px) {
+  .hero-spotlight {
+    left: 70%;
+    top: 34%;
+    width: 24rem;
+    opacity: .45;
+    transition: none;
+  }
+  .hero-content > * { animation-delay: 0ms; }
+  .public-header, .dash-top { backdrop-filter: blur(12px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-spotlight { opacity: .42; transform: translate3d(0, 0, 0) translate(-50%, -50%); transition: none; }
+  .hero-content > *, .public-rates article::after, .recipe-cards article::after, .admin-library-card::after, .dash-feature::before { animation: none; transition: none; }
+  .public-rates article:hover, .recipe-cards article:hover, .admin-library-card:hover, .dash-feature:hover, .metric-row > div:hover, .button--primary:hover, .button--lime:hover { transform: none; }
+}
