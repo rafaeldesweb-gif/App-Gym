@@ -21,9 +21,35 @@ function PhotoStack({sources,alt,onAction,actionLabel}:{sources:Array<string|und
   const uniqueSources=Array.from(new Set(sources.filter((source):source is string=>Boolean(source))));
   if(!uniqueSources.length) return null;
   const images=Array.from({length:3},(_,index)=>uniqueSources[index%uniqueSources.length]);
-  return <div className="public-photo-stack" role="group" aria-label={alt}>
+  const stackRef=useRef<HTMLDivElement>(null);
+  const pointerFrame=useRef<number|undefined>(undefined);
+  const [scrolling,setScrolling]=useState(false);
+  function moveStack(event:ReactPointerEvent<HTMLDivElement>) {
+    const stack=stackRef.current;
+    if(!stack) return;
+    const rect=stack.getBoundingClientRect();
+    const offsetX=((event.clientX-rect.left)/rect.width-.5)*16;
+    const offsetY=((event.clientY-rect.top)/rect.height-.5)*10;
+    if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);
+    pointerFrame.current=requestAnimationFrame(()=>{
+      stack.style.setProperty('--photo-pointer-x',`${offsetX.toFixed(2)}px`);
+      stack.style.setProperty('--photo-pointer-y',`${offsetY.toFixed(2)}px`);
+    });
+  }
+  function resetStack() {
+    if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);
+    stackRef.current?.style.setProperty('--photo-pointer-x','0px');
+    stackRef.current?.style.setProperty('--photo-pointer-y','0px');
+  }
+  function scrollPhotos() {
+    setScrolling(false);
+    requestAnimationFrame(()=>setScrolling(true));
+  }
+  useEffect(()=>()=>{if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);},[]);
+  return <div ref={stackRef} className={`public-photo-stack${scrolling?' public-photo-stack--scrolling':''}`} role="group" aria-label={alt} onPointerMove={moveStack} onPointerLeave={resetStack}>
     {images.map((src,index)=><EditorialMedia key={`${src}-${index}`} className={`public-photo-stack-image public-photo-stack-image--${index}`} src={src} alt={index===0?alt:''} />)}
-    {onAction&&<button className="public-photo-stack-action" type="button" onClick={onAction}>{actionLabel}</button>}
+    <button className="public-photo-stack-trigger" type="button" onClick={scrollPhotos} aria-label="Desplazar las fotos"><span className="sr-only">Desplazar las fotos</span></button>
+    {onAction&&<button className="public-photo-stack-action" type="button" onClick={event=>{event.stopPropagation();onAction();}}>{actionLabel}</button>}
   </div>;
 }
 
