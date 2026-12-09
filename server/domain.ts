@@ -111,7 +111,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
       progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns),
       members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(({id,name})=>({id,name})),
       users:user.role==='Superadmin'?state.users.filter(inScope).map(({id,name,role,enabled})=>({id,name,role,enabled})):[],
-      reports:user.role==='Superadmin'?state.reports.filter(report=>storyScope.some(story=>story.id===report.storyId)).map(({id,storyId,reason})=>({id,storyId,reason})):[],
+      reports:user.role==='Superadmin'?state.reports.filter(report=>storyScope.some(story=>story.id===report.storyId)).map(({id,storyId,reason,status,createdAt,updatedAt})=>({id,storyId,reason,status,createdAt,updatedAt})):[],
       audit:user.role==='Superadmin'?state.audit.filter(inScope).slice(-30).reverse().map(({id,action,at})=>({id,action,at})):[],
       metrics:{
         members:staff?members.length:0,
@@ -457,6 +457,20 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
       return {id:item.id,status:item.status};
     });
     res.status(202).json(item);
+  });
+  router.patch('/reports/:id',async(req,res)=>{
+    const reportId=uuidParam(req);
+    const body=z.strictObject({status:z.enum(['open','dismissed','resolved'])}).parse(req.body);
+    const report=await change(req,res,['Superadmin'],(state,user)=>{
+      const current=state.reports.find(item=>item.id===reportId);
+      const story=current&&state.stories.find(item=>item.id===current.storyId&&item.siteId===user.siteId);
+      if(!current||!story) throw missing();
+      current.status=body.status;
+      current.updatedAt=now();
+      audit(state,user,`story.report.${body.status}`,current.id);
+      return current;
+    });
+    res.json(report);
   });
   router.patch('/site',async(req,res)=>{
     const body=z.strictObject({name:text(100),address:text(150),openingHours:text(300),storyHours:z.number().int().min(1).max(72),timezone:validZone,currency:z.enum(['EUR','USD','GBP']),country:z.string().regex(/^[A-Z]{2}$/),cancellationHours:z.number().int().min(0).max(48),editorial}).partial().parse(req.body);

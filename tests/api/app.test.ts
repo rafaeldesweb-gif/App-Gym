@@ -181,6 +181,7 @@ test('historias, firma temporal, rechazo de archivo y eliminación física al ve
   const published=await request('/stories','POST',form,socio);
   assert.equal(published.status,201);
   const {id}=await published.json();
+  assert.equal((await request(`/stories/${id}/report`,'POST',{reason:'Contenido inapropiado'},coach)).status,204);
   for(const role of ['Entrenador','Administrativo','Superadmin']) {
     const account=await login(role);
     const staffStory=new FormData();
@@ -204,6 +205,12 @@ test('historias, firma temporal, rechazo de archivo y eliminación física al ve
   const link=access.url.replace(/^\/api\/v1/,'');
   assert.equal((await request(link,'GET',null,socio)).status,404);
   assert.equal((await request(link,'GET',null,coach)).status,200);
+  const moderator=await login('Superadmin');
+  const reportDashboard=await (await request('/dashboard','GET',null,moderator)).json();
+  const report=reportDashboard.reports.find((item:{storyId:string})=>item.storyId===id);
+  assert.equal(report.status,'open');
+  assert.equal((await request(`/reports/${report.id}`,'PATCH',{status:'resolved'},moderator)).status,200);
+  assert.equal((await (await request('/dashboard','GET',null,moderator)).json()).reports.find((item:{id:string})=>item.id===report.id).status,'resolved');
   const old=await store.mutate(state=>{
     const item=state.stories.find(story=>story.id===id)!;
     item.expiresAt=new Date(Date.now()-1000).toISOString();

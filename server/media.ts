@@ -168,7 +168,10 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
       const actor=scopedUser(state,user.id);
       const story=locate(state.stories,id,actor.siteId);
       if(story.hidden||story.userId===actor.id) throw missing();
-      if(!state.reports.some(report=>report.storyId===id&&report.userId===actor.id)) state.reports.push({id:randomUUID(),storyId:id,userId:actor.id,reason});
+      if(!state.reports.some(report=>report.storyId===id&&report.userId===actor.id)) {
+        const at=now();
+        state.reports.push({id:randomUUID(),storyId:id,userId:actor.id,reason,status:'open',createdAt:at,updatedAt:at});
+      }
       audit(state,actor,'story.report',id);
     });
     res.status(204).end();

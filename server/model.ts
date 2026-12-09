@@ -22,6 +22,7 @@ export type Membership = {userId:string; siteId:string; status:string; planId:st
 export type Payment = {id:string; userId:string; siteId:string; amount:number; currency:string; status:string; at:string; receipt?:string; providerIntent?:string};
 export type Invoice = {id:string; userId:string; siteId:string; amount:number; paid:number; currency:string; status:string; at:string; receipt?:string};
 export type Audit = {id:string; actorId:string; siteId:string; action:string; targetId:string; at:string};
+export type StoryReport = {id:string; storyId:string; userId:string; reason:string; status:'open'|'dismissed'|'resolved'; createdAt:string; updatedAt:string};
 export type Job = {id:string; key:string; kind:string; payload:Record<string,string>; due:number; attempts:number; lease:number; claim:string|null; status:'ready'|'done'|'dead'};
 export type WebPush = {endpoint:string; keys:{auth:string; p256dh:string}};
 export type State = {
@@ -30,7 +31,7 @@ export type State = {
   sessions:TrainingSession[]; progress:Progress[]; preferences:Record<string,Preferences>;
   consent:{userId:string; allowed:boolean; version:string; at:string}[];
   recipes:Recipe[]; recipePreferences:Record<string,{saved:boolean; rating:number}>;
-  meals:Meal[]; notices:Notice[]; stories:Story[]; reports:{id:string; storyId:string; userId:string; reason:string}[];
+  meals:Meal[]; notices:Notice[]; stories:Story[]; reports:StoryReport[];
   plans:Plan[]; memberships:Membership[]; payments:Payment[]; invoices:Invoice[];
   audit:Audit[]; jobs:Job[]; stripeEvents:Record<string,{type:string;at:string;created?:string;processed?:string}>;
   stripeCustomers:{userId:string; siteId:string; id:string}[];
