@@ -29,6 +29,10 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   // Estados creados antes de la agenda de personal no contienen esta colección.
   // Se normaliza al leer para que sigan siendo compatibles sin perder datos.
   if (!Array.isArray(state.staffSchedules)) state.staffSchedules = [];
+  state.routines = state.routines.map(routine => ({
+    ...routine,
+    days: Number.isInteger(routine.days) && routine.days >= 1 && routine.days <= 7 ? routine.days : 1,
+  }));
   return state;
 }
 

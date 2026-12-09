@@ -122,6 +122,12 @@ body::before {
 .public-rates article:hover, .panel:hover, .recipe-cards article:hover { border-color: #d7ff706e; transform: translateY(-4px); transition: transform .24s ease, border-color .24s ease; }
 .public-rates strong, .metric-row strong { color: var(--lime); }
 .public-footer { background: #030d0a; border-top: 1px solid #b8ffe022; }
+.dashboard .training-history-item { background: #0b211bd9; border-color: #7de8ff2b; box-shadow: inset 0 1px #ffffff0d, 0 10px 24px #000f0038; }
+.dashboard .training-history-toggle:hover { background: #24d6a51c; }
+.dashboard .training-history-results { border-top-color: #7de8ff24; }
+.dashboard .training-history-result { background: #15382d; }
+.dashboard .training-history-result span,
+.dashboard .training-history-note { color: var(--muted); }
 
 .dashboard {
   isolation: isolate;

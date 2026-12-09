@@ -386,6 +386,7 @@ test('registra una serie y modifica el horario de una receta desde el móvil', a
   await page.getByRole('button',{name:'Guardar entrenamiento'}).click();
   await expect(page.getByText('Entrenamiento registrado.')).toBeVisible();
   await page.reload();
+  await page.getByRole('button',{name:/Fuerza de cuerpo completo/}).click();
   await expect(page.getByText('Una serie de demostración').first()).toBeVisible();
   await page.goto('/app/nutricion');
   await page.getByRole('button',{name:/Ver receta Bowl de arroz y garbanzos/}).click();

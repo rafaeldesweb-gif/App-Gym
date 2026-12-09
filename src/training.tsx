@@ -1,4 +1,4 @@
-import { Activity, CirclePlay, Dumbbell, Plus, Timer, Trash2 } from 'lucide-react';
+import { Activity, ChevronDown, CirclePlay, Dumbbell, Plus, Timer, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { api, formatDate, messageOf, write } from './api';
@@ -59,7 +59,7 @@ function Workout({ routine, refresh }: { routine: Routine; refresh: Refresh }) {
   }
 
   return <Panel title={routine.title} action={<Dumbbell size={23} aria-hidden="true" />}>
-    <div className="section-meta"><span className="pill">{routine.level}</span><span>{routine.objective}</span><span>{routine.items.length} ejercicios</span></div>
+    <div className="section-meta"><span className="pill">{routine.level}</span><span>{routine.objective}</span><span>{routine.items.length} ejercicios</span><span>{routine.days} {routine.days===1?'día':'días'} de repetición</span></div>
     <Feedback text={message} /><Feedback text={error} error />
     {timer !== 0 && <div className="timer-box"><Timer size={20} aria-hidden="true" /><span role="timer" aria-label={`Descanso de ${timerName}`}>{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span><span>{timerName}</span>{remaining === 0 && <span role="status">Descanso terminado</span>}<button type="button" className="link-button" onClick={() => setTimer(0)}>{remaining ? 'Detener' : 'Cerrar'}</button></div>}
     <form className="form workout-form" onSubmit={save}>
@@ -78,12 +78,29 @@ export function Training({ data, refresh }: { data: DashboardData; refresh: Refr
   return <div className="page-stack">{data.routine ? <Workout key={data.routine.id} routine={data.routine} refresh={refresh} /> : <Panel title="Rutina asignada"><Empty>Tu entrenador todavía no te ha asignado una rutina.</Empty><TextLink href="/app/reservas">Reservar entrenamiento</TextLink></Panel>}<Panel title="Historial de entrenamientos"><TrainingHistory sessions={data.sessions} zone={data.site.timezone} /></Panel></div>;
 }
 
-function TrainingHistory({ sessions, zone }: { sessions: DashboardData['sessions']; zone: string }) {
+export function TrainingHistory({ sessions, zone }: { sessions: DashboardData['sessions']; zone: string }) {
   if (!sessions.length) return <Empty>Tus entrenamientos registrados aparecerán aquí.</Empty>;
-  return <ul className="data-list">{sessions.map(session => {
-    const volume = session.sets.reduce((sum, set) => sum + set.reps * set.load, 0);
-    return <li key={session.id}><div className="list-main"><span className="list-icon"><Dumbbell size={19} aria-hidden="true" /></span><div><strong>{formatDate(session.at, zone, true)}</strong><span>{session.sets.length} series · {decimal.format(volume)} kg de volumen</span>{session.note && <p>{session.note}</p>}</div></div></li>;
-  })}</ul>;
+  return <TrainingHistoryList sessions={sessions} zone={zone} />;
+}
+
+export function TrainingHistoryList({ sessions, zone }: { sessions: DashboardData['sessions']; zone: string }) {
+  const [expanded,setExpanded]=useState<string>();
+  return <div className="training-history">{sessions.map(session=>{
+    const isOpen=expanded===session.id;
+    const volume=session.sets.reduce((sum,set)=>sum+set.reps*set.load,0);
+    const duration=session.sets.reduce((sum,set)=>sum+set.duration,0);
+    return <article className={`training-history-item${isOpen?' training-history-item--open':''}`} key={session.id}>
+      <button className="training-history-toggle" type="button" aria-expanded={isOpen} onClick={()=>setExpanded(current=>current===session.id?undefined:session.id)}>
+        <span className="training-history-heading"><strong>{session.routineTitle??'Entrenamiento registrado'}</strong><small>{formatDate(session.at,zone,true)}</small></span>
+        <ChevronDown size={20} aria-hidden="true" />
+      </button>
+      {isOpen&&<div className="training-history-results">
+        <div className="training-history-summary"><span>{session.sets.length} series</span><span>{decimal.format(volume)} kg de volumen</span>{duration>0&&<span>{duration} s de duración</span>}</div>
+        {session.sets.map((set,index)=><div className="training-history-result" key={`${session.id}-${set.itemId}-${index}`}><strong>{set.itemName??'Ejercicio'} · Serie {index+1}</strong><span>{set.reps} repeticiones · {decimal.format(set.load)} kg{set.duration>0?` · ${set.duration} s`:''}</span></div>)}
+        {session.note&&<p className="training-history-note"><strong>Nota:</strong> {session.note}</p>}
+      </div>}
+    </article>;
+  })}</div>;
 }
 
 export function ProgressView({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
@@ -136,10 +153,10 @@ export function RoutineEditor({ data, refresh }: { data: DashboardData; refresh:
     const fields = new FormData(form);
     const text = (name: string) => String(fields.get(name) ?? '').trim();
     const items = rows.map(row => ({ name: text(`exercise-${row}`), sets: Number(fields.get(`sets-${row}`)), reps: Number(fields.get(`reps-${row}`)), rest: Number(fields.get(`rest-${row}`)), instructions: text(`instructions-${row}`), alternative: text(`alternative-${row}`) }));
-    if (await run('routine', () => write('/routines', { memberId: text('member'), title: text('title'), level: text('level'), objective: text('objective'), items }), 'Rutina asignada.')) { form.reset(); setRows([0]); }
+    if (await run('routine', () => write('/routines', { memberId: text('member'), title: text('title'), level: text('level'), objective: text('objective'), days: Number(fields.get('days')), items }), 'Rutina asignada.')) { form.reset(); setRows([0]); }
   }
   return <Panel title="Crear y asignar una rutina">{!data.members.length ? <Empty>No tienes socios asignados.</Empty> : <form className="form" onSubmit={save}>
-    <div className="field-grid"><label>Socio<select name="member" required><option value="">Elige un socio</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label><label>Título<input name="title" maxLength={100} required /></label><label>Nivel<select name="level"><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></select></label><label>Objetivo<input name="objective" maxLength={120} required /></label></div>
+    <div className="field-grid"><label>Socio<select name="member" required><option value="">Elige un socio</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label><label>Título<input name="title" maxLength={100} required /></label><label>Nivel<select name="level"><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></select></label><label>Objetivo<input name="objective" maxLength={120} required /></label><label>Días de repetición<input name="days" type="number" min="1" max="7" defaultValue="3" required /></label></div>
     {rows.map((row, index) => <fieldset className="edit-group" key={row}><legend>Ejercicio {index + 1}</legend><div className="form"><label>Nombre del ejercicio<input name={`exercise-${row}`} maxLength={120} required /></label><div className="field-grid field-grid--three"><label>Series<input type="number" name={`sets-${row}`} min="1" max="12" defaultValue="3" required /></label><label>Repeticiones<input type="number" name={`reps-${row}`} min="1" max="200" defaultValue="10" required /></label><label>Descanso (s)<input type="number" name={`rest-${row}`} min="0" max="900" defaultValue="60" required /></label></div><label>Instrucciones<textarea name={`instructions-${row}`} rows={2} maxLength={600} required /></label><label>Alternativa<input name={`alternative-${row}`} maxLength={250} /></label>{rows.length > 1 && <button type="button" className="link-button danger-text" onClick={() => setRows(rows.filter(value => value !== row))}>Eliminar ejercicio {index + 1}</button>}</div></fieldset>)}
     <Feedback text={message} /><Feedback text={error} error /><div className="actions"><button type="button" className="button button--outline" onClick={() => { setRows([...rows, key]); setKey(key + 1); }}><Plus size={18} aria-hidden="true" />Añadir ejercicio</button><button className="button button--primary" disabled={!!busy}>{busy ? 'Asignando…' : 'Asignar rutina'}</button></div>
   </form>}</Panel>;

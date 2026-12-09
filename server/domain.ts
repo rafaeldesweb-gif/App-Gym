@@ -155,6 +155,14 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     const bookings=state.bookings.filter(booking=>inScope(booking)&&(staff||booking.userId===user.id||booking.trainerId===user.id));
     const members=state.users.filter(entry=>entry.enabled&&inScope(entry)&&entry.role==='Usuario');
     const routine=state.routines.filter(entry=>inScope(entry)&&entry.memberId===user.id).sort((a,b)=>b.at.localeCompare(a.at))[0]??null;
+    const sessionView=(session:State['sessions'][number])=>{
+      const sessionRoutine=state.routines.find(entry=>entry.id===session.routineId&&entry.siteId===siteId);
+      return {
+        ...session,
+        ...(sessionRoutine?{routineTitle:sessionRoutine.title}:{}),
+        sets:session.sets.map(set=>({...set,itemName:sessionRoutine?.items.find(item=>item.id===set.itemId)?.name??'Ejercicio'})),
+      };
+    };
     const storyScope=state.stories.filter(story=>inScope(story)&&!story.deleted&&story.expiresAt>timestamp&&(!story.hidden||user.role==='Superadmin'));
     const payments=state.payments.filter(entry=>inScope(entry)&&(staff||owns(entry)));
     const invoices=state.invoices.filter(entry=>inScope(entry)&&(staff||owns(entry)));
@@ -172,7 +180,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
       membership:membership?{status:membership.status,planId:membership.planId,renewal:membership.renewal}:null,
       payments:payments.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,currency,status,at,receipt})=>({id,amount,currency,status,at,receipt})),
       invoices:invoices.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,paid,currency,status,at,receipt})=>({id,amount,paid,currency,status,at,receipt})),
-      progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns),
+      progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns).sort((a,b)=>b.at.localeCompare(a.at)).map(sessionView),
       members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(entry=>({id:entry.id,name:entry.name,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})),
       users:user.role==='Superadmin'?state.users.filter(inScope).map(entry=>({id:entry.id,name:entry.name,role:entry.role,enabled:entry.enabled,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})):[],
       reports:user.role==='Superadmin'?state.reports.filter(report=>storyScope.some(story=>story.id===report.storyId)).map(({id,storyId,reason,status,createdAt,updatedAt})=>({id,storyId,reason,status,createdAt,updatedAt})):[],
@@ -377,7 +385,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
 
   const routineItem=z.strictObject({name:text(120),sets:z.number().int().min(1).max(12),reps:z.number().int().min(1).max(1000),rest:z.number().int().min(0).max(1200),instructions:text(700),alternative:z.string().trim().max(250),duration:z.number().int().min(1).max(3600).optional(),effort:z.number().int().min(1).max(10).optional()});
   router.post('/routines',async(req,res)=>{
-    const body=z.strictObject({memberId:id,title:text(100),level:text(60),objective:text(120),items:z.array(routineItem).min(1).max(30)}).parse(req.body);
+    const body=z.strictObject({memberId:id,title:text(100),level:text(60),objective:text(120),days:z.number().int().min(1).max(7).default(1),items:z.array(routineItem).min(1).max(30)}).parse(req.body);
     const routine=await change(req,res,['Entrenador'],(state,user)=>{
       if(!state.assignments.some(link=>link.siteId===user.siteId&&link.trainerId===user.id&&link.memberId===body.memberId)||
         !state.users.some(member=>member.id===body.memberId&&member.siteId===user.siteId&&member.enabled&&member.role==='Usuario')) throw forbidden();

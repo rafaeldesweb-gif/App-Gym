@@ -96,6 +96,7 @@ export interface Routine {
   title: string;
   level: string;
   objective: string;
+  days: number;
   items: RoutineItem[];
 }
 
@@ -109,6 +110,7 @@ export interface AdminRoutine extends Routine {
 
 export interface TrainingSet {
   itemId: string;
+  itemName?: string;
   reps: number;
   load: number;
   duration: number;
@@ -119,6 +121,7 @@ export interface TrainingSession {
   routineId: string;
   at: string;
   note?: string;
+  routineTitle?: string;
   sets: TrainingSet[];
 }
 

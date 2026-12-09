@@ -8,7 +8,7 @@ import {MemberQRCode} from './member-qr-code';
 import {Nutrition} from './nutrition';
 import {ExerciseCatalog} from './exercise-catalog';
 import {intervalLabel} from './public';
-import {ProgressView,RoutineEditor,Training} from './training';
+import {ProgressView,RoutineEditor,Training,TrainingHistoryList} from './training';
 import {SuperadminAgenda} from './superadmin-agenda';
 import {SuperadminNutrition,SuperadminRoutines} from './superadmin-content';
 import {EditorialMediaEditor} from './site-editorial';
@@ -144,6 +144,7 @@ function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refr
     </div>
     {member&&<div className="overview-stories"><Stories data={data} user={user} refresh={refresh} publishable={false} bare/></div>}
     <div className="metric-row wave-grid" aria-label="Resumen acumulado de esta sede">{cards.map(([label,value])=><div className="wave-item" key={label}><div>{label}</div><strong>{value}</strong></div>)}</div>
+    {member&&data.sessions.length>0&&<Panel title="Entrenamientos realizados" action={<Dumbbell size={20} aria-hidden="true" />}><TrainingHistoryList sessions={data.sessions} zone={data.site.timezone}/></Panel>}
     <div className="dash-split">
       <Panel title={member?'Próxima cita':'Siguiente cita de agenda'} action={<CalendarDays size={20} aria-hidden="true"/>}>{next?<><BookingSummary booking={next} zone={data.site.timezone} showMember={!member}/><div className="booking-next-status"><span className={`pill ${next.status!=='confirmed'?'pill--neutral':''}`}>{bookingStatusText(next,user)}</span>{(next.status==='pending_trainer'||next.status==='pending_member')&&<PendingBookingActions booking={next} user={user} busy={!!busy} onConfirm={()=>void confirmNext()} onCancel={()=>void cancelNext()}/>}<Feedback text={bookingMessage}/><Feedback text={bookingError} error/></div></>:<Empty>No hay citas próximas.</Empty>}<TextLink href={member?'/app/reservas':'/app/agenda'}>{member?'Ver mis reservas':'Consultar agenda'}</TextLink></Panel>
       <Panel title={member?'Plan de comida':'Avisos recientes'} action={member?<Utensils size={20} aria-hidden="true"/>:<Bell size={20} aria-hidden="true"/>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p>{data.notices[0].title}</p>:<Empty>Tu bandeja está vacía.</Empty>}<TextLink href={member?'/app/nutricion':'/app/avisos'}>{member?'Explorar nutrición':'Abrir avisos'}</TextLink></Panel>

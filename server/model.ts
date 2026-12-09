@@ -12,8 +12,8 @@ export type StaffSchedule = {id:string; userId:string; siteId:string; weekday:nu
 export type Slot = {id:string; trainerId:string; siteId:string; start:string; end:string};
 export type Booking = {id:string; slotId:string; trainerId:string; siteId:string; start:string; end:string; userId:string; status:'pending_trainer'|'pending_member'|'confirmed'|'cancelled'};
 export type RoutineItem = {id:string; name:string; sets:number; reps:number; rest:number; instructions:string; alternative:string; startImage?:string; endImage?:string; demoImage?:string; duration?:number; effort?:number};
-export type Routine = {id:string; trainerId:string; memberId:string; siteId:string; title:string; level:string; objective:string; items:RoutineItem[]; at:string; version:number};
-export type TrainingSession = {id:string; userId:string; routineId:string; at:string; note:string; sets:{itemId:string; reps:number; load:number; duration:number}[]};
+export type Routine = {id:string; trainerId:string; memberId:string; siteId:string; title:string; level:string; objective:string; days:number; items:RoutineItem[]; at:string; version:number};
+export type TrainingSession = {id:string; userId:string; routineId:string; at:string; note:string; routineTitle?:string; sets:{itemId:string; itemName?:string; reps:number; load:number; duration:number}[]};
 export type Progress = {id:string; userId:string; at:string; weight:number|null; waist:number|null; height:number|null};
 export type Preferences = {meals:boolean; email:boolean; push:boolean; progress:boolean};
 export type Ingredient = {name:string; amount:number; unit:string; fdcId?:number};
@@ -136,7 +136,7 @@ export function seedState(demo:boolean):State {
     id:randomUUID(),name,sets,reps,rest,instructions,alternative,
     ...(asset ? {startImage:`/media/${asset}-inicio.webp`,endImage:`/media/${asset}-final.webp`,demoImage:`/media/${asset}-demo.webp`} : {}),
   });
-  const workout:Routine = {id:randomUUID(),trainerId:demoIds.Entrenador,memberId:demoIds.Usuario,siteId,title:'Fuerza de cuerpo completo',level:'Principiante',objective:'Fuerza general',at:now(),version:1,items:[
+  const workout:Routine = {id:randomUUID(),trainerId:demoIds.Entrenador,memberId:demoIds.Usuario,siteId,title:'Fuerza de cuerpo completo',level:'Principiante',objective:'Fuerza general',days:3,at:now(),version:1,items:[
     item('Sentadilla a banco',3,10,60,'Flexiona cadera y rodillas hasta tocar suavemente el banco. Empuja el suelo para volver a levantarte.','Usa un banco más alto.','sentadilla'),
     item('Remo con mancuerna',3,10,60,'Apoya una mano, mantén la espalda neutra y lleva el codo hacia la cadera. Baja con control.','Remo con banda elástica.','remo'),
     item('Plancha',3,1,45,'Apoya antebrazos, mantén la pelvis estable y respira durante 20 segundos.','Apoya las rodillas.','plancha'),

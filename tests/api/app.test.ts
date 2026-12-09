@@ -196,12 +196,14 @@ test('entrenamiento versionado, raciones, horario, exportación y retirada de co
   const {request,login}=await serverFixture(t);
   const socio=await login('Usuario');
   const coach=await login('Entrenador');
-  const input={memberId:demoIds.Usuario,title:'Sesión de prueba',level:'Inicial',objective:'Técnica',items:[{name:'Sentadilla a banco',sets:2,reps:8,rest:60,instructions:'Mantén una postura estable.',alternative:'Usa un banco más alto.'}]};
+  const input={memberId:demoIds.Usuario,title:'Sesión de prueba',level:'Inicial',objective:'Técnica',days:3,items:[{name:'Sentadilla a banco',sets:2,reps:8,rest:60,instructions:'Mantén una postura estable.',alternative:'Usa un banco más alto.'}]};
   const first=await (await request('/routines','POST',input,coach)).json();
   const second=await (await request('/routines','POST',input,coach)).json();
-  assert.equal(first.version,1);assert.equal(second.version,2);
+  assert.equal(first.version,1);assert.equal(first.days,3);assert.equal(second.version,2);
   assert.equal((await request('/training','POST',{routineId:first.id,sets:[{itemId:first.items[0].id,reps:8,load:7,duration:20}]},socio)).status,201);
-  const {recipes,meals}=await (await request('/dashboard','GET',null,socio)).json();
+  const {recipes,meals,sessions}=await (await request('/dashboard','GET',null,socio)).json();
+  assert.equal(sessions[0].routineTitle,'Sesión de prueba');
+  assert.equal(sessions[0].sets[0].itemName,'Sentadilla a banco');
   assert.ok(recipes[0].stepsMedia[0]);
   assert.equal(recipes[0].kcal,313);
   assert.equal((await request(`/meals/${meals[0].id}`,'PATCH',{time:'13:15'},socio)).status,200);
