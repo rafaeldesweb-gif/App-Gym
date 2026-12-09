@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Activity, ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
 export function Brand({ href = '/', inverse = false, logo }: { href?: string; inverse?: boolean; logo?: string }) {
@@ -44,6 +44,35 @@ type WaveTitleProps={as?:'h1'|'h2'|'h3';children:string;className?:string;id?:st
 export function WaveTitle({as='h2',children,className='',id,tabIndex}:WaveTitleProps) {
   const Tag=as;
   return <Tag id={id} tabIndex={tabIndex} className={`wave-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual" aria-hidden="true">{Array.from(children).map((character,index)=>character==='\n'?<br key={`${character}-${index}`}/>:<span className="wave-title-char" key={`${character}-${index}`} style={{'--wave-letter':index,'--wave-letter-delay':`${45+index*14}ms`} as CSSProperties}>{character===' '? '\u00a0':character}</span>)}</span></Tag>;
+}
+
+const scrambleCharacters='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*+';
+
+export function ScrambleTitle({children,as='h1',className='',id}: { children: string; as?: 'h1'|'h2'|'h3'; className?: string; id?: string }) {
+  const [display,setDisplay]=useState(children);
+  useEffect(()=>{
+    setDisplay(children);
+    const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced) return undefined;
+    const characters=Array.from(children);
+    let frame=0;
+    const timer=window.setInterval(()=>{
+      const progress=Math.min(characters.length,Math.floor(frame/2));
+      setDisplay(characters.map((character,index)=>{
+        if(character==='\n'||character===' ') return character;
+        if(index<progress) return character;
+        return scrambleCharacters[Math.floor(Math.random()*scrambleCharacters.length)];
+      }).join(''));
+      frame+=1;
+      if(progress>=characters.length){
+        window.clearInterval(timer);
+        setDisplay(children);
+      }
+    },34);
+    return ()=>window.clearInterval(timer);
+  },[children]);
+  const Tag=as;
+  return <Tag id={id} className={`wave-title scramble-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual scramble-title-visual" aria-hidden="true">{Array.from(display).map((character,index)=>character==='\n'?<br key={`break-${index}`}/>:<span className="wave-title-char" key={`char-${index}`}>{character===' '? '\u00a0':character}</span>)}</span></Tag>;
 }
 
 export function Panel({ title, children, action, className = '' }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {

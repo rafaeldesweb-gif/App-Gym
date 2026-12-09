@@ -3,7 +3,7 @@ import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useR
 import { formatMoney, messageOf, write } from './api';
 import { HomeStories } from './community';
 import { type PublicData, type Role, type User, roles } from './types';
-import { Brand, Feedback, PasswordInput, TextLink, WaveTitle } from './ui';
+import { Brand, Feedback, PasswordInput, ScrambleTitle, TextLink, WaveTitle } from './ui';
 
 function Hours({ hours }: { hours?: PublicData['site']['openingHours'] }) {
   if (!hours) return <p>Horario por confirmar.</p>;
@@ -125,7 +125,7 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
           <div className="hero-inner wrap">
             <div className="hero-content">
               <p className="hero-location"><MapPin size={16} aria-hidden="true" />{siteName}</p>
-              <WaveTitle as="h1" id="hero-title" className="preserve-lines">{heroTitle}</WaveTitle>
+              <ScrambleTitle as="h1" id="hero-title" className="preserve-lines">{heroTitle}</ScrambleTitle>
               <p>{heroText}</p>
               <div className="actions"><a className="button button--lime" href={user ? '/app/reservas' : '/acceso'}>Reserva un entrenamiento<ArrowRight size={17} aria-hidden="true" /></a><a className="button button--glass" href="#el-centro">Conoce el gimnasio<ArrowDown size={16} aria-hidden="true" /></a></div>
             </div>
