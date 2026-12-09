@@ -38,7 +38,12 @@ values
     (
         'gym-private', 'gym-private', false, 15728640,
         array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']
-    );
+    )
+on conflict (id) do update set
+    name = excluded.name,
+    public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
 
 -- La política también se aplica si el proyecto ya contiene reglas permisivas
 -- de Storage. Las operaciones autorizadas de la API usan el rol de servicio.

@@ -13,6 +13,17 @@ import {demoIds,primarySiteId} from '../../server/model.ts';
 import {createStore} from '../../server/store.ts';
 import {assignedMemberFromQr,memberQrValue,parseMemberQr} from '../../src/member-qr.ts';
 
+test('configura Supabase con la clave secreta del servidor',()=>{
+  const config=loadConfig({
+    APP_DEMO:'0',APP_ORIGIN:'https://gym.example',MYSQL_URL:'mysql://user:password@db.example/app_gym',
+    SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',
+    SUPABASE_SECRET_KEY:'sb_secret_test',SUPABASE_JWKS_URL:'https://example.supabase.co/auth/v1/.well-known/jwks.json',
+    MEDIA_SIGNING_KEY:'x'.repeat(43),
+  });
+  assert.equal(config.supabaseSecret,'sb_secret_test');
+  assert.equal(config.supabaseJwksUrl,'https://example.supabase.co/auth/v1/.well-known/jwks.json');
+});
+
 test('el QR personal identifica una cuenta App-Gym sin aceptar códigos ajenos',()=>{
   const code=memberQrValue(demoIds.Usuario);
   assert.equal(parseMemberQr(code),demoIds.Usuario);

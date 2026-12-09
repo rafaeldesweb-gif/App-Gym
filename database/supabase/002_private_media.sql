@@ -10,7 +10,12 @@ values
     (
         'gym-progress', 'gym-progress', false, 5242880,
         array['image/jpeg', 'image/png', 'image/webp']
-    );
+    )
+on conflict (id) do update set
+    name = excluded.name,
+    public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
 
 -- Únicamente la API puede autorizar una lectura o escritura después de
 -- comprobar sede, titular, estado y vencimiento en la base operativa.

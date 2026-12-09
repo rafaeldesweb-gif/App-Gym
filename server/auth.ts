@@ -24,7 +24,12 @@ export function authService(config:Config,store:Store) {
     if (!config.supabaseUrl || !config.supabasePublicKey) throw unavailable('El acceso por correo requiere configurar Supabase');
     return createClient(config.supabaseUrl,config.supabasePublicKey,options);
   };
-  const secret=config.supabaseUrl&&config.supabaseSecret ? createClient(config.supabaseUrl,config.supabaseSecret,options) : undefined;
+  // Las claves sb_secret_* son opacas, no JWT: Supabase las recibe en apikey.
+  // Un Authorization Bearer automático provoca "Invalid Compact JWS" en Storage.
+  const secretOptions=config.supabaseSecret?.startsWith('sb_secret_')
+    ? {...options,global:{headers:{Authorization:''}}}
+    : options;
+  const secret=config.supabaseUrl&&config.supabaseSecret ? createClient(config.supabaseUrl,config.supabaseSecret,secretOptions) : undefined;
   const cookies={httpOnly:true,secure:config.secureCookie,sameSite:'lax' as const,path:'/api/v1'};
   const clear=(response:Response)=> {
     for (const name of [ACCESS,REFRESH,DEMO]) response.clearCookie(name,cookies);

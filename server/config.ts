@@ -5,11 +5,12 @@ export function loadConfig(env=process.env) {
   const production = env.NODE_ENV === 'production';
   const demo = !production && (env.APP_DEMO === '1' || (development && env.APP_DEMO !== '0'));
   const port = Number(env.PORT ?? '3000');
+  const supabaseSecret = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT inválido');
   const appOrigin = new URL(env.APP_ORIGIN ?? `http://127.0.0.1:${port}`);
   const stripeSecret = env.STRIPE_SECRET_KEY || undefined;
   if (appOrigin.pathname !== '/' || appOrigin.search || appOrigin.hash || appOrigin.username || appOrigin.password) throw new Error('APP_ORIGIN debe ser un origen');
-  if (!demo && (!env.MYSQL_URL || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY || !env.SUPABASE_SERVICE_ROLE_KEY)) {
+  if (!demo && (!env.MYSQL_URL || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY || !supabaseSecret)) {
     throw new Error('Configura MySQL y Supabase o usa APP_DEMO=1 para la demostración local');
   }
   if (!demo&&(!env.MEDIA_SIGNING_KEY||env.MEDIA_SIGNING_KEY.length<43)) throw new Error('MEDIA_SIGNING_KEY requiere al menos 43 caracteres aleatorios');
@@ -26,7 +27,8 @@ export function loadConfig(env=process.env) {
     trustProxy:env.TRUST_PROXY==='1',
     mysqlUrl:env.MYSQL_URL || undefined, dataPath:resolve(env.DATA_PATH || '.data/app-gym.sqlite'),
     mediaSigningKey:env.MEDIA_SIGNING_KEY, mediaPath:resolve(env.MEDIA_PATH || '.data/media'),
-    supabaseUrl:env.SUPABASE_URL, supabasePublicKey:env.SUPABASE_PUBLISHABLE_KEY, supabaseSecret:env.SUPABASE_SERVICE_ROLE_KEY,
+    supabaseUrl:env.SUPABASE_URL, supabasePublicKey:env.SUPABASE_PUBLISHABLE_KEY, supabaseSecret,
+    supabaseJwksUrl:env.SUPABASE_JWKS_URL || undefined,
     stripeSecret, stripeWebhookSecret:env.STRIPE_WEBHOOK_SECRET,
     vapidPublic:env.VAPID_PUBLIC_KEY, vapidPrivate:env.VAPID_PRIVATE_KEY, vapidSubject:env.VAPID_SUBJECT,
     ffmpeg:env.FFMPEG_PATH, ffprobe:env.FFPROBE_PATH,
