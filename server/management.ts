@@ -10,9 +10,13 @@ import {createStore} from './store.ts';
 const config=loadConfig();
 const store=await createStore(config);
 try {
-  const [kind,path]=process.argv.slice(2);
-  if(!['site','account','plan','erasure'].includes(kind)||!path) throw new Error('Uso: npm run manage -- site|account|plan|erasure archivo.json');
-  const input:unknown=JSON.parse(await readFile(path,'utf8'));
+  const [kind,argument,...rest]=process.argv.slice(2);
+  const usage='Uso: npm run manage -- site|account|plan|erasure archivo.json | bootstrap-superadmin UUID_USUARIO UUID_SEDE [NOMBRE]';
+  if(!kind) throw new Error(usage);
+  const input:unknown=kind==='bootstrap-superadmin'
+    ? {id:argument,siteId:rest.shift(),name:rest.join(' ').trim()||'Superadmin',role:'Superadmin'}
+    : argument ? JSON.parse(await readFile(argument,'utf8')) : undefined;
+  if(!['site','account','plan','erasure','bootstrap-superadmin'].includes(kind)||!input) throw new Error(usage);
   if(kind==='site') {
     const site=z.strictObject({
       id,name:text(100),address:text(150),timezone:text(80),currency:z.enum(['EUR','USD','GBP']),
@@ -40,8 +44,9 @@ try {
         Object.assign(prior,plan);
       } else state.plans.push(plan);
     });
-  } else if(kind==='account') {
+  } else if(kind==='account'||kind==='bootstrap-superadmin') {
     const account=z.strictObject({id,siteId:id,name:text(80),role:z.enum(roles),specialty:text(100).optional()}).parse(input);
+    if(kind==='bootstrap-superadmin'&&account.role!=='Superadmin') throw new Error('El bootstrap solo puede crear Superadmin');
     if(config.demo||!config.supabaseUrl||!config.supabaseSecret) throw new Error('La vinculación requiere un entorno con Supabase');
     const supabase=createClient(config.supabaseUrl,config.supabaseSecret,{auth:{persistSession:false,autoRefreshToken:false}});
     if(!(await store.read()).sites.some(item=>item.id===account.siteId)) throw new Error('La sede debe estar configurada');
@@ -53,11 +58,16 @@ try {
     await store.mutate(state=>{
       const existing=state.users.find(item=>item.id===account.id);
       if(existing&&existing.siteId!==account.siteId) throw new Error('La cuenta está configurada en otra sede');
+      if(existing?.role==='Superadmin'&&account.role!=='Superadmin'&&state.users.filter(item=>item.enabled&&item.role==='Superadmin').length<=1) {
+        throw new Error('No se puede degradar al último Superadmin');
+      }
       const user={...account,email,enabled:true};
+      const changed=!existing||existing.role!==user.role||existing.siteId!==user.siteId||!existing.enabled||existing.name!==user.name;
       if(existing) Object.assign(existing,user);
       else state.users.push(user);
-      audit(state,user,'operator.account.link',account.id);
+      if(changed) audit(state,user,kind==='bootstrap-superadmin'?'operator.bootstrap_superadmin':'operator.account.link',account.id);
     });
+    await store.reconcileUser(account.id);
   } else {
     const {requestId,operatorId}=z.strictObject({requestId:id,operatorId:id}).parse(input);
     await store.mutate(state=>{

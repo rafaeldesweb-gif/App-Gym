@@ -12,6 +12,7 @@ type StoredState = { schema_version: number; is_demo: number; payload: string | 
 export type Store = {
   read(): Promise<State>;
   mutate<T>(mutation: (state: State) => T): Promise<T>;
+  reconcileUser(userId: string): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -72,6 +73,7 @@ function sqliteStore({dataPath, demo}: StoreOptions): Store {
           throw error;
         }
       },
+      async reconcileUser(_userId: string) {},
       async close() { database.close(); },
     };
   } catch (error) {
@@ -145,6 +147,11 @@ async function mysqlStore(mysqlUrl: string, demo: boolean): Promise<Store> {
         ? { ...user, enabled: recordedEnabled.get(user.id) ?? user.enabled } : user);
       await connection.execute('UPDATE app_gym_state SET payload = ? WHERE id = 1', [JSON.stringify({ ...state, users })]);
       return value;
+    }),
+    reconcileUser: userId => transaction(async connection => {
+      const state = await read(connection, true);
+      if (!state.users.some(user => user.id === userId)) throw new Error('La cuenta no está configurada en App-Gym.');
+      await applyProjection(connection, state, state, new Set([userId]));
     }),
     close: () => pool.end(),
   };

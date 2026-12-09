@@ -62,6 +62,19 @@ npm run manage -- account /ruta/privada/primer-operador.json
 npm run manage -- plan /ruta/privada/tarifa.json
 ```
 
+Para crear el primer Superadmin se puede usar el comando explícito, desde un
+entorno seguro y apuntando a la misma base de producción que la aplicación:
+
+```sh
+npm run manage -- bootstrap-superadmin UUID_USUARIO_SUPABASE UUID_SEDE "Nombre visible"
+```
+
+El usuario debe existir en Supabase Auth y tener el correo confirmado. La
+operación es idempotente, enlaza `profiles`, actualiza la proyección operativa
+y registra `operator.bootstrap_superadmin`. El permiso global se guarda en
+`platform_superadmins`; no debe insertarse como `superadmin` en
+`gym_site_roles`, cuyo catálogo solo contiene `member`, `trainer` y `admin`.
+
 - **Sede** usa `id` (UUID estable), `name`, `address`, `timezone`, `currency`, `country`, `openingHours` y opcionalmente `storyHours` y `cancellationHours`. En nuevas altas desde la portada se asigna la primera sede configurada.
 - **Cuenta** usa `id` (UUID de la cuenta Supabase con correo confirmado), `siteId`, `name`, `role` y opcionalmente `specialty`. Los operadores privilegiados tendrán que verificar el segundo factor. La vinculación es reintentable si falla entre servicios. El perfil se enlaza por el mismo UUID y la API verifica el permiso operativo antes de abrir un panel.
 - **Tarifa** usa `id`, `siteId`, `name`, `currency`, `amount` en céntimos, `interval` con `month`, `year` o `once`, `published` y opcionalmente `validFrom`, `validUntil` y `stripePrice`. Para cada tarifa publicada conviene asociar un precio comprobado en el modo correcto de Stripe.

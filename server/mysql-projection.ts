@@ -53,10 +53,12 @@ function databaseId(ids: Map<string | null, string>, appId: string): string {
   return internalId;
 }
 
-export async function applyProjection(connection: PoolConnection, before: State, after: State): Promise<void> {
+export async function applyProjection(connection: PoolConnection, before: State, after: State, forceUserIds = new Set<string>()): Promise<void> {
   const sites = changed(before.sites, after.sites, id);
   const closedSites = removed(before.sites, after.sites, id);
-  const users = changed(before.users, after.users, id);
+  const changedUsers = changed(before.users, after.users, id);
+  const changedUserIds = new Set(changedUsers.map(user => user.id));
+  const users = [...changedUsers, ...after.users.filter(user => forceUserIds.has(user.id) && !changedUserIds.has(user.id))];
   const closedUsers = removed(before.users, after.users, id);
   const slots = changed(before.slots, after.slots, id);
   const closedSlots = removed(before.slots, after.slots, id);
@@ -104,7 +106,7 @@ export async function applyProjection(connection: PoolConnection, before: State,
     const previous = previousUsers.get(user.id);
     // Los cambios de nombre o correo no modifican permisos vigentes en MySQL.
     if (previous?.enabled === user.enabled && previous.role === user.role && previous.siteId === user.siteId
-      && !closedUserIds.has(user.id)) continue;
+      && !closedUserIds.has(user.id) && !forceUserIds.has(user.id)) continue;
     if (previous && (!user.enabled || previous.role !== user.role || previous.siteId !== user.siteId)) {
       if (previous.role === 'Superadmin') {
         await connection.execute('UPDATE platform_superadmins SET revoked_at = UTC_TIMESTAMP(6) WHERE user_id = ? AND revoked_at IS NULL', [user.id]);
