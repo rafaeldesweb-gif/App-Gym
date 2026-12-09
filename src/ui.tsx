@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useState, type CSSProperties, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Activity, ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
 export function Brand({ href = '/', inverse = false, logo }: { href?: string; inverse?: boolean; logo?: string }) {
@@ -92,8 +92,22 @@ export function ScrambleTitle({children,as='h1',className='',id}: { children: st
   return <Tag id={id} className={`wave-title scramble-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual scramble-title-visual" aria-hidden="true">{Array.from(display).map((character,index)=>character==='\n'?<br key={`break-${index}`}/>:<span className="wave-title-char" key={`char-${index}`}>{character===' '? '\u00a0':character}</span>)}</span></Tag>;
 }
 
-export function Panel({ title, children, action, className = '' }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {
-  return <section className={`panel ${className}`}><div className="panel-heading"><WaveTitle>{title}</WaveTitle>{action}</div>{children}</section>;
+export function Panel({ title, children, action, className = '', interactiveHref, interactiveLabel }: { title: string; children: ReactNode; action?: ReactNode; className?: string; interactiveHref?: string; interactiveLabel?: string }) {
+  const interactive=Boolean(interactiveHref);
+  function navigate(event: ReactMouseEvent<HTMLElement>) {
+    if(!interactiveHref) return;
+    const target=event.target as HTMLElement;
+    if(target.closest('a,button,input,select,textarea,summary')) return;
+    window.location.href=interactiveHref;
+  }
+  function navigateFromKeyboard(event: ReactKeyboardEvent<HTMLElement>) {
+    if(!interactiveHref||(event.key!=='Enter'&&event.key!==' ')) return;
+    const target=event.target as HTMLElement;
+    if(target.closest('a,button,input,select,textarea,summary')) return;
+    event.preventDefault();
+    window.location.href=interactiveHref;
+  }
+  return <section className={`panel${interactive?' panel--interactive':''}${className?` ${className}`:''}`} role={interactive?'link':undefined} tabIndex={interactive?0:undefined} aria-label={interactive?interactiveLabel:undefined} onClick={interactive?navigate:undefined} onKeyDown={interactive?navigateFromKeyboard:undefined}><div className="panel-heading"><WaveTitle>{title}</WaveTitle>{action}</div>{children}</section>;
 }
 
 export function TextLink({ href, children, back = false }: { href: string; children: ReactNode; back?: boolean }) {

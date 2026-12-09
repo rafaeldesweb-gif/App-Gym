@@ -73,6 +73,19 @@ for (const role of roles) {
   });
 }
 
+test('las fichas del socio conservan la navegación al quitar los enlaces visibles', async ({ page }) => {
+  await login(page, 'Usuario');
+  await expect(page.getByText('Ver mis reservas', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Explorar nutrición', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Abrir mis reservas' }).click();
+  await expect(page).toHaveURL(/\/app\/reservas/);
+
+  await page.goto('/app');
+  await page.getByRole('link', { name: 'Explorar nutrición' }).click();
+  await expect(page).toHaveURL(/\/app\/nutricion/);
+});
+
 test('el Superadmin consulta el almanaque operativo de la sede', async ({ page }) => {
   await login(page, 'Superadmin');
   await page.goto('/app/agenda');
