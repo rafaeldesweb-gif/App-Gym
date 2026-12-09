@@ -327,6 +327,11 @@ test('reserva desde el panel y muestra la cita en la agenda del entrenador', asy
     await expect(coach).toHaveURL(/\/app\/?$/);
     await coach.goto(`${origin}/app/agenda`);
     await expect(coach.locator('.notice-bell--appointment')).toBeVisible();
+    await coach.goto(`${origin}/app`);
+    await expect(coach.locator('.notice-card-icon--appointment')).toBeVisible();
+    await expect(coach.getByText('Nueva solicitud de cita', { exact: true })).toBeVisible();
+    await expect(coach.locator('.notice-pending-count')).toHaveText('1');
+    await coach.goto(`${origin}/app/agenda`);
     const agenda = coach.getByRole('list').filter({ hasText: 'Lucía Martín' });
     await expect(agenda.getByText('Lucía Martín', { exact: true })).toHaveCount(reservation.length);
     await expect(agenda.getByText('Esperando tu confirmación')).toBeVisible();

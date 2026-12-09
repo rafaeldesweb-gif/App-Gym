@@ -127,6 +127,13 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
 function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refresh}) {
   const member=user.role==='Usuario';
   const trainer=user.role==='Entrenador';
+  const appointmentNotice= (member||trainer) && data.notices.some(notice=>!notice.read&&notice.bookingId);
+  const pendingAppointmentCount=member
+    ? data.bookings.filter(booking=>booking.status==='pending_member').length
+    : trainer
+      ? data.bookings.filter(booking=>booking.status==='pending_trainer').length
+      : 0;
+  const recentAppointmentNotice=!member&&data.notices[0]?.bookingId;
   const next=data.bookings.filter(item=>item.status!=='cancelled'&&Date.parse(item.start)>Date.now()).sort((a,b)=>a.start.localeCompare(b.start))[0];
   const recipe=data.recipes[0];
   const {busy,error:bookingError,message:bookingMessage,run}=useAction(refresh);
@@ -151,7 +158,7 @@ function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refr
     {member&&data.sessions.length>0&&<Panel title="Entrenamientos realizados" action={<Dumbbell size={20} aria-hidden="true" />}><TrainingHistoryList sessions={data.sessions} zone={data.site.timezone}/></Panel>}
     <div className="dash-split">
       <Panel title={member?'Próxima cita':'Siguiente cita de agenda'} interactiveHref={member?'/app/reservas':'/app/agenda'} interactiveLabel={member?'Abrir mis reservas':'Consultar agenda'} action={<CalendarDays size={20} aria-hidden="true"/>}>{next?<><BookingSummary booking={next} zone={data.site.timezone} showMember={!member}/><div className="booking-next-status"><span className={`pill ${next.status!=='confirmed'?'pill--neutral':''}`}>{bookingStatusText(next,user)}</span>{(next.status==='pending_trainer'||next.status==='pending_member')&&<PendingBookingActions booking={next} user={user} busy={!!busy} onConfirm={()=>void confirmNext()} onCancel={()=>void cancelNext()}/>}<Feedback text={bookingMessage}/><Feedback text={bookingError} error/></div></>:<Empty>No hay citas próximas.</Empty>}</Panel>
-      <Panel title={member?'Plan de comida':'Avisos recientes'} interactiveHref={member?'/app/nutricion':'/app/avisos'} interactiveLabel={member?'Explorar nutrición':'Abrir avisos'} action={member?<Utensils size={20} aria-hidden="true"/>:<Bell size={20} aria-hidden="true"/>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p>{data.notices[0].title}</p>:<Empty>Tu bandeja está vacía.</Empty>}</Panel>
+      <Panel title={member?'Plan de comida':'Avisos recientes'} interactiveHref={member?'/app/nutricion':'/app/avisos'} interactiveLabel={member?'Explorar nutrición':'Abrir avisos'} action={member?<Utensils size={20} aria-hidden="true"/>:<span className={`notice-card-icon${appointmentNotice?' notice-card-icon--appointment':''}`}><Bell size={20} aria-hidden="true" />{appointmentNotice&&<span className="sr-only">Aviso de cita pendiente</span>}</span>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p className="notice-card-summary"><span>{data.notices[0].title}</span>{recentAppointmentNotice&&pendingAppointmentCount>0&&<span className="notice-pending-count" aria-label={`${pendingAppointmentCount} citas pendientes de confirmación`}>{pendingAppointmentCount}</span>}</p>:<Empty>Tu bandeja está vacía.</Empty>}</Panel>
     </div>
   </div>;
 }
