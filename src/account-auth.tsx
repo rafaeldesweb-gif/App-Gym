@@ -1,11 +1,13 @@
 import {useEffect,useState} from 'react';
+import {QRCodeSVG} from 'qrcode.react';
 import {api,messageOf,write} from './api';
 import {Brand,Feedback} from './ui';
 
 type Factor={id:string;name?:string;status:string};
+type NewFactor={factorId:string;secret:string;uri:string};
 export function TwoFactor({done,logout}:{done:()=>Promise<boolean>;logout:()=>Promise<void>}) {
   const [factors,setFactors]=useState<Factor[]>();
-  const [newFactor,setNewFactor]=useState<{factorId:string;secret:string}>();
+  const [newFactor,setNewFactor]=useState<NewFactor>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   useEffect(()=>{
@@ -23,7 +25,12 @@ export function TwoFactor({done,logout}:{done:()=>Promise<boolean>;logout:()=>Pr
   return <main className="standalone-state"><Brand/><h1>Verificación en dos pasos</h1>
     <p>Usa tu aplicación de autenticación para acceder a las funciones de tu rol.</p>
     {factors&&!factor&&<button className="button button--primary" disabled={busy} onClick={()=>void enroll()}>Configurar autenticador</button>}
-    {newFactor&&<p>Añade una cuenta basada en tiempo en tu autenticador con esta clave <code>{newFactor.secret}</code></p>}
+    {newFactor&&<div className="mfa-setup">
+      <p>Escanea este código QR con tu aplicación autenticadora. Si no puedes escanearlo, añade la cuenta manualmente como <strong>basada en tiempo</strong> usando esta clave:</p>
+      <QRCodeSVG value={newFactor.uri} size={192} marginSize={4} title="Configuración de App-Gym para el autenticador"/>
+      <code>{newFactor.secret}</code>
+      <button className="button button--outline" type="button" disabled={busy} onClick={()=>void enroll()}>Generar otra clave</button>
+    </div>}
     {factor&&<form className="form" onSubmit={async(event)=>{
       event.preventDefault();const code=new FormData(event.currentTarget).get('code');
       setBusy(true);setError('');
