@@ -963,8 +963,20 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
   html,
   body,
   #root { overflow-x: clip; }
+  .dashboard {
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+  .dashboard-main {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
   .dashboard,
-  .dashboard-main,
   .dash-content { width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
   .dashboard .dash-feature > svg { width: 65px; height: 65px; max-width: 65px; margin-right: 0; }
 }

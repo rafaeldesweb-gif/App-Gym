@@ -74,6 +74,8 @@ for (const role of roles) {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/\/app\/?$/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientWidth));
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight));
+    expect(await page.locator('.dashboard-main').evaluate(element => element.scrollHeight)).toBeGreaterThan(await page.locator('.dashboard-main').evaluate(element => element.clientHeight));
     await expect(page.getByRole('navigation', { name: 'Navegación del panel' }).getByRole('link', { name: 'Historias', exact: true })).toHaveCount(0);
   });
 }
