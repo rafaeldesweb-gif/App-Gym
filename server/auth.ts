@@ -31,7 +31,9 @@ export function authService(config:Config,store:Store) {
     ? {...options,global:{headers:{Authorization:''}}}
     : options;
   const secret=config.supabaseUrl&&config.supabaseSecret ? createClient(config.supabaseUrl,config.supabaseSecret,secretOptions) : undefined;
-  const statuses=userStatusService(secret);
+  // La demo no debe depender del proyecto Supabase configurado en el entorno
+  // del desarrollador; en producción los estados sí permanecen en Supabase.
+  const statuses=userStatusService(config.demo?undefined:secret);
   const cookies={httpOnly:true,secure:config.secureCookie,sameSite:'lax' as const,path:'/api/v1'};
   const clear=(response:Response)=> {
     for (const name of [ACCESS,REFRESH,DEMO]) response.clearCookie(name,cookies);
@@ -91,6 +93,7 @@ export function authService(config:Config,store:Store) {
   }
   const sessionUser=(user:User,siteName:string,assured:boolean)=>({
     id:user.id,name:user.name,email:user.email,role:user.role,siteId:user.siteId,siteName,
+    ...(user.avatarPath?{avatarUrl:'/api/v1/profile/avatar'}:{}),
     mfaRequired:user.role!=='Usuario'&&!assured,
   });
   async function link(session:Session) {
@@ -161,7 +164,15 @@ export function authService(config:Config,store:Store) {
   router.post('/auth/signup',async(req,res)=>{
     const body=z.strictObject({email,password,name:text(80),...signupMeasureShape,progressConsent:z.literal(true)}).parse(req.body);
     const {error}=await provider().auth.signUp({email:body.email,password:body.password,options:{data:{display_name:body.name,initial_measures:{weight:body.weight,waist:body.waist,height:body.height}},emailRedirectTo:`${config.origin}/api/v1/auth/confirm`}});
-    if (error) throw new ApiError(422,'No se ha podido completar el alta. Revisa los datos');
+    if (error) {
+      const code=(error.code??'').toLowerCase();
+      const detail=error.message.toLowerCase();
+      if (code.includes('already')||code.includes('exists')||detail.includes('already registered')||detail.includes('already exists')) throw new ApiError(409,'Ese correo ya está registrado','EMAIL_EXISTS');
+      if (code.includes('password')||detail.includes('password')) throw new ApiError(422,'La contraseña no cumple los requisitos de Supabase','WEAK_PASSWORD');
+      if (code.includes('email')&&detail.includes('invalid')) throw new ApiError(422,'El correo electrónico no es válido','INVALID_EMAIL');
+      if (code.includes('redirect')||detail.includes('redirect')||detail.includes('url not allowed')) throw new ApiError(503,'La confirmación por correo no está configurada para esta dirección','REDIRECT_NOT_ALLOWED');
+      throw new ApiError(422,'No se ha podido completar el alta. Comprueba el correo y la contraseña','SIGNUP_FAILED');
+    }
     res.status(202).json({message:'Revisa tu correo para confirmar el alta.'});
   });
   router.post('/auth/login',async(req,res)=>{

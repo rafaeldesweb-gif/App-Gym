@@ -26,6 +26,9 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   if (row.is_demo !== Number(demo) || state.demo !== demo) {
     throw new Error('La base de datos configurada pertenece a otro modo de App-Gym.');
   }
+  // Estados creados antes de la agenda de personal no contienen esta colección.
+  // Se normaliza al leer para que sigan siendo compatibles sin perder datos.
+  if (!Array.isArray(state.staffSchedules)) state.staffSchedules = [];
   return state;
 }
 

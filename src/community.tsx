@@ -285,19 +285,19 @@ export function Stories({ data, user, refresh, publishable = true, bare = false 
   }
 
   return <div className="page-stack">
-    {publishable && <Panel title="Publicar una historia" action={<Camera size={22} aria-hidden="true" />}><p className="muted">Comparte una imagen o un vídeo corto. Las cuentas autorizadas de tu sede podrán verlo durante {data.site.storyHours} horas.</p><form className="form" onSubmit={publish}><label>Imagen o vídeo corto<input type="file" name="media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required /></label><label>Descripción (opcional)<textarea name="caption" maxLength={240} rows={2} /></label><Feedback text={message} /><Feedback text={error} error /><button className="button button--primary" disabled={!!busy}>{busy ? 'Publicando…' : 'Publicar historia'}</button></form></Panel>}
+    {publishable && <Panel title="Publicar una historia" action={<Camera size={22} aria-hidden="true" />}><p className="muted">Comparte una imagen o un vídeo MP4 de hasta 10 segundos. Las cuentas autorizadas de tu sede podrán verlo durante {data.site.storyHours} horas.</p><form className="form" onSubmit={publish}><label>Imagen o vídeo MP4<input type="file" name="media" accept="image/jpeg,image/png,image/webp,video/mp4" required /></label><label>Descripción (opcional)<textarea name="caption" maxLength={240} rows={2} /></label><Feedback text={message} /><Feedback text={error} error /><button className="button button--primary" disabled={!!busy}>{busy ? 'Publicando…' : 'Publicar historia'}</button></form></Panel>}
     {bare ? <section className="stories-bare" aria-label="Historias de la sede">
       {storyList}
       <dialog ref={sourcePicker} className="story-source-dialog" aria-labelledby="story-source-title">
         <div className="story-source-content">
           <h2 id="story-source-title">Añadir una historia</h2>
-          <p>Elige una imagen o un vídeo desde la cámara o la galería.</p>
+          <p>Elige una imagen o un vídeo MP4 de hasta 10 segundos desde la cámara o la galería.</p>
           <div className="story-source-options">
             <button className="button button--primary" type="button" disabled={!!busy} onClick={() => cameraPicker.current?.click()}><Camera size={18} aria-hidden="true" />Usar cámara</button>
             <button className="button button--outline" type="button" disabled={!!busy} onClick={() => galleryPicker.current?.click()}><Image size={18} aria-hidden="true" />Elegir de galería</button>
           </div>
-          <input ref={cameraPicker} hidden type="file" name="cameraMedia" accept="image/*,video/*" capture="environment" onChange={event => void publishFromPicker(event)} />
-          <input ref={galleryPicker} hidden type="file" name="galleryMedia" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={event => void publishFromPicker(event)} />
+          <input ref={cameraPicker} hidden type="file" name="cameraMedia" accept="image/*,video/mp4" capture="environment" onChange={event => void publishFromPicker(event)} />
+          <input ref={galleryPicker} hidden type="file" name="galleryMedia" accept="image/jpeg,image/png,image/webp,video/mp4" onChange={event => void publishFromPicker(event)} />
           <Feedback text={message} />
           <Feedback text={error} error />
           <button className="link-button" type="button" onClick={() => sourcePicker.current?.close()}>Cancelar</button>

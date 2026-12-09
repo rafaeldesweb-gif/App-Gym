@@ -82,7 +82,7 @@ export function prepareRecurring(state:State,epoch=Date.now()) {
     if(distance>=0&&distance<15) notify(state,meal.userId,`meal:${meal.id}:${local.toPlainDate()}`,'Tienes un aviso del plan semanal','Abre la aplicación para consultar tu planificación.');
   }
 }
-export async function drainJobs(config:Config,store:Store,services:{remove:(path:string)=>Promise<void>; process:(type:string,id:string)=>Promise<void>; deleteAuth:(id:string)=>Promise<void>},limit=50) {
+export async function drainJobs(config:Config,store:Store,services:{remove:(path:string,bucket?:string)=>Promise<void>; process:(type:string,id:string)=>Promise<void>; deleteAuth:(id:string)=>Promise<void>},limit=50) {
   await store.mutate(state=>prepareRecurring(state));
   let jobs=0,failures=0;
   for(let n=0;n<limit;n++) {
@@ -146,6 +146,23 @@ export async function drainJobs(config:Config,store:Store,services:{remove:(path
         const story=state.stories.find(item=>item.id===info.storyId);
         if(story&&(story.deleted||story.expiresAt<=now())) {story.deleted=true;story.caption='';story.objectPath='';}
       });
+      return;
+    }
+    if(job.kind==='avatar-orphan') {
+      if(!state.users.some(user=>user.avatarPath===info.objectPath)) await services.remove(info.objectPath,'gym-private');
+      return;
+    }
+    if(job.kind==='avatar-delete') {
+      await services.remove(info.objectPath,'gym-private');
+      return;
+    }
+    if(job.kind==='editorial-orphan') {
+      const state=await store.read();
+      if(!state.sites.some(site=>Object.values(site.editorialObjects??{}).includes(info.objectPath))) await services.remove(info.objectPath,'gym-private');
+      return;
+    }
+    if(job.kind==='editorial-delete') {
+      await services.remove(info.objectPath,'gym-private');
       return;
     }
     const user=state.users.find(user=>user.id===info.userId&&user.enabled);

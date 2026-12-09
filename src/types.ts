@@ -9,6 +9,7 @@ export interface User {
   siteId: string;
   siteName: string;
   mfaRequired?: boolean;
+  avatarUrl?: string;
 }
 
 export interface Site {
@@ -20,7 +21,7 @@ export interface Site {
   openingHours: string | string[] | Record<string, string>;
   storyHours: number;
   contact?: {phone?: string; email?: string; responsible?: string; bankAccountNumber?: string};
-  editorial?: {hero?:string;training?:string;trainingAlt?:string;coaching?:string;coachingAlt?:string;video?:string;captions?:string;transcript?:string};
+  editorial?: {logo?:string;logoAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;captions?:string;transcript?:string};
 }
 
 export interface Trainer {
@@ -59,6 +60,18 @@ export interface Booking extends Slot {
   status: 'pending_trainer' | 'pending_member' | 'confirmed' | 'cancelled';
 }
 
+export interface AgendaRange { start: string; end: string }
+export interface SuperadminAgenda {
+  date: string;
+  site: Pick<Site, 'id' | 'name' | 'timezone' | 'openingHours'>;
+  sites: { id: string; name: string; timezone: string }[];
+  opening: AgendaRange[];
+  trainers: { id: string; name: string; specialty: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
+  administrators: { id: string; name: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
+  bookings: { id: string; memberName: string; trainerName: string; start: string; end: string; status: Booking['status'] }[];
+  timeline: { start: string; end: string; status: 'available' | 'reserved' | 'closed'; bookingId?: string; label?: string }[];
+}
+
 export interface RoutineItem {
   id: string;
   name: string;
@@ -70,6 +83,8 @@ export interface RoutineItem {
   startImage?: string;
   endImage?: string;
   demoImage?: string;
+  duration?: number;
+  effort?: number;
 }
 
 export interface Routine {
@@ -78,6 +93,14 @@ export interface Routine {
   level: string;
   objective: string;
   items: RoutineItem[];
+}
+
+export interface AdminRoutine extends Routine {
+  at: string;
+  memberName: string;
+  trainerName: string;
+  siteName: string;
+  sessions: TrainingSession[];
 }
 
 export interface TrainingSet {
@@ -121,6 +144,7 @@ export interface Recipe {
   stepsMedia?: string[];
   utensils?: string[];
   substitutions?: string[];
+  routineIds?: string[];
   nutritionSource?: string;
   saved: boolean;
   rating: number | null;
@@ -192,6 +216,7 @@ export interface DashboardData {
   bookings: Booking[];
   routine: Routine | null;
   recipes: Recipe[];
+  routines?: AdminRoutine[];
   meals: Meal[];
   notices: Notice[];
   stories: Story[];

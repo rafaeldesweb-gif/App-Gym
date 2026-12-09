@@ -69,13 +69,45 @@ test('reserva atómica, agenda, controles de cuenta, CSRF y hora de verano',asyn
   const admin=await login('Administrativo');
   const superadmin=await login('Superadmin');
   assert.equal((await request('/dashboard')).status,401);
-  const mediaSettings={contact:{phone:'+34 910 123 456',email:'centro@example.com',responsible:'Rafael Gómez',bankAccountNumber:'ES12 1234 5678 9012 3456 7890'},editorial:{video:'/media/editorial/prueba.mp4',captions:'/media/editorial/prueba-es.vtt',transcript:'Vídeo de prueba.'}};
+  const avatarForm=new FormData();
+  avatarForm.set('avatar',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'avatar.webp');
+  const avatar=await request('/profile/avatar','POST',avatarForm,socio);
+  assert.equal(avatar.status,200);
+  assert.equal((await (await request('/session','GET',null,socio)).json()).user.avatarUrl,'/api/v1/profile/avatar');
+  assert.equal((await request('/profile/avatar','GET',null,socio)).status,200);
+  assert.equal((await request('/profile/avatar','DELETE',null,socio)).status,204);
+  assert.equal((await request('/profile/avatar','GET',null,socio)).status,404);
+  const mediaSettings={contact:{phone:'+34 910 123 456',email:'centro@example.com',responsible:'Rafael Gómez',bankAccountNumber:'ES12 1234 5678 9012 3456 7890'},editorial:{heroTitle:'Entrena con intención.',heroText:'Una portada editable desde la sede.',trainingTitle:'Sala de fuerza',trainingText:'Equipamiento para progresar.',video:'/media/editorial/prueba.mp4',captions:'/media/editorial/prueba-es.vtt',transcript:'Vídeo de prueba.'}};
   const updatedSite=await request('/site','PATCH',mediaSettings,superadmin);
   assert.equal(updatedSite.status,200);
   assert.equal((await updatedSite.json()).contact.bankAccountNumber,'ES1212345678901234567890');
+  assert.equal((await (await request('/dashboard','GET',null,superadmin)).json()).site.editorial.heroTitle,'Entrena con intención.');
+  assert.equal((await (await request('/public')).json()).site.editorial.trainingText,'Equipamiento para progresar.');
   assert.equal((await (await request('/public')).json()).site.contact,undefined);
   assert.equal((await (await request('/dashboard','GET',null,admin)).json()).site.contact,undefined);
   assert.equal((await (await request('/dashboard','GET',null,superadmin)).json()).site.contact.responsible,'Rafael Gómez');
+  const editorialForm=new FormData();
+  editorialForm.set('media',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'logo.webp');
+  const uploadedEditorial=await request('/site/editorial/logo','POST',editorialForm,superadmin);
+  assert.equal(uploadedEditorial.status,200);
+  const publicWithLogo=await (await request('/public')).json();
+  assert.match(publicWithLogo.site.editorial.logo,/^\/api\/v1\/site\/editorial\/logo\?siteId=/);
+  const editorialUrl=publicWithLogo.site.editorial.logo.replace('/api/v1','');
+  assert.equal((await request(editorialUrl,'GET')).status,200);
+  const gifForm=new FormData();
+  gifForm.set('media',new Blob([Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','base64')],{type:'image/gif'}),'hero.gif');
+  const uploadedGif=await request('/site/editorial/hero','POST',gifForm,superadmin);
+  assert.equal(uploadedGif.status,200);
+  const publicWithGif=await (await request('/public')).json();
+  assert.match(publicWithGif.site.editorial.hero,/type=gif$/);
+  const gifResponse=await request(publicWithGif.site.editorial.hero.replace('/api/v1',''),'GET');
+  assert.equal(gifResponse.status,200);
+  assert.equal(gifResponse.headers.get('content-type'),'image/gif');
+  const unauthorizedEditorialForm=new FormData();
+  unauthorizedEditorialForm.set('media',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'logo.webp');
+  assert.equal((await request('/site/editorial/logo','POST',unauthorizedEditorialForm,admin)).status,403);
+  assert.equal((await request('/site/editorial/logo','DELETE',null,superadmin)).status,204);
+  assert.equal((await request(editorialUrl,'GET')).status,404);
   assert.equal((await request('/site','PATCH',{editorial:{video:'https://example.invalid/video.mp4'}},superadmin)).status,422);
   assert.equal((await request('/slots','POST',{localStart:'2027-03-28T02:30',minutes:30},trainer)).status,422);
   const publishedStart=new Date(Date.now()+48*60*60*1000).toISOString();
@@ -145,6 +177,21 @@ test('propuesta de cita del entrenador requiere confirmación del socio',async t
   assert.equal((await confirmation.json()).status,'confirmed');
 });
 
+test('la agenda global del superadmin muestra apertura y personal por franja',async t=>{
+  const {request,login}=await serverFixture(t);
+  const superadmin=await login('Superadmin');
+  const socio=await login('Usuario');
+  const response=await request('/agenda?date=2027-01-04','GET',null,superadmin);
+  assert.equal(response.status,200);
+  const agenda=await response.json();
+  assert.deepEqual(agenda.opening,[{start:'06:30',end:'22:00'}]);
+  assert.deepEqual(agenda.timeline,[{start:'00:00',end:'06:30',status:'closed'},{start:'06:30',end:'22:00',status:'available'},{start:'22:00',end:'24:00',status:'closed'}]);
+  assert.deepEqual(agenda.trainers.find((item:{name:string})=>item.name==='Marcos Vega').ranges,[{start:'06:30',end:'14:30'}]);
+  assert.deepEqual(agenda.administrators.find((item:{name:string})=>item.name==='Elena Ruiz').ranges,[{start:'08:00',end:'16:00'}]);
+  assert.equal(agenda.administrators[0].siteName,'App-Gym · Madrid');
+  assert.equal((await request('/agenda?date=2027-01-04','GET',null,socio)).status,403);
+});
+
 test('entrenamiento versionado, raciones, horario, exportación y retirada de consentimiento',async t=>{
   const {request,login}=await serverFixture(t);
   const socio=await login('Usuario');
@@ -180,6 +227,9 @@ test('historias, firma temporal, rechazo de archivo y eliminación física al ve
   const invalid=new FormData();
   invalid.set('media',new Blob(['archivo inválido'],{type:'image/png'}),'incorrecto.png');
   assert.equal((await request('/stories','POST',invalid,socio)).status,422);
+  const webm=new FormData();
+  webm.set('media',new Blob([Buffer.from('1a45dfa3','hex')],{type:'video/webm'}),'historia.webm');
+  assert.equal((await request('/stories','POST',webm,socio)).status,422);
   const form=new FormData();
   form.set('caption','Entrenamiento');
   form.set('media',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'demo.webp');

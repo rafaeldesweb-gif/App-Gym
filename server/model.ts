@@ -2,10 +2,13 @@ import { randomUUID } from 'node:crypto';
 
 export const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
 export type Role = typeof roles[number];
-export type User = {id:string; name:string; email:string; role:Role; siteId:string; enabled:boolean; specialty?:string};
-export type EditorialMedia={hero?:string;training?:string;trainingAlt?:string;coaching?:string;coachingAlt?:string;video?:string;captions?:string;transcript?:string};
+export type User = {id:string; name:string; email:string; role:Role; siteId:string; enabled:boolean; specialty?:string; avatarPath?:string};
+export const editorialImageFields = ['logo','hero','training','personalTraining','weekPlan','space','coaching','pricing'] as const;
+export type EditorialImageField = typeof editorialImageFields[number];
+export type EditorialMedia={logo?:string;logoAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;captions?:string;transcript?:string};
 export type SiteContact = {phone:string; email:string; responsible:string; bankAccountNumber:string};
-export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; contact?:SiteContact; editorial?:EditorialMedia};
+export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; contact?:SiteContact; editorial?:EditorialMedia; editorialObjects?:Partial<Record<EditorialImageField,string>>};
+export type StaffSchedule = {id:string; userId:string; siteId:string; weekday:number; start:string; end:string};
 export type Slot = {id:string; trainerId:string; siteId:string; start:string; end:string};
 export type Booking = {id:string; slotId:string; trainerId:string; siteId:string; start:string; end:string; userId:string; status:'pending_trainer'|'pending_member'|'confirmed'|'cancelled'};
 export type RoutineItem = {id:string; name:string; sets:number; reps:number; rest:number; instructions:string; alternative:string; startImage?:string; endImage?:string; demoImage?:string; duration?:number; effort?:number};
@@ -14,7 +17,7 @@ export type TrainingSession = {id:string; userId:string; routineId:string; at:st
 export type Progress = {id:string; userId:string; at:string; weight:number|null; waist:number|null; height:number|null};
 export type Preferences = {meals:boolean; email:boolean; push:boolean; progress:boolean};
 export type Ingredient = {name:string; amount:number; unit:string; fdcId?:number};
-export type Recipe = {id:string; siteId:string; title:string; description:string; servings:number; prep:number; cook:number; kcal:number; protein:number; carbs:number; fat:number; image:string; allergens:string[]; ingredients:Ingredient[]; steps:string[]; stepsMedia?:string[]; utensils?:string[]; substitutions?:string[]; source?:string};
+export type Recipe = {id:string; siteId:string; title:string; description:string; servings:number; prep:number; cook:number; kcal:number; protein:number; carbs:number; fat:number; image:string; allergens:string[]; ingredients:Ingredient[]; steps:string[]; stepsMedia?:string[]; utensils?:string[]; substitutions?:string[]; routineIds?:string[]; source?:string};
 export type Meal = {id:string; userId:string; day:string; label:string; time:string; recipeId:string};
 export type Notice = {id:string; userId:string; title:string; body:string; at:string; read:boolean; key:string; bookingId?:string};
 export type Story = {id:string; userId:string; siteId:string; caption:string; at:string; expiresAt:string; kind:'image'|'video'; objectPath:string; contentType:string; hidden:boolean; deleted:boolean};
@@ -27,7 +30,7 @@ export type StoryReport = {id:string; storyId:string; userId:string; reason:stri
 export type Job = {id:string; key:string; kind:string; payload:Record<string,string>; due:number; attempts:number; lease:number; claim:string|null; status:'ready'|'done'|'dead'};
 export type WebPush = {endpoint:string; keys:{auth:string; p256dh:string}};
 export type State = {
-  demo:boolean; sites:Site[]; users:User[]; slots:Slot[]; bookings:Booking[];
+  demo:boolean; sites:Site[]; users:User[]; staffSchedules:StaffSchedule[]; slots:Slot[]; bookings:Booking[];
   assignments:{trainerId:string; memberId:string; siteId:string}[]; routines:Routine[];
   sessions:TrainingSession[]; progress:Progress[]; preferences:Record<string,Preferences>;
   consent:{userId:string; allowed:boolean; version:string; at:string}[];
@@ -71,6 +74,14 @@ export const demoIds = {
 const coach2='140c5c6e-0673-4f5c-bf4b-6920d3a8b505';
 const member2='140c5c6e-0673-4f5c-bf4b-6920d3a8b506';
 
+export function demoStaffSchedules(siteId:string): StaffSchedule[] {
+  return [
+    ...[1,2,3,4,5].map(weekday=>({id:randomUUID(),userId:demoIds.Administrativo,siteId,weekday,start:'08:00',end:'16:00'})),
+    ...[1,2,3,4,5].map(weekday=>({id:randomUUID(),userId:demoIds.Entrenador,siteId,weekday,start:'06:30',end:'14:30'})),
+    ...[2,4,6].map(weekday=>({id:randomUUID(),userId:coach2,siteId,weekday,start:'14:00',end:'20:00'})),
+  ];
+}
+
 export const foods = [
   {id:173757,name:'Garbanzos cocidos',kcal:164,protein:8.86,carbs:27.42,fat:2.59},
   {id:168878,name:'Arroz blanco cocido',kcal:130,protein:2.69,carbs:28.17,fat:0.28},
@@ -88,7 +99,7 @@ export function nutrition(items:Ingredient[], servings:number) {
 
 export function seedState(demo:boolean):State {
   const state:State = {
-    demo, sites:[], users:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
+    demo, sites:[], users:[], staffSchedules:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
     preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],stories:[],reports:[],
     plans:[],memberships:[],payments:[],invoices:[],audit:[],jobs:[],stripeEvents:{},stripeCustomers:[],
     privacy:[],webPush:[],blackouts:[],
@@ -105,6 +116,7 @@ export function seedState(demo:boolean):State {
     [member2,'Nora Díaz','Usuario'],
   ];
   state.users = roster.map(([id,name,role,specialty])=>({id,name,role,specialty,siteId,enabled:true,email:`demo-${id.slice(-2)}@example.invalid`}));
+  state.staffSchedules.push(...demoStaffSchedules(siteId));
   for (const memberId of [demoIds.Usuario,member2]) state.assignments.push({trainerId:demoIds.Entrenador,memberId,siteId});
   const day = 86_400_000;
   const next = new Date();
@@ -134,7 +146,7 @@ export function seedState(demo:boolean):State {
   state.consent.push({userId:demoIds.Usuario,allowed:true,version:'2026-12-08',at:now()});
   state.progress.push(...[71.9,71.5,71.5,71.1].map((weight,index)=>({id:randomUUID(),userId:demoIds.Usuario,weight,waist:null,height:null,at:new Date(Date.now()-(28-index*7)*day).toISOString()})));
   const ingredients = foods.map((food,index)=>({name:food.name,amount:[220,180,120][index],unit:'g',fdcId:food.id}));
-  const recipe = {id:randomUUID(),siteId,title:'Bowl de arroz y garbanzos',description:'Un plato templado con legumbres, arroz y pimiento, fácil de preparar con antelación.',servings:2,prep:10,cook:15,image:'/media/recipe-cover.webp',allergens:['Revisar trazas de los ingredientes envasados'],ingredients,
+  const recipe = {id:randomUUID(),siteId,title:'Bowl de arroz y garbanzos',description:'Un plato templado con legumbres, arroz y pimiento, fácil de preparar con antelación.',servings:2,prep:10,cook:15,image:'/media/recipe-cover.webp',allergens:['Revisar trazas de los ingredientes envasados'],ingredients,routineIds:[workout.id],
     steps:['Enjuaga los garbanzos y corta el pimiento en dados pequeños.','Saltea el pimiento hasta que esté tierno y añade los garbanzos.','Reparte el arroz templado y sirve con el salteado.'],
     stepsMedia:['/media/recipe-prep.webp'],utensils:['Tabla','Cuchillo','Sartén'],substitutions:['Si cambias el arroz por quinoa, vuelve a calcular los valores por ración.'],source:'USDA FoodData Central · SR Legacy (2019-04-01) · valores por 100 g',...nutrition(ingredients,2),
   };

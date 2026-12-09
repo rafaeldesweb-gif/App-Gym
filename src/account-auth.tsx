@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import {api,messageOf,write} from './api';
-import {Brand,Feedback} from './ui';
+import {Brand,Feedback,PasswordInput} from './ui';
 
 type Factor={id:string;name?:string;status:string};
 type NewFactor={factorId:string;secret:string;uri:string};
@@ -53,6 +53,6 @@ export function ResetPassword({done}:{done:()=>Promise<boolean>}) {
       try {await write('/auth/password',{password});await done();}
       catch(issue){setError(messageOf(issue));}
       finally{setBusy(false);}
-    }}><label>Contraseña nueva<input name="password" type="password" minLength={12} maxLength={128} autoComplete="new-password" required/></label><Feedback text={error} error/><button className="button button--primary" disabled={busy}>Guardar contraseña</button></form>
+    }}><label>Contraseña nueva<PasswordInput name="password" minLength={12} maxLength={128} autoComplete="new-password" required/></label><Feedback text={error} error/><button className="button button--primary" disabled={busy}>Guardar contraseña</button></form>
   </main>;
 }

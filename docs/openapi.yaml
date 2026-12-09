@@ -97,6 +97,78 @@
         }
       }
     },
+    "/profile/avatar": {
+      "post": {
+        "summary": "Actualizar avatar propio",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Avatar guardado", "content": {"application/json": {"schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}}},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        },
+        "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"type": "object", "properties": {"avatar": {"type": "string", "format": "binary"}}, "required": ["avatar"]}}}}
+      },
+      "get": {
+        "summary": "Leer avatar propio",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Imagen del avatar", "content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}}},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"}
+        }
+      },
+      "delete": {
+        "summary": "Eliminar avatar propio",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "204": {"description": "Avatar eliminado"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "429": {"$ref": "#/components/responses/Status429"}
+        }
+      }
+    },
+    "/site/editorial/{field}": {
+      "post": {
+        "summary": "Subir medio editorial de la sede",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "hero", "training", "personalTraining", "weekPlan", "space", "coaching", "pricing"]}}],
+        "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"type": "object", "properties": {"media": {"type": "string", "format": "binary"}}, "required": ["media"]}}}},
+        "responses": {
+          "200": {"description": "Medio guardado. Admite JPEG, PNG, WebP, GIF y vídeo MP4 de hasta 15 MB; el vídeo se limita a 30 segundos.", "content": {"application/json": {"schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}}},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "429": {"$ref": "#/components/responses/Status429"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      },
+      "get": {
+        "summary": "Leer medio editorial público",
+        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "hero", "training", "personalTraining", "weekPlan", "space", "coaching", "pricing"]}}, {"name": "siteId", "in": "query", "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {"description": "Medio editorial", "content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}, "image/gif": {"schema": {"type": "string", "format": "binary"}}, "video/mp4": {"schema": {"type": "string", "format": "binary"}}}},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "429": {"$ref": "#/components/responses/Status429"}
+        }
+      },
+      "delete": {
+        "summary": "Eliminar medio editorial de la sede",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "hero", "training", "personalTraining", "weekPlan", "space", "coaching", "pricing"]}}],
+        "responses": {
+          "204": {"description": "Medio eliminado"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "429": {"$ref": "#/components/responses/Status429"}
+        }
+      }
+    },
     "/auth/demo": {
       "post": {
         "summary": "Iniciar sesión de prueba",
@@ -948,7 +1020,7 @@
     },
     "/stories": {
       "post": {
-        "summary": "Publicar historia de imagen o vídeo",
+        "summary": "Publicar historia de imagen o vídeo MP4 de hasta 10 segundos",
         "security": [{"session": []}, {"demo": []}],
         "responses": {
           "201": {"description": "Creado", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}},
@@ -1507,7 +1579,8 @@
           "role": {"type": "string", "enum": ["Usuario", "Entrenador", "Administrativo", "Superadmin"]},
           "siteId": {"type": "string", "format": "uuid"},
           "siteName": {"type": "string"},
-          "mfaRequired": {"type": "boolean"}
+          "mfaRequired": {"type": "boolean"},
+          "avatarUrl": {"type": "string"}
         },
         "required": ["id", "name", "email", "role", "siteId", "siteName", "mfaRequired"]
       },
@@ -1522,7 +1595,8 @@
           "country": {"type": "string"},
           "openingHours": {"type": "string"},
           "storyHours": {"type": "integer"},
-          "cancellationHours": {"type": "integer"}
+          "cancellationHours": {"type": "integer"},
+          "editorial": {"type": "object", "additionalProperties": {"type": "string"}}
         },
         "required": ["id", "name", "address", "timezone", "currency", "country", "openingHours", "storyHours", "cancellationHours"]
       },

@@ -11,15 +11,22 @@ import {z} from 'zod';
 import type {Auth} from './auth.ts';
 import type {Config} from './config.ts';
 import {ApiError,forbidden,missing,scopedUser,unavailable,uuidParam} from './http.ts';
-import {audit,enqueue,now} from './model.ts';
+import {audit,editorialImageFields,enqueue,now} from './model.ts';
 import type {Story} from './model.ts';
 import type {Store} from './store.ts';
 
 const exec=promisify(execFile);
 const limit=15*1024*1024;
 const bucket='gym-stories';
-const objectPattern=/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(webp|mp4)$/;
+const avatarBucket='gym-private';
+// Los medios editoriales se sirven mediante el backend; comparten el bucket
+// privado ya existente y nunca se expone la clave secreta al navegador.
+const editorialBucket=avatarBucket;
+const objectPattern=/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(webp|gif|mp4)$/;
+const avatarPattern=/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/;
 const imageError=()=>new ApiError(422,'Usa una imagen JPEG, PNG o WebP válida, o un vídeo MP4 o WebM de hasta 30 segundos');
+const storyError=()=>new ApiError(422,'Usa una imagen JPEG, PNG o un vídeo MP4 válido de hasta 10 segundos');
+const editorialError=()=>new ApiError(422,'Usa una imagen JPEG, PNG, WebP o GIF, o un vídeo MP4 de hasta 15 MB');
 let processing=0;
 
 export function mediaService(config:Config,auth:Auth,store:Store) {
@@ -36,19 +43,19 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     const digest=createHmac('sha256',grantKey).update(`${storyId}:${userId}:${until}`).digest();
     return timingSafeEqual(digest,Buffer.from(signature,'hex'));
   }
-  async function sanitize(file:Express.Multer.File) {
+  async function sanitize(file:Express.Multer.File,maxVideoSeconds=30,allowWebm=true,error=imageError) {
     if(['image/jpeg','image/png','image/webp'].includes(file.mimetype)) {
       try {
         const input=sharp(file.buffer,{limitInputPixels:20_000_000,failOn:'warning'});
         const meta=await input.metadata();
-        if(!meta.format||`image/${meta.format}`!==file.mimetype||Number(meta.pages??1)>1) throw imageError();
+        if(!meta.format||`image/${meta.format}`!==file.mimetype||Number(meta.pages??1)>1) throw error();
         const data=await input.autoOrient().resize({width:1440,height:1440,fit:'inside',withoutEnlargement:true}).webp({quality:82}).toBuffer();
         return {data,mime:'image/webp',extension:'webp',kind:'image'} as const;
-      } catch {throw imageError();}
+      } catch {throw error();}
     }
     const mp4=file.buffer.subarray(4,8).toString('ascii')==='ftyp';
     const webm=file.buffer.subarray(0,4).equals(Buffer.from('1a45dfa3','hex'));
-    if(!((file.mimetype==='video/mp4'&&mp4)||(file.mimetype==='video/webm'&&webm))) throw imageError();
+    if(!((file.mimetype==='video/mp4'&&mp4)||(allowWebm&&file.mimetype==='video/webm'&&webm))) throw error();
     if(!config.ffmpeg||!config.ffprobe) throw unavailable('La carga de vídeo requiere habilitar el procesamiento en el servidor');
     const folder=await mkdtemp(join(tmpdir(),'app-gym-media-'));
     const input=join(folder,'input');
@@ -57,36 +64,47 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     try {
       await writeFile(input,file.buffer);
       const {stdout}=await exec(config.ffprobe,['-v','error','-protocol_whitelist','file,pipe','-show_entries','format=duration:stream=codec_type,width,height','-of','json',input],limits);
-      const info=z.object({format:z.object({duration:z.coerce.number().positive().max(30)}),streams:z.array(z.object({codec_type:z.string(),width:z.number().max(3840).optional(),height:z.number().max(3840).optional()})).max(4)}).parse(JSON.parse(stdout));
-      if(!info.streams.some(stream=>stream.codec_type==='video')) throw imageError();
-      await exec(config.ffmpeg,['-nostdin','-v','error','-protocol_whitelist','file,pipe','-threads','2','-i',input,'-map','0:v:0','-an','-sn','-dn','-map_metadata','-1','-t','30','-vf','scale=720:720:force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-threads','2','-preset','veryfast','-pix_fmt','yuv420p','-b:v','1600k','-fs',String(limit),'-movflags','+faststart',output],limits);
+      const info=z.object({format:z.object({duration:z.coerce.number().positive().max(maxVideoSeconds)}),streams:z.array(z.object({codec_type:z.string(),width:z.number().max(3840).optional(),height:z.number().max(3840).optional()})).max(4)}).parse(JSON.parse(stdout));
+      if(!info.streams.some(stream=>stream.codec_type==='video')) throw error();
+      await exec(config.ffmpeg,['-nostdin','-v','error','-protocol_whitelist','file,pipe','-threads','2','-i',input,'-map','0:v:0','-an','-sn','-dn','-map_metadata','-1','-t',String(maxVideoSeconds),'-vf','scale=720:720:force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-threads','2','-preset','veryfast','-pix_fmt','yuv420p','-b:v','1600k','-fs',String(limit),'-movflags','+faststart',output],limits);
       const data=await readFile(output);
-      if(!data.length||data.length>=limit) throw imageError();
+      if(!data.length||data.length>=limit) throw error();
       return {data,mime:'video/mp4',extension:'mp4',kind:'video'} as const;
-    } catch {throw imageError();}
+    } catch {throw error();}
     finally {await rm(folder,{recursive:true,force:true});}
   }
-  function disk(path:string) {
-    if(!objectPattern.test(path)) throw missing();
+  async function sanitizeAvatar(file:Express.Multer.File) {
+    if(!['image/jpeg','image/png','image/webp'].includes(file.mimetype)) throw imageError();
+    try {
+      const input=sharp(file.buffer,{limitInputPixels:20_000_000,failOn:'warning'});
+      const meta=await input.metadata();
+      if(!meta.format||`image/${meta.format}`!==file.mimetype||Number(meta.pages??1)>1) throw imageError();
+      const data=await input.autoOrient().resize({width:512,height:512,fit:'cover',position:'centre'}).webp({quality:84}).toBuffer();
+      return {data,mime:'image/webp'} as const;
+    } catch {throw imageError();}
+  }
+  function disk(path:string,pattern=objectPattern) {
+    if(!pattern.test(path)) throw missing();
     return join(config.mediaPath,path);
   }
-  async function upload(path:string,data:Buffer,contentType:string) {
+  async function upload(path:string,data:Buffer,contentType:string,bucketName=bucket) {
     if(config.demo) {
       const file=disk(path);
       await mkdir(resolve(file,'..'),{recursive:true});
       await writeFile(file,data,{flag:'wx'});
     } else {
-      const result=await auth.secret!.storage.from(bucket).upload(path,data,{contentType,upsert:false,cacheControl:'0'});
+      const result=await auth.secret!.storage.from(bucketName).upload(path,data,{contentType,upsert:false,cacheControl:'0'});
       if(result.error) throw unavailable('El almacenamiento no está disponible temporalmente');
     }
   }
-  async function remove(path:string) {
+  async function remove(path:string,bucketName=bucket) {
     if(path==='demo/gym-training.webp') return;
     if(!objectPattern.test(path)) throw missing();
     if(config.demo) await rm(disk(path),{force:true});
-    else if((await auth.secret!.storage.from(bucket).remove([path])).error) throw new Error('STORAGE_DELETE');
+    else if((await auth.secret!.storage.from(bucketName).remove([path])).error) throw new Error('STORAGE_DELETE');
   }
-  const receive=multer({storage:multer.memoryStorage(),limits:{fileSize:limit,files:1,fields:1,parts:3,fieldSize:900}}).single('media');
+  const receive=multer({storage:multer.memoryStorage(),limits:{fileSize:limit,files:1,fields:1,parts:3,fieldSize:900}});
+  const receiveEditorial=multer({storage:multer.memoryStorage(),limits:{fileSize:limit,files:1,fields:0,parts:2}});
   const router=Router();
   router.post('/stories',async(req,res,next)=>{
     await auth.access(req,res);
@@ -94,12 +112,12 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     processing++;
     res.once('finish',()=>{processing--;});
     res.once('close',()=>{if(!res.writableFinished) processing--;});
-    receive(req,res,next);
+    receive.single('media')(req,res,next);
   },async(req,res)=>{
     const {user}=await auth.access(req,res);
-    if(!req.file) throw imageError();
+    if(!req.file) throw storyError();
     const caption=z.string().trim().max(240).parse(req.body.caption??'');
-    const clean=await sanitize(req.file);
+    const clean=await sanitize(req.file,10,false,storyError);
     const storyId=randomUUID();
     const objectPath=`${user.siteId}/${user.id}/${storyId}.${clean.extension}`;
     await store.mutate(state=>{
@@ -123,6 +141,115 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
       await remove(objectPath).catch(()=>{});
       throw error;
     }
+  });
+  router.post('/profile/avatar',async(req,res,next)=>{
+    await auth.access(req,res);
+    receive.single('avatar')(req,res,next);
+  },async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    if(!req.file) throw new ApiError(422,'Selecciona una imagen para tu avatar');
+    if(req.file.size>5*1024*1024) throw new ApiError(422,'El avatar no puede superar 5 MB');
+    const clean=await sanitizeAvatar(req.file);
+    const avatarId=randomUUID();
+    const objectPath=`${user.siteId}/${user.id}/${avatarId}.webp`;
+    const previousPath=(await store.read()).users.find(item=>item.id===user.id)?.avatarPath;
+    await store.mutate(state=>enqueue(state,`avatar-orphan:${avatarId}`,'avatar-orphan',{userId:user.id,objectPath},Date.now()+3_600_000));
+    try {
+      await upload(objectPath,clean.data,clean.mime,avatarBucket);
+      await store.mutate(state=>{
+        const current=scopedUser(state,user.id);
+        current.avatarPath=objectPath;
+        if(previousPath&&previousPath!==objectPath) enqueue(state,`avatar-delete:${previousPath}`,'avatar-delete',{objectPath:previousPath});
+      });
+      res.json({url:'/api/v1/profile/avatar'});
+    } catch(error) {
+      await remove(objectPath,avatarBucket).catch(()=>{});
+      throw error;
+    }
+  });
+  router.get('/profile/avatar',async(req,res)=>{
+    const {state,user}=await auth.access(req,res);
+    const path=state.users.find(item=>item.id===user.id)?.avatarPath;
+    if(!path||!avatarPattern.test(path)) throw missing();
+    res.type('image/webp').set('Cache-Control','private, no-store');
+    if(config.demo) return res.sendFile(disk(path,avatarPattern),{cacheControl:false});
+    const result=await auth.secret!.storage.from(avatarBucket).download(path);
+    if(result.error) throw unavailable('No se pudo cargar el avatar');
+    res.send(Buffer.from(await result.data.arrayBuffer()));
+  });
+  router.delete('/profile/avatar',async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    await store.mutate(state=>{
+      const current=scopedUser(state,user.id);
+      if(current.avatarPath) {
+        enqueue(state,`avatar-delete:${current.avatarPath}`,'avatar-delete',{objectPath:current.avatarPath});
+        delete current.avatarPath;
+      }
+    });
+    res.status(204).end();
+  });
+  router.post('/site/editorial/:field',async(req,res,next)=>{
+    const {user}=await auth.access(req,res);
+    if(user.role!=='Superadmin') throw forbidden();
+    receiveEditorial.single('media')(req,res,next);
+  },async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    if(user.role!=='Superadmin') throw forbidden();
+    const field= z.enum(editorialImageFields).parse(req.params.field);
+    if(!req.file||req.file.size>limit) throw editorialError();
+    const clean=await sanitizeEditorial(req.file);
+    const objectPath=`${user.siteId}/${user.id}/${randomUUID()}.${clean.extension}`;
+    const previousPath=(await store.read()).sites.find(site=>site.id===user.siteId)?.editorialObjects?.[field];
+    await store.mutate(state=>enqueue(state,`editorial-orphan:${objectPath}`,'editorial-orphan',{objectPath},Date.now()+3_600_000));
+    try {
+      await upload(objectPath,clean.data,clean.mime,editorialBucket);
+      await store.mutate(state=>{
+        const actor=scopedUser(state,user.id,['Superadmin']);
+        const site=state.sites.find(site=>site.id===actor.siteId);
+        if(!site) throw missing();
+        site.editorialObjects={...site.editorialObjects,[field]:objectPath};
+        site.editorial={...site.editorial,[field]:`/api/v1/site/editorial/${field}?siteId=${encodeURIComponent(site.id)}`};
+        if(previousPath&&previousPath!==objectPath) enqueue(state,`editorial-delete:${previousPath}`,'editorial-delete',{objectPath:previousPath});
+        audit(state,actor,`site.editorial.${field}`,site.id);
+      });
+      res.json({url:`/api/v1/site/editorial/${field}?siteId=${encodeURIComponent(user.siteId)}&type=${clean.kind}`});
+    } catch(error) {
+      await remove(objectPath,editorialBucket).catch(()=>{});
+      throw error;
+    }
+  });
+  router.delete('/site/editorial/:field',async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    if(user.role!=='Superadmin') throw forbidden();
+    const field=z.enum(editorialImageFields).parse(req.params.field);
+    await store.mutate(state=>{
+      const actor=scopedUser(state,user.id,['Superadmin']);
+      const site=state.sites.find(site=>site.id===actor.siteId);
+      if(!site) throw missing();
+      const objectPath=site.editorialObjects?.[field];
+      if(site.editorialObjects) {
+        delete site.editorialObjects[field];
+        if(!Object.keys(site.editorialObjects).length) delete site.editorialObjects;
+      }
+      if(site.editorial) delete site.editorial[field];
+      if(objectPath) enqueue(state,`editorial-delete:${objectPath}`,'editorial-delete',{objectPath});
+      audit(state,actor,`site.editorial.${field}.remove`,site.id);
+    });
+    res.status(204).end();
+  });
+  router.get('/site/editorial/:field',async(req,res)=>{
+    const field=z.enum(editorialImageFields).parse(req.params.field);
+    const siteId=z.uuid().optional().parse(req.query.siteId);
+    const state=await store.read();
+    const site=state.sites.find(site=>site.id===(siteId??state.sites[0]?.id));
+    const objectPath=site?.editorialObjects?.[field];
+    if(!objectPath||!objectPattern.test(objectPath)) throw missing();
+    const contentType=objectPath.endsWith('.mp4')?'video/mp4':objectPath.endsWith('.gif')?'image/gif':'image/webp';
+    res.set('Content-Type',contentType).set('Cache-Control','public, max-age=300');
+    if(config.demo) return res.sendFile(disk(objectPath),{cacheControl:false});
+    const result=await auth.secret!.storage.from(editorialBucket).download(objectPath);
+    if(result.error) throw unavailable('No se pudo cargar el medio editorial');
+    res.send(Buffer.from(await result.data.arrayBuffer()));
   });
   const locate=(stories:Story[],storyId:string,siteId:string)=> {
     const story=stories.find(item=>item.id===storyId&&item.siteId===siteId&&!item.deleted&&item.expiresAt>now());
@@ -189,4 +316,20 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     res.status(204).end();
   });
   return {router,sign,remove};
+
+  async function sanitizeEditorial(file:Express.Multer.File) {
+    if(file.mimetype==='video/mp4') return sanitize(file);
+    if(file.mimetype==='image/gif') {
+      if(!file.buffer.subarray(0,6).equals(Buffer.from('GIF89a'))&&!file.buffer.subarray(0,6).equals(Buffer.from('GIF87a'))) throw editorialError();
+      try {
+        const meta=await sharp(file.buffer,{limitInputPixels:20_000_000,failOn:'warning',animated:true}).metadata();
+        if(meta.format!=='gif'||!meta.width||!meta.height||meta.width*meta.height>20_000_000||Number(meta.pages??1)>120) throw editorialError();
+        return {data:file.buffer,mime:'image/gif',extension:'gif',kind:'gif'} as const;
+      } catch {throw editorialError();}
+    }
+    if(!['image/jpeg','image/png','image/webp'].includes(file.mimetype)) throw editorialError();
+    try {
+      return await sanitize(file);
+    } catch {throw editorialError();}
+  }
 }

@@ -53,6 +53,11 @@ test('solicita altura y medidas personales al crear la cuenta', async ({page})=>
   await expect(page.getByLabel('Cintura (cm)',{exact:true})).toBeVisible();
   await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
   await expect(page.getByLabel(/Acepto registrar estas medidas/)).toBeVisible();
+  const password=page.getByLabel('Contraseña',{exact:true});
+  await expect(password).toHaveAttribute('type','password');
+  await page.getByRole('button',{name:'Mostrar contraseña',exact:true}).click();
+  await expect(password).toHaveAttribute('type','text');
+  await expect(page.getByRole('button',{name:'Ocultar contraseña',exact:true})).toBeVisible();
   await login(page,'Usuario');
   await page.goto('/app/progreso');
   await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
@@ -67,6 +72,57 @@ for (const role of roles) {
     await expect(page.getByRole('navigation', { name: 'Navegación del panel' }).getByRole('link', { name: 'Historias', exact: true })).toHaveCount(0);
   });
 }
+
+test('el Superadmin consulta el almanaque operativo de la sede', async ({ page }) => {
+  await login(page, 'Superadmin');
+  await page.goto('/app/agenda');
+  await expect(page.getByRole('heading', { name: 'Almanaque de apertura' })).toBeVisible();
+  await expect(page.locator('.superadmin-calendar')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Horario del gimnasio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entrenadores trabajando' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Administrativos trabajando' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Citas de socios' })).toBeVisible();
+  await expect(page.getByText('Marcos Vega', { exact: true })).toBeVisible();
+  await expect(page.getByText('Elena Ruiz', { exact: true })).toBeVisible();
+  await page.locator('.agenda-calendar-day').nth(10).click();
+  await expect(page.getByRole('heading', { name: 'Horario del día' })).toBeVisible();
+  await expect(page.getByText('Disponible', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('No se trabaja', { exact: true }).first()).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(await page.locator('html').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('el Superadmin consulta los catálogos de rutinas y nutrición', async ({ page }) => {
+  await login(page, 'Superadmin');
+  const navigation=page.getByRole('navigation',{name:'Navegación del panel'});
+  await expect(navigation.getByRole('link',{name:'Rutinas',exact:true})).toBeVisible();
+  await expect(navigation.getByRole('link',{name:'Nutrición',exact:true})).toBeVisible();
+  await page.goto('/app/rutinas');
+  await expect(page.getByRole('heading',{name:'Biblioteca de rutinas'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Fuerza de cuerpo completo'})).toBeVisible();
+  await expect(page.getByText('Marcos Vega',{exact:true}).first()).toBeVisible();
+  await page.goto('/app/nutricion');
+  await expect(page.getByRole('heading',{name:'Biblioteca de nutrición'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Bowl de arroz y garbanzos'})).toBeVisible();
+  await expect(page.getByText('Fuerza de cuerpo completo · Fuerza general',{exact:true})).toBeVisible();
+});
+
+test('el Superadmin puede subir el logo editorial de la sede', async ({page})=>{
+  await login(page,'Superadmin');
+  await page.goto('/app/sede');
+  await page.getByText('Medios editoriales autorizados',{exact:true}).click();
+  await page.locator('input[type="file"]').first().setInputFiles('public/media/gym-training.webp');
+  await expect(page.getByText('Medio editorial actualizado.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('img',{name:'Vista previa de Logo del gimnasio'})).toBeVisible();
+  await page.locator('input[name="heroTitle"]').fill('Entrena con intención.');
+  await page.locator('textarea[name="heroText"]').fill('Una portada editable para la sede.');
+  await page.getByRole('button',{name:'Guardar sede',exact:true}).click();
+  await expect(page.getByText('Datos de la sede guardados.',{exact:true})).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Entrena con intención.'})).toBeVisible();
+  await expect(page.getByText('Una portada editable para la sede.',{exact:true})).toBeVisible();
+  await expect(page.locator('.brand-mark--image img').first()).toBeVisible();
+});
 
 test('el socio encuentra su QR personal y el entrenador puede abrir el escáner',async({page,browser})=>{
   await login(page,'Usuario');

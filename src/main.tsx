@@ -134,7 +134,7 @@ function App() {
         : confirmation === 'error'
           ? 'No se ha podido confirmar el correo. Solicita un enlace nuevo y comprueba que el dominio sea el de App-Gym.'
           : '';
-    content = user ? <main className="standalone-state"><Brand /><h1>Tu cuenta está abierta</h1><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} onSession={onSession} initialMessage={sessionMessage||confirmationMessage} />;
+    content = user ? <main className="standalone-state"><Brand logo={publicData?.site?.editorial?.logo}/><h1>Tu cuenta está abierta</h1><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} logo={publicData?.site?.editorial?.logo} onSession={onSession} initialMessage={sessionMessage||confirmationMessage} />;
   }
   else if (privateRoute) {
     if (!ready) content = <main className="standalone-state"><Brand /><Loading label="Abriendo tu panel…" /></main>;
