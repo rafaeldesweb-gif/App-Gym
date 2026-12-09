@@ -12,6 +12,7 @@ import './styles.css';
 import './styles/palette.css';
 import './styles/diagonal-wave.css';
 import './styles/app-layout.css';
+import './styles/visual-variant.css';
 
 type Session = { user: User | null };
 
