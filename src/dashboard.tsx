@@ -48,6 +48,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   const [avatarUrl,setAvatarUrl]=useState(user.avatarUrl);
   const [issue,setIssue]=useState('');
   const [expanded,setExpanded]=useState(false);
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(true);
   const unread=data?.notices.filter(notice=>!notice.read).length??0;
   const updateAvatar=useCallback((url?:string)=>{
     setAvatarUrl(url);
@@ -81,12 +82,14 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   },[expanded]);
   const nav=(keys:Section[])=>keys.map(key=>{
     const Icon=entries[key].icon;
-    return <a key={key} href={key==='inicio'?'/app':`/app/${key}`} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
+    return <a key={key} href={key==='inicio'?'/app':`/app/${key}`} aria-label={entries[key].name} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
   const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entries[section].name;
-  return <div className="dashboard wave-surface">
+  const expandSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(false);};
+  const collapseSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(true);};
+  return <div className={`dashboard wave-surface${sidebarCollapsed?' dashboard--sidebar-collapsed':''}`}>
     <a className="skip-link" href="#panel-contenido">Saltar al contenido</a>
-    <aside className={`sidebar${expanded?' sidebar--open':''}`} id="panel-nav">
+    <aside className={`sidebar${expanded?' sidebar--open':''}${sidebarCollapsed?' sidebar--collapsed':''}`} id="panel-nav" onMouseEnter={expandSidebar} onMouseLeave={collapseSidebar} onFocusCapture={expandSidebar} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null)) collapseSidebar();}}>
       <Brand inverse logo={data?.site.editorial?.logo}/><p className="sidebar-context">{names[user.role]}</p>
       <nav aria-label="Navegación del panel">{nav(links[user.role])}</nav>
       <div className="sidebar-end"><UserAvatar name={user.name} url={avatarUrl} /><div><strong>{user.name}</strong><small>{user.role}</small></div><button className="icon-button" aria-label="Cerrar sesión" onClick={()=>void onLogout()}><LogOut size={18}/></button></div>
