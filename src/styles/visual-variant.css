@@ -167,8 +167,6 @@ body::before {
 .sidebar nav a[aria-current] { color: var(--lime); box-shadow: inset 3px 0 var(--lime); }
 .dash-top { background: #0b1c17e8; border-bottom-color: var(--line); }
 .dash-content { background: transparent; }
-.dashboard .dashboard-back { color: #b8ffe0; background: #0b211bd9; border-color: #7de8ff38; box-shadow: inset 0 1px #ffffff12, 0 8px 20px #000f0038; }
-.dashboard .dashboard-back:hover { color: var(--lime); background: #153d32; border-color: #7de8ff70; transform: translateX(-3px); }
 .dash-feature { position: relative; overflow: hidden; background: linear-gradient(115deg, #123b2f, #087b61 58%, #1b4e40); box-shadow: 0 18px 45px #00000033; }
 .dash-feature::after { content: ""; position: absolute; width: 18rem; height: 18rem; right: -5rem; top: -9rem; border-radius: 50%; background: #d7ff7038; filter: blur(2px); }
 .metric-row > div { color: var(--muted); }
