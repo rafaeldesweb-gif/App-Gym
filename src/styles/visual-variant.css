@@ -836,20 +836,20 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .public-photo-stack-action {
   border: 1px solid #7de8ff3b;
   background: linear-gradient(145deg, #173b31, #091b16);
-  box-shadow: 7px 7px 15px #02090699, -6px -6px 13px #2b665544, inset 0 1px #ffffff1c;
+  box-shadow: 7px 7px 15px #000f008c, -6px -6px 13px #2b665544, inset 0 1px #ffffff1c;
   transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, background .24s ease, border-color .24s ease;
 }
 .button--primary {
   border-color: #7de8ff5c;
   background: linear-gradient(145deg, #45e2b6, #16b98d);
   color: #062219;
-  box-shadow: 8px 8px 17px #02090680, -6px -6px 13px #8cf7cf30, 0 0 22px #24d6a52b, inset 0 1px #ffffff70;
+  box-shadow: 8px 8px 17px #000f0078, -6px -6px 13px #8cf7cf30, 0 0 22px #24d6a52b, inset 0 1px #ffffff70;
 }
 .button--lime {
   border-color: #efffb3aa;
   background: linear-gradient(145deg, #e2ff8b, #b9ed50);
   color: #15220b;
-  box-shadow: 8px 8px 17px #02090680, -6px -6px 13px #ffffff42, 0 0 24px #d7ff704d, inset 0 1px #ffffff99;
+  box-shadow: 8px 8px 17px #000f0078, -6px -6px 13px #ffffff42, 0 0 24px #d7ff704d, inset 0 1px #ffffff99;
 }
 .button--outline,
 .button--glass {
@@ -867,11 +867,11 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .public-photo-stack-action:hover {
   transform: translateY(-2px);
   border-color: #b8ffe080;
-  box-shadow: 10px 10px 20px #020906aa, -7px -7px 15px #3a806444, 0 0 22px #24d6a52e, inset 0 1px #ffffff2c;
+  box-shadow: 10px 10px 20px #000f0094, -7px -7px 15px #3a806444, 0 0 22px #24d6a52e, inset 0 1px #ffffff2c;
 }
 .button--lime:not(:disabled):hover {
   background: linear-gradient(145deg, #eeffac, #c4f277);
-  box-shadow: 10px 10px 20px #02090699, -7px -7px 15px #ffffff52, 0 0 30px #d7ff7066, inset 0 1px #ffffffb3;
+  box-shadow: 10px 10px 20px #000f008c, -7px -7px 15px #ffffff52, 0 0 30px #d7ff7066, inset 0 1px #ffffffb3;
 }
 .button--primary:not(:disabled):hover {
   background: linear-gradient(145deg, #62efc7, #24d6a5);
@@ -883,10 +883,10 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .icon-button:not(:disabled):active,
 .public-photo-stack-action:active {
   transform: translateY(1px);
-  box-shadow: inset 5px 5px 10px #02090680, inset -4px -4px 9px #8cf7cf20;
+  box-shadow: inset 5px 5px 10px #000f0078, inset -4px -4px 9px #8cf7cf20;
 }
 .button--lime:not(:disabled):active {
-  box-shadow: inset 5px 5px 10px #6b9b2a55, inset -4px -4px 9px #ffffff66;
+  box-shadow: inset 5px 5px 10px #000f0058, inset -4px -4px 9px #ffffff66;
 }
 .public-photo-stack-action:active {
   transform: translate(-50%, -50%);
