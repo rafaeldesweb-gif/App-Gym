@@ -1,4 +1,4 @@
-import {Activity,ArrowRight,Bell,CalendarDays,Camera,ChevronDown,ClipboardList,CreditCard,Dumbbell,Home,LogOut,Menu,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
+import {Activity,ArrowRight,Bell,CalendarDays,Camera,ChevronDown,ClipboardList,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
 import {type FormEvent,useCallback,useEffect,useState} from 'react';
 import {useAction,type Refresh} from './actions';
 import {api,formatDate,formatMoney,messageOf,write} from './api';
@@ -25,6 +25,7 @@ const entries={
   progreso:{name:'Progreso',icon:Activity},
   historias:{name:'Historias',icon:Camera},
   cuotas:{name:'Cuotas',icon:CreditCard},
+  qr:{name:'QR',icon:QrCode},
   socios:{name:'Socios',icon:UsersRound},
   avisos:{name:'Avisos',icon:Bell},
   sede:{name:'Sede y permisos',icon:Shield},
@@ -32,7 +33,7 @@ const entries={
 };
 type Section=keyof typeof entries;
 const links:Record<Role,Section[]>={
-  Usuario:['inicio','reservas','rutina','nutricion','progreso','cuotas','avisos','ajustes'],
+  Usuario:['inicio','reservas','rutina','nutricion','progreso','cuotas','avisos','qr','ajustes'],
   Entrenador:['inicio','agenda','rutinas','socios','avisos','ajustes'],
   Administrativo:['inicio','agenda','socios','cuotas','avisos','ajustes'],
   Superadmin:['inicio','sede','socios','agenda','rutinas','nutricion','cuotas','avisos','ajustes'],
@@ -82,7 +83,8 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   },[expanded]);
   const nav=(keys:Section[])=>keys.map(key=>{
     const Icon=entries[key].icon;
-    return <a key={key} href={key==='inicio'?'/app':`/app/${key}`} aria-label={entries[key].name} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
+    const href=key==='inicio'?'/app':`/app/${key}`;
+    return <a key={key} href={href} aria-label={entries[key].name} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
   const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entries[section].name;
   const expandSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(false);};
@@ -108,6 +110,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
         {data&&section==='rutinas'&&(user.role==='Superadmin'?<SuperadminRoutines data={data}/>:<div className="page-stack"><RoutineEditor data={data} refresh={refresh}/><ExerciseCatalog/></div>)}
         {data&&section==='nutricion'&&(user.role==='Superadmin'?<SuperadminNutrition data={data}/>:<Nutrition data={data} refresh={refresh}/>)}
         {data&&section==='progreso'&&<ProgressView data={data} refresh={refresh}/>}
+        {data&&section==='qr'&&user.role==='Usuario'&&<MemberQRCode user={user}/>}
         {data&&section==='historias'&&<Stories data={data} user={user} refresh={refresh}/>}
         {data&&section==='avisos'&&<Notices data={data} user={user} refresh={refresh}/>}
         {data&&section==='cuotas'&&<Billing data={data} user={user} location={location} refresh={refresh}/>}

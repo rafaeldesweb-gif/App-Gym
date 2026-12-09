@@ -155,7 +155,15 @@ test('el Superadmin puede subir el logo editorial de la sede', async ({page})=>{
 
 test('el socio encuentra su QR personal y el entrenador puede abrir el escáner',async({page,browser})=>{
   await login(page,'Usuario');
-  await page.goto('/app/ajustes');
+  const navigation=page.getByRole('navigation',{name:'Navegación del panel'});
+  const qrLink=navigation.getByRole('link',{name:'QR',exact:true});
+  await expect(qrLink).toBeVisible();
+  await expect(qrLink).toHaveAttribute('href','/app/qr');
+  const menuLabels=await navigation.getByRole('link').evaluateAll(elements=>elements.map(element=>element.getAttribute('aria-label')));
+  expect(menuLabels.indexOf('QR')).toBe(menuLabels.indexOf('Ajustes')-1);
+  await qrLink.hover();
+  await qrLink.click();
+  await expect(page).toHaveURL(/\/app\/qr/);
   await expect(page.getByRole('heading',{name:'Mi código QR personal'})).toBeVisible();
   await expect(page.getByRole('img',{name:'Código QR personal de Lucía Martín'})).toBeVisible();
   await expect(page.getByText('Este código no permite acceder a tu cuenta.')).toBeVisible();
