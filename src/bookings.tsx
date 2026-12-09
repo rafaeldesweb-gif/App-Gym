@@ -2,7 +2,7 @@ import { Camera, CalendarClock, CalendarDays, Clock3, Plus, X } from 'lucide-rea
 import { lazy, Suspense, type CSSProperties, type FormEvent, useCallback, useEffect, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { api, formatDate, messageOf, write } from './api';
-import { AppointmentCalendar, type AppointmentChoice } from './appointment-calendar';
+import { AppointmentCalendar, openingSchedule, type AppointmentChoice } from './appointment-calendar';
 import type { Booking, DashboardData, Slot, User } from './types';
 import { Empty, Feedback, Loading, Panel } from './ui';
 
@@ -25,13 +25,24 @@ function localMinutes(value: string, zone: string) {
   return Number(parts.find(part => part.type === 'hour')?.value ?? 0) * 60 + Number(parts.find(part => part.type === 'minute')?.value ?? 0);
 }
 
-function BookingTimeGrid({ bookings, zone, title }: { bookings: Booking[]; zone: string; title: string }) {
+function scheduleSegments(opening: { start: number; end: number }[], start: number, end: number) {
+  const boundaries = [...new Set([start, end, ...opening.flatMap(range => [Math.max(start, range.start), Math.min(end, range.end)])])].sort((first, second) => first - second);
+  return boundaries.slice(0, -1).map((segmentStart, index) => {
+    const segmentEnd = boundaries[index + 1];
+    return { start: segmentStart, end: segmentEnd, status: opening.some(range => range.start <= segmentStart && segmentEnd <= range.end) ? 'available' as const : 'closed' as const };
+  }).filter(segment => segment.end > segment.start);
+}
+
+function BookingTimeGrid({ bookings, zone, title, openingHours }: { bookings: Booking[]; zone: string; title: string; openingHours: DashboardData['site']['openingHours'] }) {
   const active = bookings.filter(booking => booking.status !== 'cancelled').sort((first, second) => first.start.localeCompare(second.start));
   const dates = [...new Set(active.map(booking => localDateKey(booking.start, zone)))].slice(0, 7);
   if (!dates.length) return <Panel title={title} action={<Clock3 size={21} aria-hidden="true" />}><Empty>No hay citas ocupadas para distribuir por horas.</Empty></Panel>;
   const visibleBookings = active.filter(booking => dates.includes(localDateKey(booking.start, zone)));
-  const start = Math.max(0, Math.floor(Math.min(...visibleBookings.map(booking => localMinutes(booking.start, zone))) / 60) * 60 - 60);
-  const end = Math.min(24 * 60, Math.ceil(Math.max(...visibleBookings.map(booking => localMinutes(booking.end, zone))) / 60) * 60 + 60);
+  const schedule = openingSchedule(openingHours);
+  const openingFor = (date: string) => schedule.get(new Date(`${date}T00:00:00Z`).getUTCDay()) ?? [];
+  const visibleRanges = [...dates.flatMap(date => openingFor(date)), ...visibleBookings.map(booking => ({ start: localMinutes(booking.start, zone), end: localMinutes(booking.end, zone) }))];
+  const start = Math.max(0, Math.floor(Math.min(...visibleRanges.map(range => range.start)) / 60) * 60);
+  const end = Math.min(24 * 60, Math.ceil(Math.max(...visibleRanges.map(range => range.end)) / 60) * 60);
   const span = Math.max(60, end - start);
   const hours = Array.from({ length: Math.floor(span / 60) + 1 }, (_, index) => start + index * 60).filter(value => value <= end);
   const position = (booking: Booking) => {
@@ -41,11 +52,12 @@ function BookingTimeGrid({ bookings, zone, title }: { bookings: Booking[]; zone:
   };
   return <Panel title={title} action={<Clock3 size={21} aria-hidden="true" />}>
     <div className="booking-time-grid-scroll">
+      <div className="agenda-timeline-legend" aria-label="Estados del horario">{(['available', 'reserved', 'closed'] as const).map(status => <span key={status}><i className={`agenda-timeline-dot agenda-timeline-dot--${status}`} />{status === 'available' ? 'Disponible' : status === 'reserved' ? 'Reservada' : 'No se trabaja'}</span>)}</div>
       <div className="booking-time-grid" aria-label="Distribución horaria de las citas">
         <div className="booking-time-grid-heading"><span>Hora</span><div className="booking-time-grid-days" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>{dates.map(date => <strong key={date}>{localDateLabel(date)}</strong>)}</div></div>
         <div className="booking-time-grid-body">
           <div className="booking-time-grid-axis" aria-hidden="true">{hours.map(hour => <span key={hour} style={{ top: `${(hour - start) / span * 100}%` }}>{`${String(Math.floor(hour / 60)).padStart(2, '0')}:00`}</span>)}</div>
-          <div className="booking-time-grid-lanes" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(9rem, 1fr))` }}>{dates.map(date => <div className="booking-time-grid-lane" key={date} style={{ '--booking-hours': String(span / 60) } as CSSProperties}>{visibleBookings.filter(booking => localDateKey(booking.start, zone) === date).map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}`} key={booking.id} style={position(booking)}><strong>{booking.memberName}</strong><span>{slotTime(booking.start, zone)}–{slotTime(booking.end, zone)}</span><small>{booking.trainerName} · {booking.status === 'confirmed' ? 'Confirmada' : booking.status === 'pending_trainer' ? 'Pendiente del entrenador' : 'Pendiente del socio'}</small></article>)}</div>)}</div>
+          <div className="booking-time-grid-lanes" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(9rem, 1fr))` }}>{dates.map(date => <div className="booking-time-grid-lane" key={date} style={{ '--booking-hours': String(span / 60) } as CSSProperties}>{scheduleSegments(openingFor(date), start, end).map(segment => <span className={`agenda-schedule-state agenda-schedule-state--${segment.status}`} key={`${date}-${segment.start}-${segment.end}`} style={{ top: `${(segment.start - start) / span * 100}%`, height: `${(segment.end - segment.start) / span * 100}%` }} aria-hidden="true" />)}{visibleBookings.filter(booking => localDateKey(booking.start, zone) === date).map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}`} key={booking.id} style={position(booking)}><strong>{booking.memberName}</strong><span>{slotTime(booking.start, zone)}–{slotTime(booking.end, zone)}</span><small>{booking.trainerName} · {booking.status === 'confirmed' ? 'Confirmada' : booking.status === 'pending_trainer' ? 'Pendiente del entrenador' : 'Pendiente del socio'}</small></article>)}</div>)}</div>
         </div>
       </div>
     </div>
@@ -184,7 +196,7 @@ export function Bookings({ data, user, refresh }: { data: DashboardData; user: U
       onScanMember={()=>setQrScannerOpen(true)}
       onPropose={propose}
     />{qrScannerOpen&&<Suspense fallback={<Loading label="Preparando el escáner…" />}><MemberQrScanner members={data.members} onSelect={chooseScannedMember} onClose={()=>setQrScannerOpen(false)}/></Suspense>}</>}
-    <BookingTimeGrid bookings={data.bookings} zone={zone} title={user.role === 'Usuario' ? 'Mis citas por horas' : 'Citas ocupadas por horario'} />
+    <BookingTimeGrid bookings={data.bookings} zone={zone} openingHours={data.site.openingHours} title={user.role === 'Usuario' ? 'Mis citas por horas' : 'Citas ocupadas por horario'} />
     <Panel title={user.role === 'Usuario' ? 'Mis reservas' : 'Citas de la agenda'}>
       {data.bookings.length ? <ul className="data-list">{data.bookings.map(booking => <li key={booking.id}>
         <BookingSummary booking={booking} zone={zone} showMember={user.role !== 'Usuario'} />

@@ -208,7 +208,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     });
     const bookings=state.bookings.filter(booking=>booking.siteId===selectedSite.id&&booking.status!=='cancelled'&&booking.start<dayEnd&&booking.end>dayStart)
       .sort((a,b)=>a.start.localeCompare(b.start))
-      .map(booking=>({id:booking.id,memberName:memberName(state,booking.userId),trainerName:memberName(state,booking.trainerId),start:booking.start,end:booking.end,status:booking.status}));
+      .map(booking=>({id:booking.id,trainerId:booking.trainerId,memberName:memberName(state,booking.userId),trainerName:memberName(state,booking.trainerId),start:booking.start,end:booking.end,status:booking.status}));
     const opening=openingRanges(selectedSite.openingHours,plainDate.dayOfWeek);
     res.json({
       date,site:{id:selectedSite.id,name:selectedSite.name,timezone:selectedSite.timezone,openingHours:selectedSite.openingHours},

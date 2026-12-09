@@ -68,7 +68,7 @@ export interface SuperadminAgenda {
   opening: AgendaRange[];
   trainers: { id: string; name: string; specialty: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
   administrators: { id: string; name: string; siteId: string; siteName: string; ranges: AgendaRange[] }[];
-  bookings: { id: string; memberName: string; trainerName: string; start: string; end: string; status: Booking['status'] }[];
+  bookings: { id: string; trainerId: string; memberName: string; trainerName: string; start: string; end: string; status: Booking['status'] }[];
   timeline: { start: string; end: string; status: 'available' | 'reserved' | 'closed'; bookingId?: string; label?: string }[];
 }
 
