@@ -69,9 +69,11 @@ test('el registro no solicita medidas personales', async ({page})=>{
 for (const role of roles) {
   test(`abre el panel con la sesión de ${role}`, async ({ page }) => {
     await login(page, role);
+    await page.setViewportSize({width:401,height:755});
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/\/app\/?$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientWidth));
     await expect(page.getByRole('navigation', { name: 'Navegación del panel' }).getByRole('link', { name: 'Historias', exact: true })).toHaveCount(0);
   });
 }

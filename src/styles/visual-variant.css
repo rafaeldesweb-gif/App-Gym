@@ -959,6 +959,15 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
   .icon-button,
   .public-photo-stack-action { transition: none; }
 }
+@media (max-width: 720px) {
+  html,
+  body,
+  #root { overflow-x: clip; }
+  .dashboard,
+  .dashboard-main,
+  .dash-content { width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
+  .dashboard .dash-feature > svg { width: 65px; height: 65px; max-width: 65px; margin-right: 0; }
+}
 .dashboard label:has(> select) { color: #c8e5d8; }
 .dashboard select {
   border-color: #7de8ff68;
