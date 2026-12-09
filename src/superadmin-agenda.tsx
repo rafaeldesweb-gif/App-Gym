@@ -49,6 +49,17 @@ function rangeLabel(range: AgendaRange) {
   return `${range.start}–${range.end}`;
 }
 
+function dayRangeLabel(days: number[]) {
+  if (!days.length) return '';
+  const groups: number[][] = [];
+  days.forEach(day => {
+    const group = groups.at(-1);
+    if (group && day === group.at(-1)! + 1) group.push(day);
+    else groups.push([day]);
+  });
+  return groups.map(group => group.length === 1 ? weekdays[group[0]] : `${weekdays[group[0]]}–${weekdays[group.at(-1)!]}`).join(' · ');
+}
+
 function bookingStatus(status: SuperadminAgenda['bookings'][number]['status']) {
   return ({ confirmed: 'Confirmada', pending_trainer: 'Pendiente del entrenador', pending_member: 'Pendiente del socio' } as Record<string, string>)[status] ?? status;
 }
@@ -188,7 +199,9 @@ export function SuperadminAgenda({ site }: { site: Site }) {
   }, [date, siteId]);
 
   const selectedSite = data?.site ?? site;
-  const openingDays = weekdays.filter((_, index) => openingForDay(selectedSite.openingHours, index + 1).length > 0);
+  const openingDayIndexes = weekdays.map((_, index) => index).filter(index => openingForDay(selectedSite.openingHours, index + 1).length > 0);
+  const openingDays = openingDayIndexes.map(index => weekdays[index]);
+  const closedDays = weekdays.filter((_, index) => !openingDayIndexes.includes(index));
   function chooseDate(value: string) {
     setDate(value);
     const selected = Temporal.PlainDate.from(value);
@@ -208,7 +221,7 @@ export function SuperadminAgenda({ site }: { site: Site }) {
       <div className="agenda-summary-grid">
         <Panel title="Horario del gimnasio" action={<Clock3 size={21} aria-hidden="true" />}>
           {data.opening.length ? <div className="agenda-opening-ranges">{data.opening.map(range => <strong key={`${range.start}-${range.end}`}>{rangeLabel(range)}</strong>)}</div> : <Empty>El gimnasio permanece cerrado este día.</Empty>}
-          {openingDays.length ? <div className="agenda-opening-days"><span>Días de apertura</span><div className="agenda-opening-days-list">{openingDays.map(day => <strong key={day}>{day}</strong>)}</div></div> : null}
+          {openingDays.length ? <div className="agenda-opening-days"><span>Días de apertura</span><strong className="agenda-opening-range">{dayRangeLabel(openingDayIndexes)}</strong>{closedDays.length ? <small className="agenda-opening-closed">Días libres: {closedDays.join(', ')}</small> : null}</div> : null}
           <p className="muted">{data.site.name} · {data.site.timezone}</p>
         </Panel>
         <Panel title="Citas de socios" action={<CalendarClock size={21} aria-hidden="true" />}>

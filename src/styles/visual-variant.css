@@ -137,6 +137,7 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .appointment-calendar .calendar-time { background: #10251f; border-color: #558778; color: var(--ink); }
 .appointment-calendar .calendar-time:disabled { background: #2a1d23; border-color: #7d4650; color: #d69aa3; }
 .appointment-calendar .muted { color: var(--muted); }
+.superadmin-calendar .calendar-heading strong { color: #123d34; font-weight: 850; }
 .booking-form-panel {
   position: relative;
   z-index: 1;
