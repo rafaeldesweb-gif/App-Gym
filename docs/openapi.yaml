@@ -251,11 +251,11 @@
     },
     "/auth/signup": {
       "post": {
-        "summary": "Solicitar alta",
+        "summary": "Crear cuenta y abrir sesión",
         "security": [],
         "responses": {
-          "202": {
-            "description": "Aceptado",
+          "201": {
+            "description": "Cuenta creada y sesión iniciada",
             "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}
           },
           "400": {"$ref": "#/components/responses/Status400"},
@@ -273,8 +273,8 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {"email": {"type": "string"}, "password": {"type": "string", "minLength": 12}, "name": {"type": "string"}, "weight": {"type": "number", "minimum": 20, "maximum": 500}, "waist": {"type": "number", "minimum": 25, "maximum": 400}, "height": {"type": "number", "minimum": 50, "maximum": 300}, "progressConsent": {"const": true}},
-                "required": ["email", "password", "name", "weight", "waist", "height", "progressConsent"]
+                "properties": {"email": {"type": "string"}, "password": {"type": "string", "minLength": 12}, "name": {"type": "string"}},
+                "required": ["email", "password", "name"]
               }
             }
           }
@@ -307,7 +307,7 @@
     },
     "/auth/confirm": {
       "get": {
-        "summary": "Consumir enlace de correo",
+        "summary": "Consumir enlace de recuperación",
         "security": [],
         "responses": {
           "303": {"description": "Redirección"},
@@ -322,7 +322,7 @@
         },
         "parameters": [
           {"name": "token_hash", "in": "query", "schema": {"type": "string"}},
-          {"name": "type", "in": "query", "schema": {"enum": ["signup", "email", "recovery"]}}
+          {"name": "type", "in": "query", "schema": {"enum": ["recovery"]}}
         ]
       }
     },

@@ -55,14 +55,11 @@ function App() {
   const hasNavigated = useRef(false);
 
   useEffect(() => {
-    // El flujo por defecto de Supabase devuelve errores en el fragmento. El
-    // fragmento no llega al servidor, pero sí podemos convertirlo aquí en un
-    // mensaje útil si alguien abre un enlace antiguo o ya consumido.
+    // Conservamos este tratamiento para enlaces antiguos o de recuperación
+    // que todavía puedan devolver un error en el fragmento.
     const fragment = new URLSearchParams(window.location.hash.slice(1));
-    const errorCode = fragment.get('error_code');
     if (!fragment.get('error')) return;
-    const confirmation = errorCode === 'otp_expired' ? 'caducado' : 'error';
-    go(`/acceso?confirmacion=${confirmation}`, true);
+    go('/acceso?confirmacion=error', true);
   }, [go]);
 
   useEffect(() => {
@@ -128,11 +125,11 @@ function App() {
   else if (path === '/acceso') {
     const confirmation = new URLSearchParams(location.split('?')[1]).get('confirmacion');
     const confirmationMessage = confirmation === 'centro'
-      ? 'Tu correo se ha confirmado, pero el centro todavía no admite altas. Contacta con la administración para activar tu sede.'
+      ? 'La cuenta se creó, pero el centro todavía no admite altas. Contacta con la administración.'
       : confirmation === 'caducado'
-        ? 'El enlace de confirmación ha caducado o ya se utilizó. Solicita un correo nuevo y ábrelo una sola vez.'
+        ? 'El enlace ha caducado o ya se utilizó. Solicita uno nuevo y ábrelo una sola vez.'
         : confirmation === 'error'
-          ? 'No se ha podido confirmar el correo. Solicita un enlace nuevo y comprueba que el dominio sea el de App-Gym.'
+          ? 'No se ha podido procesar el enlace. Solicita uno nuevo y comprueba que el dominio sea el de App-Gym.'
           : '';
     content = user ? <main className="standalone-state"><Brand logo={publicData?.site?.editorial?.logo}/><h1>Tu cuenta está abierta</h1><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} logo={publicData?.site?.editorial?.logo} onSession={onSession} initialMessage={sessionMessage||confirmationMessage} />;
   }

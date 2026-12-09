@@ -26,7 +26,7 @@ La comprobación de Web Push en iOS o iPadOS 16.4 o posterior requiere la PWA a�
 | --- | --- |
 | Portada pública | Horario, ubicación, medios con texto alternativo, acceso por teclado y navegación a la entrada |
 | Paneles por rol | Contenido coherente con el rol, cierre de sesión y API privada sin acceso tras salir |
-| Alta y sesión | Inicio, confirmación y recuperación con cuenta de prueba, revocación con sesión abierta y MFA de perfiles privilegiados |
+| Alta y sesión | Registro sin confirmación por correo, inicio, recuperación con cuenta de prueba, revocación con sesión abierta y MFA de perfiles privilegiados |
 | Reserva | Reserva simultánea de la misma franja con un solo éxito, persistencia al recargar, visualización en agenda y zona horaria en cambio estacional |
 | Entrenamiento | Asignación de versión, sesión registrada desde móvil, historial persistente y datos propios segregados |
 | Nutrición | Receta con raciones, pasos y fuentes, cambio de hora de comida y disponibilidad del contenido editorial cuando falle el proveedor |

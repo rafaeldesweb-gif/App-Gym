@@ -107,7 +107,7 @@ function Footer({ demo,logo }: { demo?: boolean;logo?: string }) {
 }
 
 export function Privacy() {
-  return <div className="public-page privacy-page"><header className="public-header"><div className="public-header-inner"><Brand /><TextLink back href="/">Volver al inicio</TextLink></div></header><main className="wrap public-block"><div className="public-copy"><h1>Privacidad en App-Gym</h1><p>App-Gym usa tus datos de cuenta para darte acceso a los servicios del centro. En tu cuenta puedes gestionar tus avisos y el seguimiento de tus medidas, descargar tus datos o solicitar una rectificación o un borrado.</p></div><section><h2>Tu actividad y tus medidas</h2><p>Durante el registro se solicitan peso, cintura y altura con tu autorización para iniciar tu seguimiento. Después puedes añadir, consultar o borrar medidas y retirar la autorización desde los ajustes de tu cuenta.</p></section><section><h2>Historias del centro</h2><p>Las historias se comparten con cuentas autorizadas de la sede. Puedes eliminar tu contenido o reportar una publicación.</p></section><section><h2>Pagos y solicitudes</h2><p>El proveedor de pagos gestiona tus datos de tarjeta. El centro conserva los registros de facturación durante el plazo que le corresponda. Usa los ajustes de tu cuenta para gestionar tus solicitudes de privacidad.</p><TextLink href="/app/ajustes">Abrir ajustes de privacidad</TextLink></section></main><Footer /></div>;
+  return <div className="public-page privacy-page"><header className="public-header"><div className="public-header-inner"><Brand /><TextLink back href="/">Volver al inicio</TextLink></div></header><main className="wrap public-block"><div className="public-copy"><h1>Privacidad en App-Gym</h1><p>App-Gym usa tus datos de cuenta para darte acceso a los servicios del centro. En tu cuenta puedes gestionar tus avisos y el seguimiento de tus medidas, descargar tus datos o solicitar una rectificación o un borrado.</p></div><section><h2>Tu actividad y tus medidas</h2><p>El registro no solicita medidas personales. Si quieres consultar tu progreso, puedes activar voluntariamente el seguimiento y añadir, corregir o borrar tus medidas desde tu cuenta.</p></section><section><h2>Historias del centro</h2><p>Las historias se comparten con cuentas autorizadas de la sede. Puedes eliminar tu contenido o reportar una publicación.</p></section><section><h2>Pagos y solicitudes</h2><p>El proveedor de pagos gestiona tus datos de tarjeta. El centro conserva los registros de facturación durante el plazo que le corresponda. Usa los ajustes de tu cuenta para gestionar tus solicitudes de privacidad.</p><TextLink href="/app/ajustes">Abrir ajustes de privacidad</TextLink></section></main><Footer /></div>;
 }
 
 type AccessMode = 'login' | 'signup' | 'reset';
@@ -137,9 +137,9 @@ export function Access({ demo, logo, onSession, initialMessage }: { demo?: boole
         setResult('Si tu correo está registrado, recibirás un enlace para recuperar la cuenta.');
       } else {
         const password = String(form.get('password'));
-        const signup = mode === 'signup' ? { email, password, name: String(form.get('name')).trim(), weight: Number(form.get('weight')), waist: Number(form.get('waist')), height: Number(form.get('height')), progressConsent: form.get('progressConsent') === 'on' } : { email, password };
+        const signup = mode === 'signup' ? { email, password, name: String(form.get('name')).trim() } : { email, password };
         await write(`/auth/${mode}`, signup);
-        if (!(await onSession()) && mode === 'signup') setResult('Revisa tu correo para confirmar tu cuenta antes de acceder.');
+        if (!(await onSession()) && mode === 'signup') setResult('La cuenta se creó, pero no se pudo abrir la sesión. Inténtalo de nuevo.');
       }
     } catch (issue) { setError(messageOf(issue)); }
     finally { setBusy(''); }
@@ -166,10 +166,6 @@ export function Access({ demo, logo, onSession, initialMessage }: { demo?: boole
           {mode === 'signup' && <label>Nombre<input name="name" autoComplete="name" required maxLength={80} /></label>}
           <label>Correo electrónico<input name="email" type="email" autoComplete="email" spellCheck={false} required maxLength={254} aria-describedby={error ? 'access-error' : undefined} /></label>
           {mode !== 'reset' && <label>Contraseña<PasswordInput name="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={mode === 'signup' ? 12 : undefined} maxLength={128} aria-describedby={error ? 'access-error' : undefined} /></label>}
-          {mode === 'signup' && <>
-            <fieldset className="edit-group"><legend>Medidas personales</legend><div className="field-grid"><label>Peso (kg)<input name="weight" type="number" min="20" max="500" step="0.1" required /></label><label>Cintura (cm)<input name="waist" type="number" min="25" max="400" step="0.1" required /></label><label>Altura (cm)<input name="height" type="number" min="50" max="300" step="0.1" required /></label></div></fieldset>
-            <label className="check"><input name="progressConsent" type="checkbox" required />Acepto registrar estas medidas para consultar mi progreso. Podré retirarlas desde los ajustes.</label>
-          </>}
           {mode === 'signup' && <p className="fine-print">Consulta cómo tratamos tus datos en la <a href="/privacidad">información de privacidad</a>.</p>}
           {error && <div id="access-error"><Feedback text={error} error /></div>}<Feedback text={result} />
           <button className="button button--primary" disabled={!!busy}>{busy === mode ? 'Enviando…' : mode === 'signup' ? 'Crear cuenta' : mode === 'reset' ? 'Enviar enlace' : 'Acceder'}</button>

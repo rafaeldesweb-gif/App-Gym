@@ -46,13 +46,13 @@ test('auditoría automatizada de accesibilidad del acceso', async ({page,browser
   expect((await new AxeBuilder({page}).withTags(wcag).analyze()).violations).toEqual([]);
 });
 
-test('solicita altura y medidas personales al crear la cuenta', async ({page})=>{
+test('el registro no solicita medidas personales', async ({page})=>{
   await page.goto('/acceso');
   await page.getByRole('button',{name:'Crear una cuenta',exact:true}).click();
-  await expect(page.getByLabel('Peso (kg)',{exact:true})).toBeVisible();
-  await expect(page.getByLabel('Cintura (cm)',{exact:true})).toBeVisible();
-  await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
-  await expect(page.getByLabel(/Acepto registrar estas medidas/)).toBeVisible();
+  await expect(page.getByLabel('Peso (kg)',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('Cintura (cm)',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('Altura (cm)',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel(/Acepto registrar estas medidas/)).toHaveCount(0);
   const password=page.getByLabel('Contraseña',{exact:true});
   await expect(password).toHaveAttribute('type','password');
   await page.getByRole('button',{name:'Mostrar contraseña',exact:true}).click();

@@ -15,8 +15,6 @@ const REFRESH='gym_refresh';
 const DEMO='gym_demo';
 const email=z.email().max(254).transform(value=>value.toLowerCase());
 const password=z.string().min(12).max(128);
-const signupMeasureShape={weight:z.number().min(20).max(500),waist:z.number().min(25).max(400),height:z.number().min(50).max(300)};
-const signupMeasures=z.strictObject(signupMeasureShape);
 const options={auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}};
 function unauthenticated() {return new ApiError(401,'Accede a tu cuenta para continuar','UNAUTHENTICATED');}
 
@@ -107,8 +105,6 @@ export function authService(config:Config,store:Store) {
     if (!defaultSite) throw new ApiError(503,'El centro todavía no admite altas','SETUP_REQUIRED');
     const proposedName=text(80).safeParse(authUser.user_metadata.display_name);
     const name=proposedName.success ? proposedName.data : 'Socio';
-    const initialMeasures=signupMeasures.safeParse(authUser.user_metadata.initial_measures);
-    if (!initialMeasures.success) throw new ApiError(422,'No se han podido validar las medidas iniciales');
     if (!secret) throw unavailable('El enlace de perfiles requiere Supabase');
     const result=await secret.from('profiles').upsert({id:authUser.id,display_name:name,updated_at:now()},{onConflict:'id'});
     if (result.error) throw unavailable('No se ha podido enlazar el perfil. Inténtalo de nuevo');
@@ -118,9 +114,7 @@ export function authService(config:Config,store:Store) {
       if (found) return scopedUser(draft,found.id);
       const user:User={id:authUser.id,name,email:address,siteId:defaultSite.id,role:'Usuario',enabled:true};
       draft.users.push(user);
-      draft.preferences[user.id]={...defaults,progress:true};
-      draft.consent.push({userId:user.id,allowed:true,version:'2026-12-09',at:now()});
-      draft.progress.push({id:crypto.randomUUID(),userId:user.id,at:now(),weight:initialMeasures.data.weight,waist:initialMeasures.data.waist,height:initialMeasures.data.height});
+      draft.preferences[user.id]={...defaults};
       return user;
     });
   }
@@ -162,18 +156,38 @@ export function authService(config:Config,store:Store) {
     res.json({user:sessionUser(user,state.sites.find(site=>site.id===user.siteId)?.name??'',true)});
   });
   router.post('/auth/signup',async(req,res)=>{
-    const body=z.strictObject({email,password,name:text(80),...signupMeasureShape,progressConsent:z.literal(true)}).parse(req.body);
-    const {error}=await provider().auth.signUp({email:body.email,password:body.password,options:{data:{display_name:body.name,initial_measures:{weight:body.weight,waist:body.waist,height:body.height}},emailRedirectTo:`${config.origin}/api/v1/auth/confirm`}});
-    if (error) {
-      const code=(error.code??'').toLowerCase();
-      const detail=error.message.toLowerCase();
+    const body=z.strictObject({email,password,name:text(80)}).parse(req.body);
+    if (!secret) throw unavailable('El registro requiere configurar Supabase en el servidor');
+    const created=await secret.auth.admin.createUser({
+      email:body.email,
+      password:body.password,
+      email_confirm:true,
+      user_metadata:{display_name:body.name},
+    });
+    if (created.error) {
+      const code=(created.error.code??'').toLowerCase();
+      const detail=created.error.message.toLowerCase();
       if (code.includes('already')||code.includes('exists')||detail.includes('already registered')||detail.includes('already exists')) throw new ApiError(409,'Ese correo ya está registrado','EMAIL_EXISTS');
       if (code.includes('password')||detail.includes('password')) throw new ApiError(422,'La contraseña no cumple los requisitos de Supabase','WEAK_PASSWORD');
       if (code.includes('email')&&detail.includes('invalid')) throw new ApiError(422,'El correo electrónico no es válido','INVALID_EMAIL');
-      if (code.includes('redirect')||detail.includes('redirect')||detail.includes('url not allowed')) throw new ApiError(503,'La confirmación por correo no está configurada para esta dirección','REDIRECT_NOT_ALLOWED');
       throw new ApiError(422,'No se ha podido completar el alta. Comprueba el correo y la contraseña','SIGNUP_FAILED');
     }
-    res.status(202).json({message:'Revisa tu correo para confirmar el alta.'});
+    const createdUser=created.data.user;
+    if (!createdUser) throw unavailable('No se ha podido completar el alta');
+    const signedIn=await provider().auth.signInWithPassword({email:body.email,password:body.password});
+    if (signedIn.error||!signedIn.data.session) {
+      await secret.auth.admin.deleteUser(createdUser.id);
+      throw unavailable('No se ha podido abrir la sesión después del alta');
+    }
+    try {
+      const user=await link(signedIn.data.session);
+      save(res,signedIn.data.session);
+      const state=await store.read();
+      res.status(201).json({user:sessionUser(user,state.sites.find(site=>site.id===user.siteId)?.name??'',false)});
+    } catch (issue) {
+      await secret.auth.admin.deleteUser(createdUser.id);
+      throw issue;
+    }
   });
   router.post('/auth/login',async(req,res)=>{
     const body=z.strictObject({email,password:z.string().min(1).max(128)}).parse(req.body);
@@ -191,7 +205,7 @@ export function authService(config:Config,store:Store) {
     res.status(202).json({message:'Si el correo está registrado recibirás un enlace de recuperación.'});
   });
   router.get('/auth/confirm',async(req,res)=>{
-    const params=z.object({token_hash:z.string().min(12).max(512),type:z.enum(['email','signup','recovery'])}).safeParse(req.query);
+    const params=z.object({token_hash:z.string().min(12).max(512),type:z.literal('recovery')}).safeParse(req.query);
     if (!params.success) return res.redirect(303,'/acceso?confirmacion=error');
     const {data,error}=await provider().auth.verifyOtp(params.data);
     if (error||!data.session) return res.redirect(303,'/acceso?confirmacion=error');
