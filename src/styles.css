@@ -213,6 +213,10 @@ textarea {resize:vertical}
 .agenda-summary-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .agenda-opening-ranges {display:flex;flex-wrap:wrap;gap:.55rem}
 .agenda-opening-ranges strong {padding:.6rem .75rem;border-radius:9px;background:#e8f5ed;color:#185344;font-size:1.05rem}
+.agenda-opening-days {display:grid;gap:.45rem;margin-top:.8rem}
+.agenda-opening-days>span {font-size:.76rem;font-weight:760;color:var(--muted)}
+.agenda-opening-days-list {display:flex;flex-wrap:wrap;gap:.4rem}
+.agenda-opening-days-list strong {padding:.38rem .55rem;border:1px solid var(--line);border-radius:999px;color:var(--ink);font-size:.8rem;text-transform:capitalize}
 .agenda-timeline-legend {display:flex;flex-wrap:wrap;gap:.65rem 1rem;margin-bottom:.75rem;color:var(--muted);font-size:.82rem}
 .agenda-timeline-legend span {display:inline-flex;align-items:center;gap:.35rem}
 .agenda-timeline-dot {width:9px;height:9px;border-radius:50%;background:#aebabc}

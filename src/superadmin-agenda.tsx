@@ -188,6 +188,7 @@ export function SuperadminAgenda({ site }: { site: Site }) {
   }, [date, siteId]);
 
   const selectedSite = data?.site ?? site;
+  const openingDays = weekdays.filter((_, index) => openingForDay(selectedSite.openingHours, index + 1).length > 0);
   function chooseDate(value: string) {
     setDate(value);
     const selected = Temporal.PlainDate.from(value);
@@ -207,6 +208,7 @@ export function SuperadminAgenda({ site }: { site: Site }) {
       <div className="agenda-summary-grid">
         <Panel title="Horario del gimnasio" action={<Clock3 size={21} aria-hidden="true" />}>
           {data.opening.length ? <div className="agenda-opening-ranges">{data.opening.map(range => <strong key={`${range.start}-${range.end}`}>{rangeLabel(range)}</strong>)}</div> : <Empty>El gimnasio permanece cerrado este día.</Empty>}
+          {openingDays.length ? <div className="agenda-opening-days"><span>Días de apertura</span><div className="agenda-opening-days-list">{openingDays.map(day => <strong key={day}>{day}</strong>)}</div></div> : null}
           <p className="muted">{data.site.name} · {data.site.timezone}</p>
         </Panel>
         <Panel title="Citas de socios" action={<CalendarClock size={21} aria-hidden="true" />}>
