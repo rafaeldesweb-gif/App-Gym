@@ -311,6 +311,7 @@ test('reserva desde el panel y muestra la cita en la agenda del entrenador', asy
   await page.getByRole('button', { name: /^\d{2}:\d{2} \d+ min, disponible$/ }).first().click();
   await page.getByRole('button', { name: 'Solicitar cita', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Solicitud enviada al entrenador; espera su confirmación.' })).toBeVisible();
+  await expect(page.locator('.notice-bell--appointment')).toBeVisible();
   await expect(memberBookings.getByRole('listitem')).toHaveCount(before + 1);
   await expect(memberBookings.getByRole('listitem').last()).toContainText('Esperando confirmación del entrenador');
   const reservation = await memberBookings.getByRole('listitem').allTextContents();
@@ -325,6 +326,7 @@ test('reserva desde el panel y muestra la cita en la agenda del entrenador', asy
     await coach.getByRole('button', { name: 'Entrenador', exact: true }).click();
     await expect(coach).toHaveURL(/\/app\/?$/);
     await coach.goto(`${origin}/app/agenda`);
+    await expect(coach.locator('.notice-bell--appointment')).toBeVisible();
     const agenda = coach.getByRole('list').filter({ hasText: 'Lucía Martín' });
     await expect(agenda.getByText('Lucía Martín', { exact: true })).toHaveCount(reservation.length);
     await expect(agenda.getByText('Esperando tu confirmación')).toBeVisible();

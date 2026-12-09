@@ -51,6 +51,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   const [expanded,setExpanded]=useState(false);
   const [sidebarCollapsed,setSidebarCollapsed]=useState(true);
   const unread=data?.notices.filter(notice=>!notice.read).length??0;
+  const appointmentAlert=(user.role==='Usuario'||user.role==='Entrenador')&&Boolean(data?.notices.some(notice=>!notice.read&&notice.bookingId));
   const updateAvatar=useCallback((url?:string)=>{
     setAvatarUrl(url);
     setData(current=>current?{
@@ -98,7 +99,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     </aside>
     {expanded&&<button className="sidebar-backdrop" type="button" aria-label="Cerrar menú" onClick={()=>setExpanded(false)} />}
     <div className="dashboard-main">
-      <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className="icon-button" href="/app/avisos" aria-label="Abrir avisos"><Bell size={20}/></a></div></header>
+      <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className={`icon-button notice-bell${appointmentAlert?' notice-bell--appointment':''}`} href="/app/avisos" aria-label="Abrir avisos" title={appointmentAlert?'Tienes un aviso de cita pendiente':'Abrir avisos'}><Bell size={20}/>{appointmentAlert&&<span className="sr-only">Tienes un aviso de cita pendiente</span>}</a></div></header>
       <main className="dash-content" id="panel-contenido">
         <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
         {issue&&<Feedback text={issue} error/>}

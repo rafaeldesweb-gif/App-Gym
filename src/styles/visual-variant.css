@@ -167,6 +167,10 @@ body::before {
 .sidebar nav a[aria-current] { color: var(--lime); box-shadow: inset 3px 0 var(--lime); }
 .dash-top { background: #0b1c17e8; border-bottom-color: var(--line); }
 .dash-content { background: transparent; }
+.dashboard .notice-bell { position: relative; }
+.dashboard .notice-bell--appointment { color: #fff4dc; border-color: #ff8d70aa; background: linear-gradient(145deg, #7a3d2c, #321b18); box-shadow: 7px 7px 15px #000f008c, -6px -6px 13px #7f4a3c44, 0 0 24px #ff8d7066, inset 0 1px #ffffff38; }
+.dashboard .notice-bell--appointment::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border: 2px solid #071714; border-radius: 50%; background: #ff8d70; box-shadow: 0 0 0 2px #ff8d704d, 0 0 12px #ff8d70; }
+.dashboard .notice-bell--appointment:hover { color: #fff; border-color: #d7ff70; background: linear-gradient(145deg, #a05237, #54251d); box-shadow: 10px 10px 20px #000f0094, -7px -7px 15px #7f4a3c55, 0 0 30px #ff8d7080, inset 0 1px #ffffff4a; }
 .dash-feature { position: relative; overflow: hidden; background: linear-gradient(115deg, #123b2f, #087b61 58%, #1b4e40); box-shadow: 0 18px 45px #00000033; }
 .dash-feature::after { content: ""; position: absolute; width: 18rem; height: 18rem; right: -5rem; top: -9rem; border-radius: 50%; background: #d7ff7038; filter: blur(2px); }
 .metric-row > div { color: var(--muted); }
