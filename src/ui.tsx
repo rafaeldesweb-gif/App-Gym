@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Activity, ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
 export function Brand({ href = '/', inverse = false, logo }: { href?: string; inverse?: boolean; logo?: string }) {
@@ -43,7 +43,24 @@ export function Empty({ children }: { children: ReactNode }) {
 type WaveTitleProps={as?:'h1'|'h2'|'h3';children:string;className?:string;id?:string;tabIndex?:number};
 export function WaveTitle({as='h2',children,className='',id,tabIndex}:WaveTitleProps) {
   const Tag=as;
-  return <Tag id={id} tabIndex={tabIndex} className={`wave-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual" aria-hidden="true">{Array.from(children).map((character,index)=>character==='\n'?<br key={`${character}-${index}`}/>:<span className="wave-title-char" key={`${character}-${index}`} style={{'--wave-letter':index,'--wave-letter-delay':`${45+index*14}ms`} as CSSProperties}>{character===' '? '\u00a0':character}</span>)}</span></Tag>;
+  let characterIndex=0;
+  const visual=children.split('\n').map((line,lineIndex,lines)=>{
+    const tokens=line.split(/( +)/);
+    const content=tokens.map((token,tokenIndex)=>{
+      if(!token) return null;
+      if(/^ +$/.test(token)) {
+        characterIndex+=token.length;
+        return <span className="wave-title-space" key={`space-${lineIndex}-${tokenIndex}`}>{token}</span>;
+      }
+      return <span className="wave-title-word" key={`word-${lineIndex}-${tokenIndex}`}>{Array.from(token).map(character=>{
+        const index=characterIndex++;
+        return <span className="wave-title-char" key={`${character}-${index}`} style={{'--wave-letter':index,'--wave-letter-delay':`${45+index*14}ms`} as CSSProperties}>{character}</span>;
+      })}</span>;
+    });
+    if(lineIndex<lines.length-1) characterIndex+=1;
+    return <Fragment key={`line-${lineIndex}`}>{content}{lineIndex<lines.length-1&&<br/>}</Fragment>;
+  });
+  return <Tag id={id} tabIndex={tabIndex} className={`wave-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual" aria-hidden="true">{visual}</span></Tag>;
 }
 
 const scrambleCharacters='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*+';

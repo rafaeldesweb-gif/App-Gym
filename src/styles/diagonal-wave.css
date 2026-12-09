@@ -48,6 +48,13 @@
 .wave-title-visual {
   display:inline;
 }
+.wave-title-word {
+  display:inline-block;
+  white-space:nowrap;
+}
+.wave-title-space {
+  white-space:pre;
+}
 .wave-title-char {
   display:inline-block;
   white-space:pre;
