@@ -99,6 +99,19 @@ body::before {
   letter-spacing: -.025em;
   text-shadow: 0 0 18px #24d6a53d;
 }
+.split-title {
+  perspective: 700px;
+}
+.split-title .wave-title-visual {
+  display: inline-block;
+}
+.split-title .wave-title-char {
+  opacity: 0;
+  transform: translateY(1.05em) rotateX(-88deg);
+  transform-origin: 50% 100%;
+  animation: split-title-char-in 680ms cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: calc(110ms + var(--wave-letter-delay));
+}
 .public-block { border-bottom-color: var(--line); }
 .public-media img, .public-media video, .video-poster { box-shadow: 0 22px 60px #00000055; }
 .public-rates article, .panel, .metric-row > div, .admin-library-card, .recipe-cards article {
@@ -456,6 +469,11 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
   62% { --title-weight: 860; }
   100% { --title-weight: 710; }
 }
+@keyframes split-title-char-in {
+  0% { opacity: 0; transform: translateY(1.05em) rotateX(-88deg); }
+  62% { opacity: 1; transform: translateY(-.08em) rotateX(7deg); }
+  100% { opacity: 1; transform: translateY(0) rotateX(0); }
+}
 
 @media (max-width: 720px) {
   .public-nav { background: #071714f7; }
@@ -467,6 +485,7 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 @media (prefers-reduced-motion: reduce) {
   .hero-content, .hero::before { animation: none; }
   .landing-stories .wave-title, .public-overview .wave-title { animation: none; transition: none; }
+  .split-title .wave-title-char { animation: none; opacity: 1; transform: none; }
   .button:hover, .public-rates article:hover, .panel:hover, .recipe-cards article:hover { transform: none; }
 }
 
