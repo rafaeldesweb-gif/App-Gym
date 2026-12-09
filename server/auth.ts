@@ -8,6 +8,7 @@ import {ApiError,forbidden,scopedUser,text,unavailable} from './http.ts';
 import {defaults,demoIds,now,roles} from './model.ts';
 import type {User} from './model.ts';
 import type {Store} from './store.ts';
+import {userStatusInput,userStatusService} from './user-state.ts';
 
 const ACCESS='gym_access';
 const REFRESH='gym_refresh';
@@ -30,6 +31,7 @@ export function authService(config:Config,store:Store) {
     ? {...options,global:{headers:{Authorization:''}}}
     : options;
   const secret=config.supabaseUrl&&config.supabaseSecret ? createClient(config.supabaseUrl,config.supabaseSecret,secretOptions) : undefined;
+  const statuses=userStatusService(secret);
   const cookies={httpOnly:true,secure:config.secureCookie,sameSite:'lax' as const,path:'/api/v1'};
   const clear=(response:Response)=> {
     for (const name of [ACCESS,REFRESH,DEMO]) response.clearCookie(name,cookies);
@@ -105,8 +107,9 @@ export function authService(config:Config,store:Store) {
     const initialMeasures=signupMeasures.safeParse(authUser.user_metadata.initial_measures);
     if (!initialMeasures.success) throw new ApiError(422,'No se han podido validar las medidas iniciales');
     if (!secret) throw unavailable('El enlace de perfiles requiere Supabase');
-    const result=await secret.from('profiles').upsert({id:authUser.id,display_name:name},{onConflict:'id',ignoreDuplicates:true});
+    const result=await secret.from('profiles').upsert({id:authUser.id,display_name:name,updated_at:now()},{onConflict:'id'});
     if (result.error) throw unavailable('No se ha podido enlazar el perfil. Inténtalo de nuevo');
+    await statuses.upsert(authUser.id,{status:'active',metadata:{source:'auth'}});
     return store.mutate(draft=>{
       const found=draft.users.find(user=>user.id===authUser.id);
       if (found) return scopedUser(draft,found.id);
@@ -122,7 +125,23 @@ export function authService(config:Config,store:Store) {
   const router=Router();
   router.get('/session',async(req,res)=>{
     const view=await viewer(req,res);
+    if (view) await statuses.upsert(view.user.id,{status:'active',metadata:{source:'session'}});
     res.json({user:view ? sessionUser(view.user,view.site.name,view.current.assured) : null});
+  });
+  router.get('/user-status',async(req,res)=>{
+    const {user}=await access(req,res);
+    res.json({status:await statuses.get(user.id)});
+  });
+  router.put('/user-status',async(req,res)=>{
+    const {user}=await access(req,res);
+    const input=userStatusInput.parse(req.body);
+    await statuses.upsert(user.id,input);
+    res.status(204).end();
+  });
+  router.delete('/user-status',async(req,res)=>{
+    const {user}=await access(req,res);
+    await statuses.remove(user.id);
+    res.status(204).end();
   });
   router.post('/auth/demo',async(req,res)=>{
     if (!config.demo) throw new ApiError(404,'Ruta no disponible');

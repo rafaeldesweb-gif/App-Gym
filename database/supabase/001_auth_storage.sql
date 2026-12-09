@@ -10,7 +10,8 @@ create table public.profiles (
     id uuid primary key references auth.users (id) on delete cascade,
     display_name varchar(80) not null
         constraint profiles_display_name_not_blank check (display_name ~ '[^[:space:]]'),
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
 );
 
 alter table public.profiles enable row level security;
@@ -24,6 +25,16 @@ create policy app_gym_profiles_select_own
     for select
     to authenticated
     using ((select auth.uid()) = id);
+
+-- La migración se puede aplicar sobre un proyecto que ya tenga profiles.
+-- El bloque queda aquí para que una instalación nueva y una actualización
+-- conserven siempre las fechas de creación y modificación.
+alter table public.profiles
+    add column if not exists updated_at timestamptz not null default now();
+
+update public.profiles
+set updated_at = coalesce(updated_at, created_at, now())
+where updated_at is null;
 
 -- Las descargas de gym-public se sirven mediante la URL pública de Storage.
 -- gym-private aloja avatares, fotos de progreso e historias. La API comprueba
