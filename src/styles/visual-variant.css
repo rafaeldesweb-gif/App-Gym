@@ -384,11 +384,15 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .dashboard .sidebar-end .icon-button { color: #d9f4e8; }
 .dashboard .sidebar-end .icon-button:hover { background: #24d6a524; color: #ffffff; box-shadow: 0 0 18px #24d6a555; }
 .dashboard .booking-next-status .pill {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  height: 1.65rem;
   min-height: 1.65rem;
+  padding: 0 .7rem;
   line-height: 1;
-  padding-block: .28rem;
+  text-align: center;
+  vertical-align: middle;
 }
 .dashboard { transition: grid-template-columns .36s cubic-bezier(.22, 1, .36, 1); }
 @media (min-width: 721px) {
