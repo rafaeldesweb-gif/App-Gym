@@ -1,4 +1,4 @@
-import {Activity,ArrowRight,Bell,CalendarDays,Camera,ChevronDown,ClipboardList,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
+import {Activity,ArrowLeft,ArrowRight,Bell,CalendarDays,Camera,ChevronDown,ClipboardList,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
 import {type FormEvent,useCallback,useEffect,useState} from 'react';
 import {useAction,type Refresh} from './actions';
 import {api,formatDate,formatMoney,messageOf,write} from './api';
@@ -87,6 +87,11 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     return <a key={key} href={href} aria-label={entries[key].name} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
   const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entries[section].name;
+  const goBack=()=>{
+    const referrer=typeof document!=='undefined'?document.referrer:'';
+    if(window.history.length>1&&referrer.startsWith(window.location.origin)) window.history.back();
+    else window.location.assign('/app');
+  };
   const expandSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(false);};
   const collapseSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(true);};
   return <div className={`dashboard wave-surface${sidebarCollapsed?' dashboard--sidebar-collapsed':''}`}>
@@ -100,6 +105,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     <div className="dashboard-main">
       <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className="icon-button" href="/app/avisos" aria-label="Abrir avisos"><Bell size={20}/></a></div></header>
       <main className="dash-content" id="panel-contenido">
+        {section!=='inicio'&&<button className="icon-button dashboard-back" type="button" aria-label="Volver" onClick={goBack}><ArrowLeft size={20} aria-hidden="true"/></button>}
         <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
         {issue&&<Feedback text={issue} error/>}
         {!data&&(!issue?<Loading label="Consultando tu panel…"/>:<button className="button button--outline" onClick={()=>void refresh()}>Volver a consultar</button>)}

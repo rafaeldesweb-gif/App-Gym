@@ -78,6 +78,15 @@ for (const role of roles) {
     expect(await page.locator('.dashboard-main').evaluate(element => element.scrollHeight)).toBeGreaterThan(await page.locator('.dashboard-main').evaluate(element => element.clientHeight));
     await expect(page.getByRole('navigation', { name: 'Navegación del panel' }).getByRole('link', { name: 'Historias', exact: true })).toHaveCount(0);
   });
+
+  test(`muestra volver en las páginas internas de ${role}`, async ({ page }) => {
+    await login(page, role);
+    await page.goto('/app/avisos');
+    const back=page.getByRole('button',{name:'Volver',exact:true});
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL(/\/app\/?$/);
+  });
 }
 
 test('las fichas del socio conservan la navegación al quitar los enlaces visibles', async ({ page }) => {

@@ -167,6 +167,7 @@ textarea {resize:vertical}
 .dash-top>div {display:flex;align-items:center;gap:.7rem}
 .demo-label {color:#405c4c}
 .dash-content {margin:auto;max-width:1230px;padding:clamp(1rem,4vw,3rem)}
+.dashboard-back {margin-bottom:.75rem}
 .section-title {display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;margin-bottom:1.1rem;flex-wrap:wrap}
 .section-title h1 {font-size:clamp(2.15rem,4.7vw,3.8rem);margin:0;letter-spacing:-.07em}
 .section-title p {font-size:.86rem;font-weight:700;color:var(--muted);margin:0 0 .38rem}
