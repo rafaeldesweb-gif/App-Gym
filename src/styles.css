@@ -247,12 +247,14 @@ textarea {resize:vertical}
 .agenda-schedule-state--reserved {background:#d7ff7030;border-color:#d7ff7066}
 .agenda-schedule-state--closed {background:#06120f52;border-color:#28524780}
 .agenda-schedule-availability {position:absolute;z-index:1;left:.3rem;right:.3rem;border:1px solid #4ca9ff80;border-left:3px solid #4ca9ff;border-right:3px solid var(--staff-color,var(--teal));border-radius:4px;background:#4ca9ff22;pointer-events:none}
-.agenda-schedule-booking {position:absolute;z-index:3;left:1rem;right:1rem;display:grid;align-content:center;gap:.04rem;min-height:1.8rem;overflow:hidden;padding:.22rem .35rem;border:1px solid #d7ff70aa;border-left:3px solid var(--lime);border-radius:5px;background:#1a3e31e8;box-shadow:0 6px 16px #0000002e;color:var(--ink);line-height:1.1}
+.agenda-schedule-booking {position:absolute;z-index:3;left:1rem;right:1rem;display:grid;align-content:center;gap:.04rem;min-height:1.8rem;overflow:hidden;padding:.22rem .35rem;border:1px solid #d7ff70aa;border-left:3px solid var(--lime);border-radius:5px;background:#1a3e31e8;box-shadow:0 6px 16px #0000002e;color:var(--ink);line-height:1.1;cursor:pointer;touch-action:manipulation;transition:left .2s ease,right .2s ease,min-height .2s ease,padding .2s ease,transform .2s ease,box-shadow .2s ease}
 .agenda-schedule-booking strong,.agenda-schedule-booking span,.agenda-schedule-booking small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agenda-schedule-booking span {font-size:.68rem;font-variant-numeric:tabular-nums;color:inherit}
 .agenda-schedule-booking small {font-size:.62rem;color:inherit;opacity:.82}
 .agenda-schedule-booking--pending_trainer,.agenda-schedule-booking--pending_member {border-left-color:#f4c84a;border-color:#f4c84aaa;background:#594b1ee8;color:#fff4c2}
 .agenda-schedule-booking--confirmed {border-left-color:#f0646f;border-color:#f0646faa;background:#5a2632e8;color:#ffe1e5}
+.agenda-schedule-booking:hover,.agenda-schedule-booking--expanded,.agenda-schedule-booking:focus-visible {z-index:20;left:.35rem;right:.35rem;height:auto !important;min-height:4.15rem;overflow:visible;padding:.45rem .55rem;transform:translateY(-.1rem) scale(1.02);box-shadow:0 14px 28px #00000055,0 0 18px #7de8ff24}
+.agenda-schedule-booking:hover strong,.agenda-schedule-booking:hover span,.agenda-schedule-booking:hover small,.agenda-schedule-booking--expanded strong,.agenda-schedule-booking--expanded span,.agenda-schedule-booking--expanded small {overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
 .agenda-timeline-dot--slot-available {background:#4ca9ff}
 .agenda-timeline-dot--pending {background:#f4c84a}
 .agenda-timeline-dot--confirmed {background:#f0646f}

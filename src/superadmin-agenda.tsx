@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock3, Shield, UserRound } from 'lucide-react';
 import { Temporal } from '@js-temporal/polyfill';
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { api, formatDate, messageOf } from './api';
 import type { AgendaRange, Site, SuperadminAgenda } from './types';
 import { Empty, Feedback, Loading, Panel } from './ui';
@@ -95,17 +95,27 @@ function DayTimeline({ items, bookings, date, zone, opening, trainers, administr
   const hours = Array.from({ length: Math.floor(span / 60) + 1 }, (_, index) => visibleStart + index * 60).filter(value => value <= visibleEnd);
   const visibleItems = items.filter(item => clockMinutes(item.end) > visibleStart && clockMinutes(item.start) < visibleEnd);
   const lanes = people.length ? people : [{ id: 'site', name: 'Sede', kind: 'Gimnasio', ranges: opening, color: '#24d6a5' }];
+  const [expandedBooking, setExpandedBooking] = useState<string>();
+  const scheduleRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!expandedBooking) return undefined;
+    const closeOutside = (event: PointerEvent) => {
+      if (scheduleRef.current && !scheduleRef.current.contains(event.target as Node)) setExpandedBooking(undefined);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [expandedBooking]);
 
   return <Panel title="Horario del día" action={<Clock3 size={21} aria-hidden="true" />}>
     <div className="agenda-timeline-legend" aria-label="Estados del horario"><span><i className="agenda-timeline-dot agenda-timeline-dot--slot-available" />Disponible</span><span><i className="agenda-timeline-dot agenda-timeline-dot--pending" />Pendiente</span><span><i className="agenda-timeline-dot agenda-timeline-dot--confirmed" />Confirmada</span><span><i className="agenda-timeline-dot agenda-timeline-dot--closed" />No se trabaja</span></div>
-    <div className="agenda-schedule" aria-label={`Agenda del ${plainDateLabel(date)}`}>
+    <div className="agenda-schedule" ref={scheduleRef} aria-label={`Agenda del ${plainDateLabel(date)}`} onClick={() => setExpandedBooking(undefined)}>
       <div className="agenda-schedule-heading"><span>Hora</span><div className="agenda-schedule-staff-heads" style={{ gridTemplateColumns: `repeat(${lanes.length}, minmax(0, 1fr))` }}>{lanes.map(person => <div className="agenda-schedule-staff-head" key={person.id} title={person.name} aria-label={`${person.name}, ${person.kind}`} style={{ '--staff-color': person.color } as CSSProperties}><span className="agenda-staff-avatar">{person.name[0]}</span><span><strong>{person.kind}</strong><em>{compactDateLabel(date)}</em></span></div>)}</div></div>
       <div className="agenda-schedule-body">
         <div className="agenda-schedule-axis" aria-hidden="true">{hours.map(hour => <span key={hour} style={{ top: `${(hour - visibleStart) / span * 100}%` }}>{`${String(Math.floor(hour / 60)).padStart(2, '0')}:00`}</span>)}</div>
         <div className="agenda-schedule-lanes" style={{ gridTemplateColumns: `repeat(${lanes.length}, minmax(0, 1fr))` }}>{lanes.map(person => <div className="agenda-schedule-lane" key={person.id} style={{ '--agenda-hours': String(span / 60), '--staff-color': person.color } as CSSProperties}>
           {visibleItems.map(item => <span className={`agenda-schedule-state agenda-schedule-state--${item.status}`} key={`${person.id}-${item.start}-${item.end}`} style={schedulePosition(clockMinutes(item.start), clockMinutes(item.end), visibleStart, visibleEnd)} aria-hidden="true" />)}
           {person.ranges.map(range => <span className="agenda-schedule-availability" key={`${person.id}-${range.start}-${range.end}`} style={schedulePosition(clockMinutes(range.start), clockMinutes(range.end), visibleStart, visibleEnd)} aria-label={`${person.name} disponible de ${rangeLabel(range)}`} />)}
-          {localBookings.filter(booking => 'id' in person && person.id !== 'site' && booking.trainerId === person.id).map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}`} key={booking.id} style={schedulePosition(clockMinutes(booking.localStart), clockMinutes(booking.localEnd), visibleStart, visibleEnd)}><strong>{booking.memberName}</strong><span>{booking.localStart}–{booking.localEnd}</span><small>{booking.trainerName} · {bookingStatus(booking.status)}</small></article>)}
+          {localBookings.filter(booking => 'id' in person && person.id !== 'site' && booking.trainerId === person.id).map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}${expandedBooking === booking.id ? ' agenda-schedule-booking--expanded' : ''}`} key={booking.id} style={schedulePosition(clockMinutes(booking.localStart), clockMinutes(booking.localEnd), visibleStart, visibleEnd)} role="button" tabIndex={0} aria-expanded={expandedBooking === booking.id} onClick={event => { event.stopPropagation(); setExpandedBooking(current => current === booking.id ? undefined : booking.id); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setExpandedBooking(current => current === booking.id ? undefined : booking.id); } }}><strong>{booking.memberName}</strong><span>{booking.localStart}–{booking.localEnd}</span><small>{booking.trainerName} · {bookingStatus(booking.status)}</small></article>)}
         </div>)}</div>
       </div>
     </div>
