@@ -103,6 +103,40 @@ body::before {
 .pill--neutral { background: #18342d; color: #b1cfc2; }
 input:not([type=checkbox],[type=radio]), select, textarea { background: #0b1c17; color: var(--ink); border-color: #558778; }
 input::placeholder, textarea::placeholder { color: #84aa9d; }
+.appointment-calendar {
+  color-scheme: dark;
+  background: #0b1c17;
+  border-color: var(--line);
+  box-shadow: inset 0 1px #b8ffe012, 0 12px 30px #00000022;
+}
+.appointment-calendar .icon-button { color: var(--ink); }
+.appointment-calendar .icon-button:hover { background: #153d32; color: var(--lime); }
+.appointment-calendar .calendar-weekday,
+.appointment-calendar .calendar-legend,
+.appointment-calendar .calendar-time-hint { color: var(--muted); }
+.appointment-calendar .calendar-day {
+  background: #10251f;
+  border-color: #558778;
+  color: var(--ink);
+}
+.appointment-calendar .calendar-day:disabled { background: #0a1612; color: #668077; }
+.appointment-calendar .calendar-day--closed { background: #0a1612; border-color: #285247; }
+.appointment-calendar .calendar-day--available,
+.appointment-calendar .calendar-time--available { background: #143c31; border-color: #24d6a5; color: #d9ffec; }
+.appointment-calendar .calendar-day--reserved,
+.appointment-calendar .calendar-time--reserved { background: #594b1e; border-color: #f4c84a; color: #fff4c2; }
+.appointment-calendar .calendar-day--unavailable,
+.appointment-calendar .calendar-time--unavailable { background: #5a2632; border-color: #f0646f; color: #ffe1e5; }
+.appointment-calendar .calendar-day--selected,
+.appointment-calendar .calendar-time--selected { box-shadow: inset 0 0 0 2px var(--lime), 0 0 16px #d7ff7038; }
+.appointment-calendar .calendar-marker--available { background: #4ca9ff; }
+.appointment-calendar .calendar-marker--reserved { background: #f4c84a; }
+.appointment-calendar .calendar-marker--unavailable { background: #f0646f; }
+.appointment-calendar .calendar-time-field { border-color: #558778; background: #0f2922; }
+.appointment-calendar .calendar-time-field legend { color: var(--ink); }
+.appointment-calendar .calendar-time { background: #10251f; border-color: #558778; color: var(--ink); }
+.appointment-calendar .calendar-time:disabled { background: #2a1d23; border-color: #7d4650; color: #d69aa3; }
+.appointment-calendar .muted { color: var(--muted); }
 .feedback { background: #143b2e; color: #c8f4dc; }
 .demo-login, .timer-box, .library-stats span { background: #13382d; }
 .bottom-nav { background: #06130f; border-top-color: var(--line); }
