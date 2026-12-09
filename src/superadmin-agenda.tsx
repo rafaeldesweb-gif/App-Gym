@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock3, Shield, UserRound } from 'lucide-react';
 import { Temporal } from '@js-temporal/polyfill';
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { api, formatDate, messageOf } from './api';
 import type { AgendaRange, Site, SuperadminAgenda } from './types';
 import { Empty, Feedback, Loading, Panel } from './ui';
@@ -55,10 +55,55 @@ function bookingStatus(status: SuperadminAgenda['bookings'][number]['status']) {
 
 const timelineLabels = { available: 'Disponible', reserved: 'Reservada', closed: 'No se trabaja' } as const;
 
-function DayTimeline({ items }: { items: SuperadminAgenda['timeline'] }) {
+function localClock(value: string, zone: string) {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value));
+}
+
+function clockMinutes(value: string) {
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function compactDateLabel(value: string) {
+  return new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)).replace('.', '');
+}
+
+function schedulePosition(start: number, end: number, visibleStart: number, visibleEnd: number) {
+  const span = visibleEnd - visibleStart;
+  return {
+    top: `${Math.max(0, (start - visibleStart) / span * 100)}%`,
+    height: `${Math.max(2.5, (Math.min(visibleEnd, end) - Math.max(visibleStart, start)) / span * 100)}%`,
+  };
+}
+
+function DayTimeline({ items, bookings, date, zone, opening }: {
+  items: SuperadminAgenda['timeline'];
+  bookings: SuperadminAgenda['bookings'];
+  date: string;
+  zone: string;
+  opening: AgendaRange[];
+}) {
+  const localBookings = bookings.map(booking => ({ ...booking, localStart: localClock(booking.start, zone), localEnd: localClock(booking.end, zone) }));
+  const visibleRanges = [...opening, ...localBookings.map(booking => ({ start: booking.localStart, end: booking.localEnd }))];
+  const visibleStart = visibleRanges.length ? Math.max(0, Math.floor(Math.min(...visibleRanges.map(range => clockMinutes(range.start))) / 60) * 60) : 7 * 60;
+  const visibleEnd = visibleRanges.length ? Math.min(24 * 60, Math.ceil(Math.max(...visibleRanges.map(range => clockMinutes(range.end))) / 60) * 60) : 19 * 60;
+  const span = Math.max(60, visibleEnd - visibleStart);
+  const hours = Array.from({ length: Math.floor(span / 60) + 1 }, (_, index) => visibleStart + index * 60).filter(value => value <= visibleEnd);
+  const visibleItems = items.filter(item => clockMinutes(item.end) > visibleStart && clockMinutes(item.start) < visibleEnd);
+
   return <Panel title="Horario del día" action={<Clock3 size={21} aria-hidden="true" />}>
     <div className="agenda-timeline-legend" aria-label="Estados del horario">{(['available', 'reserved', 'closed'] as const).map(status => <span key={status}><i className={`agenda-timeline-dot agenda-timeline-dot--${status}`} />{timelineLabels[status]}</span>)}</div>
-    {items.length ? <ol className="agenda-timeline" aria-label="Disponibilidad por franjas">{items.map(item => <li className={`agenda-timeline-item agenda-timeline-item--${item.status}`} key={`${item.start}-${item.end}`}><span className="agenda-timeline-time">{rangeLabel(item)}</span><div><strong>{timelineLabels[item.status]}</strong>{item.label && <span>{item.label}</span>}</div></li>)}</ol> : <Empty>No hay franjas horarias configuradas.</Empty>}
+    <div className="agenda-schedule" aria-label={`Agenda del ${plainDateLabel(date)}`}>
+      <div className="agenda-schedule-heading"><span>Hora</span><strong>{compactDateLabel(date)}</strong></div>
+      <div className="agenda-schedule-body">
+        <div className="agenda-schedule-axis" aria-hidden="true">{hours.map(hour => <span key={hour} style={{ top: `${(hour - visibleStart) / span * 100}%` }}>{`${String(Math.floor(hour / 60)).padStart(2, '0')}:00`}</span>)}</div>
+        <div className="agenda-schedule-lane" style={{ '--agenda-hours': String(span / 60) } as CSSProperties}>
+          {visibleItems.map(item => <span className={`agenda-schedule-state agenda-schedule-state--${item.status}`} key={`${item.start}-${item.end}`} style={schedulePosition(clockMinutes(item.start), clockMinutes(item.end), visibleStart, visibleEnd)} aria-hidden="true" />)}
+          {localBookings.map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}`} key={booking.id} style={schedulePosition(clockMinutes(booking.localStart), clockMinutes(booking.localEnd), visibleStart, visibleEnd)}><strong>{booking.memberName}</strong><span>{booking.localStart}–{booking.localEnd}</span><small>{booking.trainerName} · {bookingStatus(booking.status)}</small></article>)}
+        </div>
+      </div>
+    </div>
+    {!bookings.length && <Empty>No hay citas reservadas este día.</Empty>}
   </Panel>;
 }
 
@@ -142,7 +187,7 @@ export function SuperadminAgenda({ site }: { site: Site }) {
       {!data && !error && <Loading label="Consultando la agenda…" />}
     </Panel>
     {data && <>
-      <DayTimeline items={data.timeline} />
+      <DayTimeline items={data.timeline} bookings={data.bookings} date={data.date} zone={data.site.timezone} opening={data.opening} />
       <div className="agenda-summary-grid">
         <Panel title="Horario del gimnasio" action={<Clock3 size={21} aria-hidden="true" />}>
           {data.opening.length ? <div className="agenda-opening-ranges">{data.opening.map(range => <strong key={`${range.start}-${range.end}`}>{rangeLabel(range)}</strong>)}</div> : <Empty>El gimnasio permanece cerrado este día.</Empty>}
