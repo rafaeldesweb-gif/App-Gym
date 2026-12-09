@@ -1,5 +1,5 @@
 import { Camera, CalendarClock, CalendarDays, Clock3, Plus, X } from 'lucide-react';
-import { lazy, Suspense, type FormEvent, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, type CSSProperties, type FormEvent, useCallback, useEffect, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { api, formatDate, messageOf, write } from './api';
 import { AppointmentCalendar, type AppointmentChoice } from './appointment-calendar';
@@ -10,6 +10,46 @@ const MemberQrScanner = lazy(() => import('./member-qr-scanner').then(module => 
 
 function slotTime(value: string, zone: string) {
   return new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(value));
+}
+
+function localDateKey(value: string, zone: string) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+}
+
+function localDateLabel(value: string) {
+  return new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)).replace('.', '');
+}
+
+function localMinutes(value: string, zone: string) {
+  const parts = new Intl.DateTimeFormat('es-ES', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value));
+  return Number(parts.find(part => part.type === 'hour')?.value ?? 0) * 60 + Number(parts.find(part => part.type === 'minute')?.value ?? 0);
+}
+
+function BookingTimeGrid({ bookings, zone, title }: { bookings: Booking[]; zone: string; title: string }) {
+  const active = bookings.filter(booking => booking.status !== 'cancelled').sort((first, second) => first.start.localeCompare(second.start));
+  const dates = [...new Set(active.map(booking => localDateKey(booking.start, zone)))].slice(0, 7);
+  if (!dates.length) return <Panel title={title} action={<Clock3 size={21} aria-hidden="true" />}><Empty>No hay citas ocupadas para distribuir por horas.</Empty></Panel>;
+  const visibleBookings = active.filter(booking => dates.includes(localDateKey(booking.start, zone)));
+  const start = Math.max(0, Math.floor(Math.min(...visibleBookings.map(booking => localMinutes(booking.start, zone))) / 60) * 60 - 60);
+  const end = Math.min(24 * 60, Math.ceil(Math.max(...visibleBookings.map(booking => localMinutes(booking.end, zone))) / 60) * 60 + 60);
+  const span = Math.max(60, end - start);
+  const hours = Array.from({ length: Math.floor(span / 60) + 1 }, (_, index) => start + index * 60).filter(value => value <= end);
+  const position = (booking: Booking) => {
+    const bookingStart = localMinutes(booking.start, zone);
+    const bookingEnd = localMinutes(booking.end, zone);
+    return { top: `${Math.max(0, (bookingStart - start) / span * 100)}%`, height: `${Math.max(6, (bookingEnd - bookingStart) / span * 100)}%` };
+  };
+  return <Panel title={title} action={<Clock3 size={21} aria-hidden="true" />}>
+    <div className="booking-time-grid-scroll">
+      <div className="booking-time-grid" aria-label="Distribución horaria de las citas">
+        <div className="booking-time-grid-heading"><span>Hora</span><div className="booking-time-grid-days" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>{dates.map(date => <strong key={date}>{localDateLabel(date)}</strong>)}</div></div>
+        <div className="booking-time-grid-body">
+          <div className="booking-time-grid-axis" aria-hidden="true">{hours.map(hour => <span key={hour} style={{ top: `${(hour - start) / span * 100}%` }}>{`${String(Math.floor(hour / 60)).padStart(2, '0')}:00`}</span>)}</div>
+          <div className="booking-time-grid-lanes" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(9rem, 1fr))` }}>{dates.map(date => <div className="booking-time-grid-lane" key={date} style={{ '--booking-hours': String(span / 60) } as CSSProperties}>{visibleBookings.filter(booking => localDateKey(booking.start, zone) === date).map(booking => <article className={`agenda-schedule-booking agenda-schedule-booking--${booking.status}`} key={booking.id} style={position(booking)}><strong>{booking.memberName}</strong><span>{slotTime(booking.start, zone)}–{slotTime(booking.end, zone)}</span><small>{booking.trainerName} · {booking.status === 'confirmed' ? 'Confirmada' : booking.status === 'pending_trainer' ? 'Pendiente del entrenador' : 'Pendiente del socio'}</small></article>)}</div>)}</div>
+        </div>
+      </div>
+    </div>
+  </Panel>;
 }
 
 export function BookingSummary({ booking, zone, showMember = false }: { booking: Booking; zone: string; showMember?: boolean }) {
@@ -144,6 +184,7 @@ export function Bookings({ data, user, refresh }: { data: DashboardData; user: U
       onScanMember={()=>setQrScannerOpen(true)}
       onPropose={propose}
     />{qrScannerOpen&&<Suspense fallback={<Loading label="Preparando el escáner…" />}><MemberQrScanner members={data.members} onSelect={chooseScannedMember} onClose={()=>setQrScannerOpen(false)}/></Suspense>}</>}
+    <BookingTimeGrid bookings={data.bookings} zone={zone} title={user.role === 'Usuario' ? 'Mis citas por horas' : 'Citas ocupadas por horario'} />
     <Panel title={user.role === 'Usuario' ? 'Mis reservas' : 'Citas de la agenda'}>
       {data.bookings.length ? <ul className="data-list">{data.bookings.map(booking => <li key={booking.id}>
         <BookingSummary booking={booking} zone={zone} showMember={user.role !== 'Usuario'} />

@@ -244,6 +244,18 @@ textarea {resize:vertical}
 .agenda-schedule-booking span {font-size:.73rem;font-variant-numeric:tabular-nums;color:var(--lime)}
 .agenda-schedule-booking small {font-size:.7rem;color:var(--muted)}
 .agenda-schedule-booking--pending_trainer,.agenda-schedule-booking--pending_member {border-left-color:var(--visual-cyan,#7de8ff);border-color:#7de8ffaa;background:#123b55e8}
+.booking-time-grid-scroll {max-width:100%;overflow-x:auto}
+.booking-time-grid {min-width:39rem;display:grid;gap:.55rem;margin-top:.85rem}
+.booking-time-grid-heading {display:grid;grid-template-columns:4.7rem minmax(0,1fr);gap:.65rem;align-items:end;padding-inline:.35rem;color:var(--muted);font-size:.78rem;text-transform:capitalize}
+.booking-time-grid-heading>span {text-align:right}
+.booking-time-grid-days {display:grid;gap:.45rem}
+.booking-time-grid-days strong {padding:.45rem .55rem;border:1px solid var(--line);border-bottom:2px solid var(--teal);border-radius:8px 8px 0 0;text-align:center;color:var(--ink)}
+.booking-time-grid-body {display:grid;grid-template-columns:4.7rem minmax(0,1fr);gap:.65rem}
+.booking-time-grid-axis {position:relative;min-height:clamp(22rem,58vw,36rem);font-size:.72rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.booking-time-grid-axis span {position:absolute;right:.35rem;transform:translateY(-50%);white-space:nowrap}
+.booking-time-grid-lanes {display:grid;min-height:clamp(22rem,58vw,36rem);gap:.45rem}
+.booking-time-grid-lane {position:relative;min-width:0;min-height:clamp(22rem,58vw,36rem);overflow:hidden;border:1px solid var(--line);border-radius:0 0 10px 10px;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(100% / var(--booking-hours,16) - 1px),var(--line) calc(100% / var(--booking-hours,16)));isolation:isolate}
+.booking-time-grid-lane::before {content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(100% / (var(--booking-hours,16) * 4) - 1px),#ffffff12 calc(100% / (var(--booking-hours,16) * 4)));pointer-events:none}
 .agenda-staff-list,.agenda-booking-list {list-style:none;padding:0;margin:0}
 .agenda-staff-list>li,.agenda-booking-list>li {display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.8rem 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .agenda-staff-list>li:first-child,.agenda-booking-list>li:first-child {border-top:0;padding-top:.15rem}
