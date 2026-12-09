@@ -19,6 +19,13 @@ export const id = z.uuid();
 export const text = (max:number) => z.string().trim().min(1).max(max);
 export const iso = z.iso.datetime({offset:true}).transform(value=>new Date(value).toISOString());
 export const uuidParam = (request:Request,name='id') => id.parse(request.params[name]);
+export const siteContact = z.strictObject({
+  phone: z.string().trim().max(40).refine(value=>!value||/^[+0-9()\s.-]{7,40}$/.test(value),'Teléfono inválido'),
+  email: z.union([z.literal(''),z.email().max(254)]).transform(value=>value.toLowerCase()),
+  responsible: z.string().trim().max(120),
+  bankAccountNumber: z.string().trim().max(40).transform(value=>value.replace(/\s+/g,'').toUpperCase())
+    .refine(value=>!value||/^[A-Z0-9]{6,34}$/.test(value),'Número de cuenta inválido'),
+});
 export function scopedUser(state:State, id:string, allowed?:Role[]):User {
   const user=state.users.find(user=>user.id===id && user.enabled);
   if (!user || (allowed&&!allowed.includes(user.role))) throw forbidden();

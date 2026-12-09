@@ -19,6 +19,7 @@ export interface Site {
   currency: string;
   openingHours: string | string[] | Record<string, string>;
   storyHours: number;
+  contact?: {phone?: string; email?: string; responsible?: string; bankAccountNumber?: string};
   editorial?: {hero?:string;training?:string;trainingAlt?:string;coaching?:string;coachingAlt?:string;video?:string;captions?:string;transcript?:string};
 }
 

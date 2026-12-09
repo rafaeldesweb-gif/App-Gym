@@ -84,12 +84,13 @@ export async function applyProjection(connection: PoolConnection, before: State,
   ))[0][0].id;
 
   for (const site of sites) {
+    const contact = site.contact ? JSON.stringify(site.contact) : null;
     const details = JSON.stringify({ text: site.openingHours, timezone: site.timezone, currency: site.currency,
       country: site.country, storyHours: site.storyHours, cancellationHours: site.cancellationHours });
     await connection.execute(
-      `INSERT INTO gym_sites (gym_id, app_site_id, name, address, opening_hours)
-       VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = ?, address = ?, opening_hours = ?`,
-      [gymId, site.id, site.name, site.address, details, site.name, site.address, details],
+      `INSERT INTO gym_sites (gym_id, app_site_id, name, address, contact, opening_hours)
+       VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = ?, address = ?, contact = ?, opening_hours = ?`,
+      [gymId, site.id, site.name, site.address, contact, details, site.name, site.address, contact, details],
     );
   }
   for (const site of closedSites) {

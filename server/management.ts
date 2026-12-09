@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {z} from 'zod';
 import {loadConfig} from './config.ts';
-import {id,iso,text} from './http.ts';
+import {id,iso,siteContact,text} from './http.ts';
 import {audit,enqueue,roles} from './model.ts';
 import {createStore} from './store.ts';
 
@@ -21,7 +21,7 @@ try {
     const site=z.strictObject({
       id,name:text(100),address:text(150),timezone:text(80),currency:z.enum(['EUR','USD','GBP']),
       country:z.string().regex(/^[A-Z]{2}$/),openingHours:text(300),storyHours:z.number().int().min(1).max(72).default(24),
-      cancellationHours:z.number().int().min(0).max(48).default(2),
+      cancellationHours:z.number().int().min(0).max(48).default(2),contact:siteContact.optional(),
     }).parse(input);
     new Intl.DateTimeFormat('es-ES',{timeZone:site.timezone});
     await store.mutate(state=>{

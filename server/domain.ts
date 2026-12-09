@@ -4,7 +4,7 @@ import type {Request,Response} from 'express';
 import {z} from 'zod';
 import {Temporal} from '@js-temporal/polyfill';
 import type {Auth} from './auth.ts';
-import {ApiError,conflict,forbidden,id,iso,missing,scopedUser,text,uuidParam} from './http.ts';
+import {ApiError,conflict,forbidden,id,iso,missing,scopedUser,siteContact,text,uuidParam} from './http.ts';
 import {audit,defaults,enqueue,notify,now,nutrition,roles} from './model.ts';
 import type {Booking,Recipe,Role,State,User} from './model.ts';
 import type {Store} from './store.ts';
@@ -18,6 +18,7 @@ const validZone=z.string().max(80).refine(value=>{
   try {new Intl.DateTimeFormat('es-ES',{timeZone:value});return true;} catch {return false;}
 });
 export const activePlan=(plan:State['plans'][number],siteId:string,date=now())=>plan.published&&plan.siteId===siteId&&(!plan.validFrom||plan.validFrom<=date)&&(!plan.validUntil||plan.validUntil>date);
+const publicSite=(site:State['sites'][number])=>{const {contact:_contact,...safe}=site;return safe;};
 const planView=(plan:State['plans'][number])=>({id:plan.id,name:plan.name,amount:plan.amount,currency:plan.currency,interval:plan.interval});
 const trainers=(state:State,siteId:string)=>state.users.filter(user=>user.enabled&&user.siteId===siteId&&user.role==='Entrenador').map(({id,name,specialty})=>({id,name,specialty:specialty??'Entrenamiento personal'}));
 const memberName=(state:State,userId:string)=>state.users.find(user=>user.id===userId)?.name??'Socio';
@@ -78,7 +79,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     const state=await store.read();
     const siteId=z.uuid().optional().parse(req.query.siteId);
     const site=siteId?state.sites.find(site=>site.id===siteId):state.sites[0];
-    res.json({demo:state.demo,site:site??null,trainers:site?trainers(state,site.id):[],plans:site?state.plans.filter(plan=>activePlan(plan,site.id)).map(planView):[]});
+    res.json({demo:state.demo,site:site?publicSite(site):null,trainers:site?trainers(state,site.id):[],plans:site?state.plans.filter(plan=>activePlan(plan,site.id)).map(planView):[]});
   });
   router.get('/dashboard',async(_req,res)=>{
     const {state,user,site}=await auth.access(_req,res);
@@ -99,7 +100,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     const activeBookings=bookings.filter(entry=>entry.status==='confirmed');
     const definitions=state.preferences[user.id]??defaults;
     res.json({
-      site,trainers:trainers(state,siteId),plans:state.plans.filter(plan=>activePlan(plan,siteId)).map(planView),
+      site:user.role==='Superadmin'?site:publicSite(site),trainers:trainers(state,siteId),plans:state.plans.filter(plan=>activePlan(plan,siteId)).map(planView),
       bookings:bookings.map(booking=>bookingView(state,booking)),routine,
       routines:isTrainer?state.routines.filter(entry=>inScope(entry)&&entry.trainerId===user.id):[],
       recipes:state.recipes.filter(inScope).map(recipe=>({...recipe,nutritionSource:recipe.source,...(state.recipePreferences[`${user.id}:${recipe.id}`]??{saved:false,rating:0})})),
@@ -473,11 +474,13 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     res.json(report);
   });
   router.patch('/site',async(req,res)=>{
-    const body=z.strictObject({name:text(100),address:text(150),openingHours:text(300),storyHours:z.number().int().min(1).max(72),timezone:validZone,currency:z.enum(['EUR','USD','GBP']),country:z.string().regex(/^[A-Z]{2}$/),cancellationHours:z.number().int().min(0).max(48),editorial}).partial().parse(req.body);
+    const body=z.strictObject({name:text(100),address:text(150),openingHours:text(300),storyHours:z.number().int().min(1).max(72),timezone:validZone,currency:z.enum(['EUR','USD','GBP']),country:z.string().regex(/^[A-Z]{2}$/),cancellationHours:z.number().int().min(0).max(48),contact:siteContact.partial(),editorial}).partial().parse(req.body);
     const site=await change(req,res,['Superadmin'],(state,user)=>{
       const site=state.sites.find(site=>site.id===user.siteId);
       if(!site) throw missing();
-      Object.assign(site,body);
+      const {contact,...siteChanges}=body;
+      Object.assign(site,siteChanges);
+      if(contact) site.contact={phone:'',email:'',responsible:'',bankAccountNumber:'',...site.contact,...contact};
       audit(state,user,'site.update',site.id);
       return site;
     });

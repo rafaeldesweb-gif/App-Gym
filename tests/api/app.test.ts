@@ -69,8 +69,13 @@ test('reserva atómica, agenda, controles de cuenta, CSRF y hora de verano',asyn
   const admin=await login('Administrativo');
   const superadmin=await login('Superadmin');
   assert.equal((await request('/dashboard')).status,401);
-  const mediaSettings={editorial:{video:'/media/editorial/prueba.mp4',captions:'/media/editorial/prueba-es.vtt',transcript:'Vídeo de prueba.'}};
-  assert.equal((await request('/site','PATCH',mediaSettings,superadmin)).status,200);
+  const mediaSettings={contact:{phone:'+34 910 123 456',email:'centro@example.com',responsible:'Rafael Gómez',bankAccountNumber:'ES12 1234 5678 9012 3456 7890'},editorial:{video:'/media/editorial/prueba.mp4',captions:'/media/editorial/prueba-es.vtt',transcript:'Vídeo de prueba.'}};
+  const updatedSite=await request('/site','PATCH',mediaSettings,superadmin);
+  assert.equal(updatedSite.status,200);
+  assert.equal((await updatedSite.json()).contact.bankAccountNumber,'ES1212345678901234567890');
+  assert.equal((await (await request('/public')).json()).site.contact,undefined);
+  assert.equal((await (await request('/dashboard','GET',null,admin)).json()).site.contact,undefined);
+  assert.equal((await (await request('/dashboard','GET',null,superadmin)).json()).site.contact.responsible,'Rafael Gómez');
   assert.equal((await request('/site','PATCH',{editorial:{video:'https://example.invalid/video.mp4'}},superadmin)).status,422);
   assert.equal((await request('/slots','POST',{localStart:'2027-03-28T02:30',minutes:30},trainer)).status,422);
   const publishedStart=new Date(Date.now()+48*60*60*1000).toISOString();
