@@ -63,7 +63,8 @@ test('el registro no solicita medidas personales', async ({page})=>{
   await expect(page.getByRole('heading',{name:'Actividad por días'})).toBeVisible();
   await expect(page.locator('.progress-activity-plot svg')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Evolución de medidas'})).toBeVisible();
-  await expect(page.locator('.progress-measurement-chart svg')).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:'Evolución del peso'})).toBeVisible();
+  await expect(page.locator('.progress-measurement-chart svg')).toHaveCount(2);
   expect(await page.locator('.dashboard').evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(await page.evaluate(() => window.innerHeight));
   await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
 });

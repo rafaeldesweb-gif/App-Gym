@@ -233,6 +233,15 @@ export function MeasurementsTimelineChart({ records, zone }: { records: Dashboar
   </div>;
 }
 
+export function WeightTimelineChart({ records, zone }: { records: DashboardData['progress']; zone: string }) {
+  const weightMetric = measurementMetrics[0];
+  const hasWeight = records.some(record => record.weight != null);
+  return <div className="progress-measurements" aria-label="Evolución del peso por días">
+    <div className="progress-measurements-heading"><div><h3>Evolución del peso</h3><p className="muted">Seguimiento del peso registrado en cada fecha.</p></div></div>
+    {hasWeight ? <MeasurementMiniChart records={records} metric={weightMetric} zone={zone} /> : <Empty>No hay peso registrado en este periodo.</Empty>}
+  </div>;
+}
+
 export function ProgressView({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
   const [preference, setPreference] = useState<boolean>();
   const [prefError, setPrefError] = useState('');
@@ -268,7 +277,7 @@ export function ProgressView({ data, refresh }: { data: DashboardData; refresh: 
     {preference === undefined && !prefError && <Loading label="Consultando tu autorización…" />}
     {preference === false && <><Empty>El seguimiento de medidas es opcional.</Empty><TextLink href="/app/ajustes">Gestionar autorización en ajustes</TextLink></>}
     {preference === true && <form className="form" onSubmit={save}><div className="field-grid"><label>Peso (kg)<input name="weight" type="number" min="20" max="500" step="0.1" /></label><label>Cintura (cm)<input name="waist" type="number" min="25" max="400" step="0.1" /></label><label>Altura (cm)<input name="height" type="number" min="50" max="300" step="0.1" /></label></div><button className="button button--primary" disabled={!!busy}>Guardar medida</button></form>}
-    {records.length > 0 && <MeasurementsTimelineChart records={records} zone={data.site.timezone} />}
+    {records.length > 0 && <><MeasurementsTimelineChart records={records} zone={data.site.timezone} /><WeightTimelineChart records={records} zone={data.site.timezone} /></>}
     {records.length ? <div className="table-scroll"><table><caption>Medidas en los últimos {period} días</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Peso</th><th scope="col">Cintura</th><th scope="col">Altura</th><th scope="col">Acción</th></tr></thead><tbody>{records.map(item => <tr key={item.id}><th scope="row">{formatDate(item.at, data.site.timezone)}</th><td>{item.weight == null ? '—' : `${decimal.format(item.weight)} kg`}</td><td>{item.waist == null ? '—' : `${decimal.format(item.waist)} cm`}</td><td>{item.height == null ? '—' : `${decimal.format(item.height)} cm`}</td><td>{deleting === item.id ? <button className="link-button danger-text" type="button" disabled={!!busy} onClick={() => { void run(item.id, () => write(`/progress/${item.id}`, undefined, 'DELETE'), 'Medida eliminada.').then(() => setDeleting('')); }}>Confirmar borrado</button> : <button type="button" className="icon-button" aria-label={`Eliminar medida de ${formatDate(item.at, data.site.timezone)}`} onClick={() => setDeleting(item.id)}><Trash2 size={18} /></button>}</td></tr>)}</tbody></table></div> : <Empty>No hay medidas registradas para este periodo.</Empty>}
   </Panel></div>;
 }
