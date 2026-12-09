@@ -135,6 +135,10 @@ textarea {resize:vertical}
 .panel-header {display:flex;align-items:flex-start;justify-content:space-between;gap:.55rem}
 .panel .text-link {margin-top:.6rem}
 .page-stack {display:grid;gap:1.05rem}
+.account-settings-grid {display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:clamp(1rem,3vw,2rem)}
+.account-settings-section {min-width:0}
+.account-settings-section + .account-settings-section {border-left:1px solid var(--line);padding-left:clamp(1rem,3vw,2rem)}
+.account-settings-section h3 {margin:0 0 .75rem;font-size:1.12rem}
 .dash-split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .muted,.empty {color:var(--muted)}
 .empty {padding:.75rem 0;margin:0}
@@ -313,6 +317,8 @@ th {font-size:.88rem}
   .hero::after {background:linear-gradient(90deg,#081c1cf2,#081c1c89)}
   .hero h1 {font-size:clamp(3.55rem,13vw,6.3rem)}
   .public-overview,.public-split,.visit,.dash-split,.agenda-summary-grid {grid-template-columns:minmax(0,1fr)}
+  .account-settings-grid {grid-template-columns:minmax(0,1fr);gap:1.25rem}
+  .account-settings-section + .account-settings-section {border-top:1px solid var(--line);border-left:0;padding-top:1.25rem;padding-left:0}
   .public-overview>div,.public-overview>div+div {border-left:0;border-bottom:1px solid var(--line);padding:1.1rem 0 .65rem}
   .public-overview>div:last-child {border-bottom:0}
   .public-split--media-first figure {order:2}
