@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import {api,messageOf,write} from './api';
-import {Brand,Feedback,PasswordInput} from './ui';
+import {Brand,Feedback,PasswordInput,WaveTitle} from './ui';
 
 type Factor={id:string;name?:string;status:string};
 type NewFactor={factorId:string;secret:string;uri:string};
@@ -22,7 +22,7 @@ export function TwoFactor({done,logout}:{done:()=>Promise<boolean>;logout:()=>Pr
     catch(issue){setError(messageOf(issue));}
     finally{setBusy(false);}
   }
-  return <main className="standalone-state"><Brand/><h1>Verificación en dos pasos</h1>
+  return <main className="standalone-state"><Brand/><WaveTitle as="h1">Verificación en dos pasos</WaveTitle>
     <p>Usa tu aplicación de autenticación para acceder a las funciones de tu rol.</p>
     {factors&&!factor&&<button className="button button--primary" disabled={busy} onClick={()=>void enroll()}>Configurar autenticador</button>}
     {newFactor&&<div className="mfa-setup">
@@ -45,7 +45,7 @@ export function TwoFactor({done,logout}:{done:()=>Promise<boolean>;logout:()=>Pr
 export function ResetPassword({done}:{done:()=>Promise<boolean>}) {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
-  return <main className="standalone-state"><Brand/><h1>Elige una contraseña nueva</h1>
+  return <main className="standalone-state"><Brand/><WaveTitle as="h1">Elige una contraseña nueva</WaveTitle>
     <form className="form" onSubmit={async(event)=>{
       event.preventDefault();
       const password=new FormData(event.currentTarget).get('password');

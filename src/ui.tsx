@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Activity, ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
 export function Brand({ href = '/', inverse = false, logo }: { href?: string; inverse?: boolean; logo?: string }) {
@@ -35,8 +35,14 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }
 
+type WaveTitleProps={as?:'h1'|'h2'|'h3';children:string;className?:string;id?:string;tabIndex?:number};
+export function WaveTitle({as='h2',children,className='',id,tabIndex}:WaveTitleProps) {
+  const Tag=as;
+  return <Tag id={id} tabIndex={tabIndex} className={`wave-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual" aria-hidden="true">{Array.from(children).map((character,index)=>character==='\n'?<br key={`${character}-${index}`}/>:<span className="wave-title-char" key={`${character}-${index}`} style={{'--wave-letter':index,'--wave-letter-delay':`${45+index*14}ms`} as CSSProperties}>{character===' '? '\u00a0':character}</span>)}</span></Tag>;
+}
+
 export function Panel({ title, children, action, className = '' }: { title: string; children: ReactNode; action?: ReactNode; className?: string }) {
-  return <section className={`panel ${className}`}><div className="panel-heading"><h2>{title}</h2>{action}</div>{children}</section>;
+  return <section className={`panel ${className}`}><div className="panel-heading"><WaveTitle>{title}</WaveTitle>{action}</div>{children}</section>;
 }
 
 export function TextLink({ href, children, back = false }: { href: string; children: ReactNode; back?: boolean }) {

@@ -4,10 +4,14 @@ import { WifiOff } from 'lucide-react';
 import { api, messageOf, write } from './api';
 import {ResetPassword,TwoFactor} from './account-auth';
 import { Dashboard } from './dashboard';
+import { LiquidWaveTransition } from './components/LiquidWaveTransition';
 import { Access, Landing, Privacy } from './public';
 import type { PublicData, User } from './types';
-import { Brand, Feedback, Loading } from './ui';
+import { Brand, Feedback, Loading, WaveTitle } from './ui';
 import './styles.css';
+import './styles/palette.css';
+import './styles/diagonal-wave.css';
+import './styles/app-layout.css';
 
 type Session = { user: User | null };
 
@@ -131,15 +135,15 @@ function App() {
         : confirmation === 'error'
           ? 'No se ha podido procesar el enlace. Solicita uno nuevo y comprueba que el dominio sea el de App-Gym.'
           : '';
-    content = user ? <main className="standalone-state"><Brand logo={publicData?.site?.editorial?.logo}/><h1>Tu cuenta está abierta</h1><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} logo={publicData?.site?.editorial?.logo} onSession={onSession} initialMessage={sessionMessage||confirmationMessage} />;
+    content = user ? <main className="standalone-state"><Brand logo={publicData?.site?.editorial?.logo}/><WaveTitle as="h1">Tu cuenta está abierta</WaveTitle><a className="button button--primary" href="/app">Abrir mi panel</a><button type="button" className="button button--outline" onClick={() => void logout()}>Cerrar sesión</button></main> : <Access demo={publicData?.demo} logo={publicData?.site?.editorial?.logo} onSession={onSession} initialMessage={sessionMessage||confirmationMessage} />;
   }
   else if (privateRoute) {
     if (!ready) content = <main className="standalone-state"><Brand /><Loading label="Abriendo tu panel…" /></main>;
     else if (user) content = <Dashboard key={user.id} user={user} location={location} demo={publicData?.demo} onLogout={logout} onSessionExpired={expire} online={online} />;
-    else content = <main className="standalone-state"><Brand /><h1>Tu panel</h1><Feedback text={online ? 'Accede a tu cuenta para continuar.' : 'Conéctate a internet para acceder a tu panel.'} /></main>;
-  } else content = <main className="standalone-state"><Brand /><h1>Página no disponible</h1><a className="button button--primary" href="/">Volver al inicio</a></main>;
+    else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Tu panel</WaveTitle><Feedback text={online ? 'Accede a tu cuenta para continuar.' : 'Conéctate a internet para acceder a tu panel.'} /></main>;
+  } else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Página no disponible</WaveTitle><a className="button button--primary" href="/">Volver al inicio</a></main>;
 
-  return <>{!online && <div className="offline-banner" role="status"><WifiOff size={16} aria-hidden="true" /> Sin conexión. Las acciones de tu cuenta requieren internet.</div>}{content}</>;
+  return <>{!online && <div className="offline-banner" role="status"><WifiOff size={16} aria-hidden="true" /> Sin conexión. Las acciones de tu cuenta requieren internet.</div>}<LiquidWaveTransition viewKey={location}>{content}</LiquidWaveTransition></>;
 }
 
 const root = document.getElementById('root');

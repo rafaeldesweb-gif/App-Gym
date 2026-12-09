@@ -13,7 +13,7 @@ import {SuperadminAgenda} from './superadmin-agenda';
 import {SuperadminNutrition,SuperadminRoutines} from './superadmin-content';
 import {EditorialMediaEditor} from './site-editorial';
 import type {DashboardData,Preferences,Role,User} from './types';
-import {Brand,Empty,Feedback,Loading,Panel,TextLink} from './ui';
+import {Brand,Empty,Feedback,Loading,Panel,TextLink,WaveTitle} from './ui';
 
 const entries={
   inicio:{name:'Inicio',icon:Home},
@@ -66,7 +66,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     return <a key={key} href={key==='inicio'?'/app':`/app/${key}`} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
   const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entries[section].name;
-  return <div className="dashboard">
+  return <div className="dashboard wave-surface">
     <a className="skip-link" href="#panel-contenido">Saltar al contenido</a>
     <aside className={`sidebar${expanded?' sidebar--open':''}`} id="panel-nav">
       <Brand inverse logo={data?.site.editorial?.logo}/><p className="sidebar-context">{names[user.role]}</p>
@@ -76,7 +76,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     <div className="dashboard-main">
       <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className="icon-button" href="/app/avisos" aria-label="Abrir avisos"><Bell size={20}/></a></div></header>
       <main className="dash-content" id="panel-contenido">
-        <header className="section-title"><div><p>{names[user.role]}</p><h1 tabIndex={-1}>{title}</h1></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
+        <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
         {issue&&<Feedback text={issue} error/>}
         {!data&&(!issue?<Loading label="Consultando tu panel…"/>:<button className="button button--outline" onClick={()=>void refresh()}>Volver a consultar</button>)}
         {data&&section==='inicio'&&<Overview data={data} user={user} refresh={refresh}/>}
@@ -116,12 +116,12 @@ function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refr
     if(next) await run('cancel',()=>write(`/bookings/${next.id}`,undefined,'DELETE'),'Solicitud de cita cancelada.');
   }
   return <div className="page-stack">
-    <div className="dash-feature">
-      <div><p>{member?'Tu entrenamiento':trainer?'Entrenamiento personal':'Operación de la sede'}</p><h2>{member?data.routine?.title??'Tu rutina aparecerá aquí':trainer?'Organiza tu agenda':'Actividad de tu gimnasio'}</h2><p>{member&&data.routine?`${data.routine.level} · ${data.routine.items.length} ejercicios`:trainer?'Gestiona tus franjas y revisa las citas de hoy.':'Consulta la actividad y los cobros registrados en esta sede.'}</p><a className="button button--lime" href={member?'/app/rutina':trainer?'/app/agenda':'/app/socios'}>{member?'Ver mi rutina':trainer?'Abrir agenda':'Consultar socios'}<ArrowRight size={17} aria-hidden="true"/></a></div>
+    <div className="dash-feature wave-item">
+      <div><p>{member?'Tu entrenamiento':trainer?'Entrenamiento personal':'Operación de la sede'}</p><WaveTitle>{member?data.routine?.title??'Tu rutina aparecerá aquí':trainer?'Organiza tu agenda':'Actividad de tu gimnasio'}</WaveTitle><p>{member&&data.routine?`${data.routine.level} · ${data.routine.items.length} ejercicios`:trainer?'Gestiona tus franjas y revisa las citas de hoy.':'Consulta la actividad y los cobros registrados en esta sede.'}</p><a className="button button--lime" href={member?'/app/rutina':trainer?'/app/agenda':'/app/socios'}>{member?'Ver mi rutina':trainer?'Abrir agenda':'Consultar socios'}<ArrowRight size={17} aria-hidden="true"/></a></div>
       <Dumbbell size={130} aria-hidden="true"/>
     </div>
     {member&&<div className="overview-stories"><Stories data={data} user={user} refresh={refresh} publishable={false} bare/></div>}
-    <div className="metric-row" aria-label="Resumen acumulado de esta sede">{cards.map(([label,value])=><div key={label}><div>{label}</div><strong>{value}</strong></div>)}</div>
+    <div className="metric-row wave-grid" aria-label="Resumen acumulado de esta sede">{cards.map(([label,value])=><div className="wave-item" key={label}><div>{label}</div><strong>{value}</strong></div>)}</div>
     <div className="dash-split">
       <Panel title={member?'Próxima cita':'Siguiente cita de agenda'} action={<CalendarDays size={20} aria-hidden="true"/>}>{next?<><BookingSummary booking={next} zone={data.site.timezone} showMember={!member}/><div className="booking-next-status"><span className={`pill ${next.status!=='confirmed'?'pill--neutral':''}`}>{bookingStatusText(next,user)}</span>{(next.status==='pending_trainer'||next.status==='pending_member')&&<PendingBookingActions booking={next} user={user} busy={!!busy} onConfirm={()=>void confirmNext()} onCancel={()=>void cancelNext()}/>}<Feedback text={bookingMessage}/><Feedback text={bookingError} error/></div></>:<Empty>No hay citas próximas.</Empty>}<TextLink href={member?'/app/reservas':'/app/agenda'}>{member?'Ver mis reservas':'Consultar agenda'}</TextLink></Panel>
       <Panel title={member?'Plan de comida':'Avisos recientes'} action={member?<Utensils size={20} aria-hidden="true"/>:<Bell size={20} aria-hidden="true"/>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p>{data.notices[0].title}</p>:<Empty>Tu bandeja está vacía.</Empty>}<TextLink href={member?'/app/nutricion':'/app/avisos'}>{member?'Explorar nutrición':'Abrir avisos'}</TextLink></Panel>
