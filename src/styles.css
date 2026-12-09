@@ -198,6 +198,17 @@ textarea {resize:vertical}
 .progress-activity-gridlabel,.progress-activity-axislabel {fill:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .progress-activity-line {fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 2px 3px #00000018)}
 .progress-activity-point {stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.progress-measurements {display:grid;gap:.8rem;margin-top:1rem;padding:1rem;border:1px solid var(--line);border-radius:14px;background:#fbfdfc}
+.progress-measurements-heading h3 {margin:0 0 .25rem;font-size:1.08rem}
+.progress-measurements-heading p {margin:0;font-size:.86rem}
+.progress-measurement-chart {display:grid;gap:.35rem;padding:.7rem;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0}
+.progress-measurement-heading {display:flex;align-items:center;justify-content:space-between;gap:.75rem;color:var(--muted);font-size:.82rem}
+.progress-measurement-heading strong {color:var(--metric-color,var(--teal));font-size:.98rem}
+.progress-measurement-chart svg {display:block;width:100%;height:180px;overflow:visible}
+.progress-measurement-gridline {stroke:var(--line);stroke-width:1;opacity:.8}
+.progress-measurement-value,.progress-measurement-axislabel {fill:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.progress-measurement-line {fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 2px 3px #00000018)}
+.progress-measurement-point {stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .bottom-nav,.mobile-nav-toggle {display:none}
 .slot-day {padding:0;border:0}
 .slot-day legend {font-weight:720;margin-bottom:.5rem;text-transform:capitalize}
@@ -392,6 +403,9 @@ th {font-size:.88rem}
   .progress-activity-stats>div {padding:.45rem .55rem}
   .progress-activity-stats span {font-size:.68rem}
   .progress-activity-plot svg {height:230px}
+  .progress-measurements {padding:.75rem}
+  .progress-measurement-chart {padding:.55rem}
+  .progress-measurement-chart svg {height:170px}
   .account-settings-grid {grid-template-columns:minmax(0,1fr);gap:1.25rem}
   .account-settings-section + .account-settings-section {border-top:1px solid var(--line);border-left:0;padding-top:1.25rem;padding-left:0}
   .public-overview>div,.public-overview>div+div {border-left:0;border-bottom:1px solid var(--line);padding:1.1rem 0 .65rem}

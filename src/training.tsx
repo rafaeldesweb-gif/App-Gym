@@ -180,6 +180,59 @@ export function ActivityTimelineChart({ sessions, period, zone }: { sessions: Da
   </div>;
 }
 
+type MeasurementMetric = { key: 'weight' | 'waist' | 'height'; label: string; unit: string; color: string };
+
+const measurementMetrics: MeasurementMetric[] = [
+  { key: 'weight', label: 'Peso', unit: 'kg', color: '#24D6A5' },
+  { key: 'waist', label: 'Cintura', unit: 'cm', color: '#D7FF70' },
+  { key: 'height', label: 'Altura', unit: 'cm', color: '#7DE8FF' },
+];
+
+function measurementDayLabel(value: string, zone: string) {
+  return new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', timeZone: zone }).format(new Date(value)).replace('.', '');
+}
+
+function MeasurementMiniChart({ records, metric, zone }: { records: DashboardData['progress']; metric: MeasurementMetric; zone: string }) {
+  const points = records.filter(record => record[metric.key] != null).sort((a, b) => a.at.localeCompare(b.at));
+  const width = 1000;
+  const height = 220;
+  const plot = { left: 58, right: 20, top: 20, bottom: 42 };
+  const plotWidth = width - plot.left - plot.right;
+  const plotHeight = height - plot.top - plot.bottom;
+  const values = points.map(record => record[metric.key] as number);
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const spread = Math.max(rawMax - rawMin, metric.key === 'weight' ? 1 : 2);
+  const min = Math.max(0, rawMin - spread * .2);
+  const max = rawMax + spread * .2;
+  const x = (index: number) => points.length === 1 ? plot.left + plotWidth / 2 : plot.left + index * plotWidth / (points.length - 1);
+  const y = (value: number) => plot.top + plotHeight - ((value - min) / (max - min)) * plotHeight;
+  const path = points.map((record, index) => `${index === 0 ? 'M' : 'L'} ${x(index).toFixed(2)} ${y(record[metric.key] as number).toFixed(2)}`).join(' ');
+  const labelIndexes = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
+  const titleId = `measurement-chart-${metric.key}-title`;
+  const descriptionId = `measurement-chart-${metric.key}-description`;
+
+  return <article className="progress-measurement-chart">
+    <div className="progress-measurement-heading"><strong style={{ '--metric-color': metric.color } as CSSProperties}>{metric.label}</strong><span>{decimal.format(values[values.length - 1])} {metric.unit}</span></div>
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby={`${titleId} ${descriptionId}`} preserveAspectRatio="none">
+      <title id={titleId}>{`${metric.label} por días`}</title>
+      <desc id={descriptionId}>{`Evolución de ${metric.label.toLowerCase()} en ${points.length} registros.`}</desc>
+      {[0, 50, 100].map(level => { const lineY = plot.top + plotHeight - level / 100 * plotHeight; const value = min + (max - min) * level / 100; return <g key={level}><line className="progress-measurement-gridline" x1={plot.left} x2={width - plot.right} y1={lineY} y2={lineY} /><text className="progress-measurement-value" x={plot.left - 10} y={lineY + 4} textAnchor="end">{decimal.format(value)}</text></g>; })}
+      <path className="progress-measurement-line" d={path} stroke={metric.color} />
+      {points.map((record, index) => <circle key={record.id} className="progress-measurement-point" cx={x(index)} cy={y(record[metric.key] as number)} r={points.length > 12 ? 3 : 4} fill={metric.color}><title>{`${formatDate(record.at, zone)}: ${decimal.format(record[metric.key] as number)} ${metric.unit}`}</title></circle>)}
+      {labelIndexes.map(index => <text key={points[index].id} className="progress-measurement-axislabel" x={x(index)} y={height - 12} textAnchor={index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'}>{measurementDayLabel(points[index].at, zone)}</text>)}
+    </svg>
+  </article>;
+}
+
+export function MeasurementsTimelineChart({ records, zone }: { records: DashboardData['progress']; zone: string }) {
+  const availableMetrics = measurementMetrics.filter(metric => records.some(record => record[metric.key] != null));
+  return <div className="progress-measurements" aria-label="Evolución de medidas por días">
+    <div className="progress-measurements-heading"><div><h3>Evolución de medidas</h3><p className="muted">Cada gráfica muestra una medida registrada a lo largo de los días.</p></div></div>
+    {availableMetrics.length ? availableMetrics.map(metric => <MeasurementMiniChart key={metric.key} records={records} metric={metric} zone={zone} />) : <Empty>No hay medidas suficientes para generar gráficas.</Empty>}
+  </div>;
+}
+
 export function ProgressView({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
   const [preference, setPreference] = useState<boolean>();
   const [prefError, setPrefError] = useState('');
@@ -215,6 +268,7 @@ export function ProgressView({ data, refresh }: { data: DashboardData; refresh: 
     {preference === undefined && !prefError && <Loading label="Consultando tu autorización…" />}
     {preference === false && <><Empty>El seguimiento de medidas es opcional.</Empty><TextLink href="/app/ajustes">Gestionar autorización en ajustes</TextLink></>}
     {preference === true && <form className="form" onSubmit={save}><div className="field-grid"><label>Peso (kg)<input name="weight" type="number" min="20" max="500" step="0.1" /></label><label>Cintura (cm)<input name="waist" type="number" min="25" max="400" step="0.1" /></label><label>Altura (cm)<input name="height" type="number" min="50" max="300" step="0.1" /></label></div><button className="button button--primary" disabled={!!busy}>Guardar medida</button></form>}
+    {records.length > 0 && <MeasurementsTimelineChart records={records} zone={data.site.timezone} />}
     {records.length ? <div className="table-scroll"><table><caption>Medidas en los últimos {period} días</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Peso</th><th scope="col">Cintura</th><th scope="col">Altura</th><th scope="col">Acción</th></tr></thead><tbody>{records.map(item => <tr key={item.id}><th scope="row">{formatDate(item.at, data.site.timezone)}</th><td>{item.weight == null ? '—' : `${decimal.format(item.weight)} kg`}</td><td>{item.waist == null ? '—' : `${decimal.format(item.waist)} cm`}</td><td>{item.height == null ? '—' : `${decimal.format(item.height)} cm`}</td><td>{deleting === item.id ? <button className="link-button danger-text" type="button" disabled={!!busy} onClick={() => { void run(item.id, () => write(`/progress/${item.id}`, undefined, 'DELETE'), 'Medida eliminada.').then(() => setDeleting('')); }}>Confirmar borrado</button> : <button type="button" className="icon-button" aria-label={`Eliminar medida de ${formatDate(item.at, data.site.timezone)}`} onClick={() => setDeleting(item.id)}><Trash2 size={18} /></button>}</td></tr>)}</tbody></table></div> : <Empty>No hay medidas registradas para este periodo.</Empty>}
   </Panel></div>;
 }
