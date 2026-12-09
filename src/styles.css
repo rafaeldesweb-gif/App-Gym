@@ -227,34 +227,37 @@ textarea {resize:vertical}
 .agenda-timeline-time {font-variant-numeric:tabular-nums;font-weight:800}
 .agenda-timeline-item div {display:grid;gap:.12rem;min-width:0}
 .agenda-timeline-item div span {font-size:.86rem;overflow-wrap:anywhere}
-.agenda-schedule {display:grid;gap:.55rem;margin-top:.85rem;overflow-x:auto}
+.agenda-schedule {display:grid;gap:.55rem;margin-top:.85rem;overflow:hidden}
 .agenda-schedule-heading {display:grid;grid-template-columns:4.7rem minmax(0,1fr);gap:.65rem;align-items:end;padding-inline:.35rem;color:var(--muted);font-size:.78rem;text-transform:capitalize}
-.agenda-schedule-staff-heads,.agenda-schedule-lanes {display:grid;gap:.45rem;min-width:calc(12rem * 2)}
-.agenda-schedule-staff-head {display:flex;align-items:center;gap:.5rem;min-width:0;padding:.4rem .55rem;border:1px solid var(--line);border-bottom:2px solid var(--teal);border-radius:8px 8px 0 0;color:var(--ink)}
+.agenda-schedule-staff-heads,.agenda-schedule-lanes {display:grid;gap:.45rem;min-width:0}
+.agenda-schedule-staff-head {display:flex;align-items:center;gap:.5rem;min-width:0;padding:.4rem .55rem;border:1px solid var(--line);border-bottom:2px solid var(--staff-color,var(--teal));border-radius:8px 8px 0 0;color:var(--ink)}
 .agenda-schedule-staff-head>span:last-child {display:grid;gap:.06rem;min-width:0}
 .agenda-schedule-staff-head strong,.agenda-schedule-staff-head small,.agenda-schedule-staff-head em {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agenda-schedule-staff-head strong {font-size:.8rem}
 .agenda-schedule-staff-head small {font-size:.68rem;color:var(--muted)}
 .agenda-schedule-staff-head em {font-size:.65rem;font-style:normal;color:var(--muted)}
-.agenda-staff-avatar {display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:var(--teal);color:#062219;font-weight:850;font-size:.95rem}
+.agenda-staff-avatar {display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:var(--staff-color,var(--teal));color:#062219;font-weight:850;font-size:.95rem}
 .agenda-schedule-body {display:grid;grid-template-columns:4.7rem minmax(0,1fr);gap:.65rem;min-width:0}
-.agenda-schedule-axis {position:relative;min-height:clamp(22rem,58vw,36rem);font-size:.72rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.agenda-schedule-axis {position:relative;height:clamp(22rem,58vh,36rem);font-size:.72rem;font-variant-numeric:tabular-nums;color:var(--muted)}
 .agenda-schedule-axis span {position:absolute;right:.35rem;transform:translateY(-50%);white-space:nowrap}
-.agenda-schedule-lanes {min-width:calc(12rem * 2)}
-.agenda-schedule-lane {position:relative;min-width:12rem;min-height:clamp(22rem,58vw,36rem);overflow:hidden;border:1px solid var(--line);border-radius:0 0 10px 10px;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(100% / var(--agenda-hours,16) - 1px),var(--line) calc(100% / var(--agenda-hours,16)));isolation:isolate}
+.agenda-schedule-lane {position:relative;min-width:0;height:clamp(22rem,58vh,36rem);overflow:hidden;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(100% / var(--agenda-hours,16) - 1px),var(--line) calc(100% / var(--agenda-hours,16)));box-shadow:inset 0 3px 0 var(--staff-color,var(--teal));isolation:isolate}
 .agenda-schedule-lane::before {content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(100% / (var(--agenda-hours,16) * 4) - 1px),#ffffff12 calc(100% / (var(--agenda-hours,16) * 4)));pointer-events:none}
 .agenda-schedule-state {position:absolute;z-index:0;left:0;right:0;border-top:1px solid transparent;border-bottom:1px solid transparent;opacity:.72;pointer-events:none}
-.agenda-schedule-state--available {background:#24d6a51a;border-color:#24d6a536}
+.agenda-schedule-state--available {background:#4ca9ff20;border-color:#4ca9ff70}
 .agenda-schedule-state--reserved {background:#d7ff7030;border-color:#d7ff7066}
 .agenda-schedule-state--closed {background:#06120f52;border-color:#28524780}
-.agenda-schedule-availability {position:absolute;z-index:1;left:.35rem;right:.35rem;border-left:3px solid var(--teal);border-radius:4px;background:#24d6a514;pointer-events:none}
-.agenda-schedule-booking {position:absolute;z-index:1;left:.55rem;right:.55rem;display:grid;align-content:center;gap:.08rem;min-height:2.7rem;overflow:hidden;padding:.35rem .55rem;border:1px solid #d7ff70aa;border-left:4px solid var(--lime);border-radius:8px;background:#1a3e31e8;box-shadow:0 10px 24px #0000002e;color:var(--ink);line-height:1.2}
+.agenda-schedule-availability {position:absolute;z-index:1;left:.3rem;right:.3rem;border:1px solid #4ca9ff80;border-left:3px solid #4ca9ff;border-right:3px solid var(--staff-color,var(--teal));border-radius:4px;background:#4ca9ff22;pointer-events:none}
+.agenda-schedule-booking {position:absolute;z-index:3;left:1rem;right:1rem;display:grid;align-content:center;gap:.04rem;min-height:1.8rem;overflow:hidden;padding:.22rem .35rem;border:1px solid #d7ff70aa;border-left:3px solid var(--lime);border-radius:5px;background:#1a3e31e8;box-shadow:0 6px 16px #0000002e;color:var(--ink);line-height:1.1}
 .agenda-schedule-booking strong,.agenda-schedule-booking span,.agenda-schedule-booking small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.agenda-schedule-booking span {font-size:.73rem;font-variant-numeric:tabular-nums;color:var(--lime)}
-.agenda-schedule-booking small {font-size:.7rem;color:var(--muted)}
-.agenda-schedule-booking--pending_trainer,.agenda-schedule-booking--pending_member {border-left-color:var(--visual-cyan,#7de8ff);border-color:#7de8ffaa;background:#123b55e8}
-.booking-time-grid-scroll {max-width:100%;overflow-x:auto}
-.booking-time-grid {min-width:39rem;display:grid;gap:.55rem;margin-top:.85rem}
+.agenda-schedule-booking span {font-size:.68rem;font-variant-numeric:tabular-nums;color:inherit}
+.agenda-schedule-booking small {font-size:.62rem;color:inherit;opacity:.82}
+.agenda-schedule-booking--pending_trainer,.agenda-schedule-booking--pending_member {border-left-color:#f4c84a;border-color:#f4c84aaa;background:#594b1ee8;color:#fff4c2}
+.agenda-schedule-booking--confirmed {border-left-color:#f0646f;border-color:#f0646faa;background:#5a2632e8;color:#ffe1e5}
+.agenda-timeline-dot--slot-available {background:#4ca9ff}
+.agenda-timeline-dot--pending {background:#f4c84a}
+.agenda-timeline-dot--confirmed {background:#f0646f}
+.booking-time-grid-scroll {max-width:100%;overflow:hidden}
+.booking-time-grid {min-width:0;display:grid;gap:.55rem;margin-top:.85rem}
 .booking-time-grid-heading {display:grid;grid-template-columns:4.7rem minmax(0,1fr);gap:.65rem;align-items:end;padding-inline:.35rem;color:var(--muted);font-size:.78rem;text-transform:capitalize}
 .booking-time-grid-heading>span {text-align:right}
 .booking-time-grid-days {display:grid;gap:.45rem}
@@ -362,9 +365,10 @@ th {font-size:.88rem}
   .public-split--media-first figure {order:2}
   .agenda-timeline-item {grid-template-columns:minmax(0,1fr)}
   .agenda-schedule-heading,.agenda-schedule-body {grid-template-columns:3.75rem minmax(0,1fr)}
-  .agenda-schedule-staff-heads,.agenda-schedule-lanes {min-width:calc(10rem * 2)}
-  .agenda-schedule-axis {min-height:25rem}
-  .agenda-schedule-lane {min-height:25rem}
+  .agenda-schedule-staff-head {padding-inline:.25rem;gap:.3rem}
+  .agenda-schedule-staff-head strong {font-size:.68rem}
+  .agenda-schedule-staff-head em {font-size:.58rem}
+  .agenda-schedule-axis,.agenda-schedule-lane {height:25rem}
   .dashboard {display:block}
   .sidebar {display:none;position:fixed;top:0;left:0;z-index:5;width:min(285px,84vw);height:calc(100dvh - 61px);box-shadow:0 3px 20px #142c2b53}
   .sidebar--open {display:flex}
