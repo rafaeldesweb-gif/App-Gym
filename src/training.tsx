@@ -196,7 +196,7 @@ function MeasurementMiniChart({ records, metric, zone }: { records: DashboardDat
   const points = records.filter(record => record[metric.key] != null).sort((a, b) => a.at.localeCompare(b.at));
   const width = 1000;
   const height = 220;
-  const plot = { left: 78, right: 20, top: 20, bottom: 42 };
+  const plot = { left: 88, right: 20, top: 20, bottom: 42 };
   const plotWidth = width - plot.left - plot.right;
   const plotHeight = height - plot.top - plot.bottom;
   const values = points.map(record => record[metric.key] as number);
@@ -226,10 +226,11 @@ function MeasurementMiniChart({ records, metric, zone }: { records: DashboardDat
 }
 
 export function MeasurementsTimelineChart({ records, zone }: { records: DashboardData['progress']; zone: string }) {
-  const availableMetrics = measurementMetrics.filter(metric => records.some(record => record[metric.key] != null));
+  const waistMetric = measurementMetrics.find(metric => metric.key === 'waist')!;
+  const hasWaist = records.some(record => record.waist != null);
   return <div className="progress-measurements" aria-label="Evolución de medidas por días">
-    <div className="progress-measurements-heading"><div><h3>Evolución de medidas</h3><p className="muted">Cada gráfica muestra una medida registrada a lo largo de los días.</p></div></div>
-    {availableMetrics.length ? availableMetrics.map(metric => <MeasurementMiniChart key={metric.key} records={records} metric={metric} zone={zone} />) : <Empty>No hay medidas suficientes para generar gráficas.</Empty>}
+    <div className="progress-measurements-heading"><div><h3>Evolución de medidas</h3><p className="muted">Cintura (cm) en función de los días.</p></div></div>
+    {hasWaist ? <MeasurementMiniChart records={records} metric={waistMetric} zone={zone} /> : <Empty>No hay medidas de cintura registradas en este periodo.</Empty>}
   </div>;
 }
 
@@ -237,7 +238,7 @@ export function WeightTimelineChart({ records, zone }: { records: DashboardData[
   const weightMetric = measurementMetrics[0];
   const hasWeight = records.some(record => record.weight != null);
   return <div className="progress-measurements" aria-label="Evolución del peso por días">
-    <div className="progress-measurements-heading"><div><h3>Evolución del peso</h3><p className="muted">Seguimiento del peso registrado en cada fecha.</p></div></div>
+    <div className="progress-measurements-heading"><div><h3>Evolución del peso</h3><p className="muted">Peso (kg) en función de los días.</p></div></div>
     {hasWeight ? <MeasurementMiniChart records={records} metric={weightMetric} zone={zone} /> : <Empty>No hay peso registrado en este periodo.</Empty>}
   </div>;
 }

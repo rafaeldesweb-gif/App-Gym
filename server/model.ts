@@ -144,7 +144,9 @@ export function seedState(demo:boolean):State {
   state.routines.push(workout,{...workout,id:randomUUID(),memberId:member2,title:'Movilidad y control',level:'Inicial',objective:'Movilidad y coordinación',items:[item('Sentadilla a banco alto',2,6,75,'Siéntate con control, apoya ambos pies y vuelve a levantarte.','Reduce el recorrido.','sentadilla')]});
   state.preferences[demoIds.Usuario]={...defaults,progress:true};
   state.consent.push({userId:demoIds.Usuario,allowed:true,version:'2026-12-08',at:now()});
-  state.progress.push(...[71.9,71.5,71.5,71.1].map((weight,index)=>({id:randomUUID(),userId:demoIds.Usuario,weight,waist:null,height:null,at:new Date(Date.now()-(28-index*7)*day).toISOString()})));
+  const demoWeights = [71.9, 71.5, 71.5, 71.1];
+  const demoWaists = [88.4, 87.8, 87.8, 86.9];
+  state.progress.push(...demoWeights.map((weight,index)=>({id:randomUUID(),userId:demoIds.Usuario,weight,waist:demoWaists[index],height:null,at:new Date(Date.now()-(28-index*7)*day).toISOString()})));
   const ingredients = foods.map((food,index)=>({name:food.name,amount:[220,180,120][index],unit:'g',fdcId:food.id}));
   const recipe = {id:randomUUID(),siteId,title:'Bowl de arroz y garbanzos',description:'Un plato templado con legumbres, arroz y pimiento, fácil de preparar con antelación.',servings:2,prep:10,cook:15,image:'/media/recipe-cover.webp',allergens:['Revisar trazas de los ingredientes envasados'],ingredients,routineIds:[workout.id],
     steps:['Enjuaga los garbanzos y corta el pimiento en dados pequeños.','Saltea el pimiento hasta que esté tierno y añade los garbanzos.','Reparte el arroz templado y sirve con el salteado.'],
