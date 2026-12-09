@@ -169,6 +169,79 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .bottom-nav a[aria-current] { color: var(--lime); background: #153d32; }
 .offline-banner { background: #d7ff70; color: #15220b; }
 
+/* Menú lateral: panel flotante con foco lima y entrada escalonada en móvil. */
+.dashboard .sidebar nav a {
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1), background .24s ease, box-shadow .24s ease, color .24s ease;
+}
+.dashboard .sidebar nav a:hover:not([aria-current]) {
+  background: #153d32;
+  box-shadow: inset 3px 0 var(--visual-cyan), 0 8px 22px #00000022;
+  transform: translateX(4px);
+}
+.dashboard .sidebar nav a:hover:not([aria-current]) svg { filter: drop-shadow(0 0 7px #7de8ff88); }
+.sidebar-backdrop { display: none; }
+
+@keyframes sidebar-drawer-in {
+  from { opacity: 0; transform: translateX(-1.25rem); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 720px) {
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    z-index: 19;
+    inset: 0;
+    width: 100%;
+    min-height: 100%;
+    padding: 0;
+    border: 0;
+    background: #020907b8;
+    backdrop-filter: blur(5px) saturate(115%);
+    animation: sidebar-backdrop-in .24s ease both;
+  }
+  .sidebar {
+    z-index: 20;
+    top: 1rem;
+    left: 1rem;
+    bottom: 1rem;
+    width: min(285px, calc(100vw - 2rem));
+    height: auto;
+    border: 1px solid #b8ffe02e;
+    border-radius: 18px;
+    box-shadow: 18px 22px 55px #00000066, 0 0 0 1px #7de8ff0d;
+    transform: translateX(calc(-100% - 1.5rem));
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .42s cubic-bezier(.22, 1, .36, 1), opacity .24s ease;
+  }
+  .sidebar--open {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sidebar--open nav a { animation: sidebar-drawer-in .38s cubic-bezier(.22, 1, .36, 1) both; }
+  .sidebar--open nav a:nth-child(1) { animation-delay: 50ms; }
+  .sidebar--open nav a:nth-child(2) { animation-delay: 80ms; }
+  .sidebar--open nav a:nth-child(3) { animation-delay: 110ms; }
+  .sidebar--open nav a:nth-child(4) { animation-delay: 140ms; }
+  .sidebar--open nav a:nth-child(5) { animation-delay: 170ms; }
+  .sidebar--open nav a:nth-child(6) { animation-delay: 200ms; }
+  .sidebar--open nav a:nth-child(7) { animation-delay: 230ms; }
+  .sidebar--open nav a:nth-child(8) { animation-delay: 260ms; }
+  .sidebar--open nav a:nth-child(9) { animation-delay: 290ms; }
+  .sidebar nav a { min-height: 46px; border-radius: 10px; }
+  .sidebar nav a[aria-current] { box-shadow: 0 12px 28px #d7ff7042, inset 0 1px #efffb399; }
+}
+
+@keyframes sidebar-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .sidebar-backdrop,
+  .sidebar--open nav a { animation: none; transition: none; }
+}
+
 @keyframes gym-rise { from { opacity: 0; transform: translateY(1.25rem); } to { opacity: 1; transform: translateY(0); } }
 @keyframes gym-spotlight-drift { from { transform: rotate(-7deg) translate3d(-1%, -1%, 0); } to { transform: rotate(-4deg) translate3d(2%, 2%, 0); } }
 

@@ -71,6 +71,14 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   useEffect(()=>{
     if(online) void refresh();
   },[online,refresh,location]);
+  useEffect(()=>{
+    if(!expanded) return;
+    const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape') setExpanded(false);};
+    const previousOverflow=document.body.style.overflow;
+    document.addEventListener('keydown',closeOnEscape);
+    document.body.style.overflow='hidden';
+    return ()=>{document.removeEventListener('keydown',closeOnEscape);document.body.style.overflow=previousOverflow;};
+  },[expanded]);
   const nav=(keys:Section[])=>keys.map(key=>{
     const Icon=entries[key].icon;
     return <a key={key} href={key==='inicio'?'/app':`/app/${key}`} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
@@ -83,6 +91,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
       <nav aria-label="Navegación del panel">{nav(links[user.role])}</nav>
       <div className="sidebar-end"><UserAvatar name={user.name} url={avatarUrl} /><div><strong>{user.name}</strong><small>{user.role}</small></div><button className="icon-button" aria-label="Cerrar sesión" onClick={()=>void onLogout()}><LogOut size={18}/></button></div>
     </aside>
+    {expanded&&<button className="sidebar-backdrop" type="button" aria-label="Cerrar menú" onClick={()=>setExpanded(false)} />}
     <div className="dashboard-main">
       <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className="icon-button" href="/app/avisos" aria-label="Abrir avisos"><Bell size={20}/></a></div></header>
       <main className="dash-content" id="panel-contenido">
