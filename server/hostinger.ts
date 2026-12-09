@@ -20,7 +20,11 @@ void (async()=>{
       server.close(()=>void store.close());
     });
   }
-})().catch(()=>{
-  console.error('No se pudo iniciar App-Gym');
+})().catch(error=>{
+  const code=error&&typeof error==='object'&&'code' in error?String(error.code):undefined;
+  const message=error instanceof Error
+    ? error.message.replace(/mysql:\/\/\S+/gi,'mysql://[redacted]').replace(/sb_(?:secret|publishable)_\S+/gi,'[supabase-key-redacted]')
+    : 'Error desconocido';
+  console.error(JSON.stringify({type:'STARTUP_ERROR',code,message}));
   process.exitCode=1;
 });
