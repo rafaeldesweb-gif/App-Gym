@@ -36,7 +36,7 @@ function scheduleSegments(opening: { start: number; end: number }[], start: numb
 function BookingTimeGrid({ bookings, zone, title, openingHours }: { bookings: Booking[]; zone: string; title: string; openingHours: DashboardData['site']['openingHours'] }) {
   const active = bookings.filter(booking => booking.status !== 'cancelled').sort((first, second) => first.start.localeCompare(second.start));
   const dates = [...new Set(active.map(booking => localDateKey(booking.start, zone)))].slice(0, 7);
-  if (!dates.length) return <Panel title={title} action={<Clock3 size={21} aria-hidden="true" />}><Empty>No hay citas ocupadas para distribuir por horas.</Empty></Panel>;
+  if (!dates.length) return <Panel title={title} className="booking-time-grid-panel" action={<Clock3 size={21} aria-hidden="true" />}><Empty>No hay citas ocupadas para distribuir por horas.</Empty></Panel>;
   const visibleBookings = active.filter(booking => dates.includes(localDateKey(booking.start, zone)));
   const schedule = openingSchedule(openingHours);
   const openingFor = (date: string) => schedule.get(new Date(`${date}T00:00:00Z`).getUTCDay()) ?? [];
@@ -50,7 +50,7 @@ function BookingTimeGrid({ bookings, zone, title, openingHours }: { bookings: Bo
     const bookingEnd = localMinutes(booking.end, zone);
     return { top: `${Math.max(0, (bookingStart - start) / span * 100)}%`, height: `${Math.max(6, (bookingEnd - bookingStart) / span * 100)}%` };
   };
-  return <Panel title={title} action={<Clock3 size={21} aria-hidden="true" />}>
+  return <Panel title={title} className="booking-time-grid-panel" action={<Clock3 size={21} aria-hidden="true" />}>
     <div className="booking-time-grid-scroll">
       <div className="agenda-timeline-legend" aria-label="Estados del horario">{(['available', 'reserved', 'closed'] as const).map(status => <span key={status}><i className={`agenda-timeline-dot agenda-timeline-dot--${status}`} />{status === 'available' ? 'Disponible' : status === 'reserved' ? 'Reservada' : 'No se trabaja'}</span>)}</div>
       <div className="booking-time-grid" aria-label="Distribución horaria de las citas">

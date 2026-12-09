@@ -137,6 +137,30 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .appointment-calendar .calendar-time { background: #10251f; border-color: #558778; color: var(--ink); }
 .appointment-calendar .calendar-time:disabled { background: #2a1d23; border-color: #7d4650; color: #d69aa3; }
 .appointment-calendar .muted { color: var(--muted); }
+.booking-form-panel {
+  position: relative;
+  z-index: 1;
+  margin-bottom: -1.05rem;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.booking-form-panel + .booking-time-grid-panel {
+  position: relative;
+  border-top-right-radius: 0;
+  border-top-left-radius: 0;
+  padding-top: 1.25rem;
+}
+.booking-form-panel + .booking-time-grid-panel::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: clamp(1.25rem, 8vw, 4.5rem);
+  right: clamp(1.25rem, 8vw, 4.5rem);
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--visual-cyan), var(--teal), var(--lime));
+  box-shadow: 0 0 18px #24d6a566;
+}
 .feedback { background: #143b2e; color: #c8f4dc; }
 .demo-login, .timer-box, .library-stats span { background: #13382d; }
 .bottom-nav { background: #06130f; border-top-color: var(--line); }
