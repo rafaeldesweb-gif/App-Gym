@@ -107,7 +107,7 @@ export function Panel({ title, children, action, className = '', interactiveHref
     event.preventDefault();
     window.location.href=interactiveHref;
   }
-  return <section className={`panel${interactive?' panel--interactive':''}${className?` ${className}`:''}`} role={interactive?'link':undefined} tabIndex={interactive?0:undefined} aria-label={interactive?interactiveLabel:undefined} onClick={interactive?navigate:undefined} onKeyDown={interactive?navigateFromKeyboard:undefined}><div className="panel-heading"><WaveTitle>{title}</WaveTitle>{action}</div>{children}</section>;
+  return <section className={`panel${interactive?' panel--interactive':''}${className?` ${className}`:''}`} role={interactive?'link':undefined} tabIndex={interactive?0:undefined} onClick={interactive?navigate:undefined} onKeyDown={interactive?navigateFromKeyboard:undefined}><div className="panel-heading"><WaveTitle>{title}</WaveTitle>{action}</div>{children}{interactive&&interactiveLabel&&<span className="sr-only">{interactiveLabel}</span>}</section>;
 }
 
 export function TextLink({ href, children, back = false }: { href: string; children: ReactNode; back?: boolean }) {

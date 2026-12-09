@@ -69,6 +69,18 @@ test('el registro no solicita medidas personales', async ({page})=>{
   await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
 });
 
+test('mantiene la alerta mientras quedan avisos sin leer', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/avisos');
+  const unreadIcons=page.locator('.list-icon--unread');
+  expect(await unreadIcons.count()).toBeGreaterThan(1);
+  await expect(page.locator('.notice-bell--alert')).toBeVisible();
+  await page.getByRole('button',{name:'Marcar como leído',exact:true}).first().click();
+  await expect(page.getByRole('status').filter({hasText:'Aviso marcado como leído.'})).toBeVisible();
+  await expect(page.locator('.notice-bell--alert')).toBeVisible();
+  await expect(page.locator('.list-icon--unread')).toHaveCount(1);
+});
+
 for (const role of roles) {
   test(`abre el panel con la sesión de ${role}`, async ({ page }) => {
     await login(page, role);

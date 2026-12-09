@@ -51,6 +51,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   const [expanded,setExpanded]=useState(false);
   const [sidebarCollapsed,setSidebarCollapsed]=useState(true);
   const unread=data?.notices.filter(notice=>!notice.read).length??0;
+  const hasUnreadNotices=Boolean(data?.notices.some(notice=>!notice.read));
   const appointmentAlert=(user.role==='Usuario'||user.role==='Entrenador')&&Boolean(data?.notices.some(notice=>!notice.read&&notice.bookingId));
   const updateAvatar=useCallback((url?:string)=>{
     setAvatarUrl(url);
@@ -99,7 +100,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     </aside>
     {expanded&&<button className="sidebar-backdrop" type="button" aria-label="Cerrar menú" onClick={()=>setExpanded(false)} />}
     <div className="dashboard-main">
-      <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className={`icon-button notice-bell${appointmentAlert?' notice-bell--appointment':''}`} href="/app/avisos" aria-label="Abrir avisos" title={appointmentAlert?'Tienes un aviso de cita pendiente':'Abrir avisos'}><Bell size={20}/>{appointmentAlert&&<span className="sr-only">Tienes un aviso de cita pendiente</span>}</a></div></header>
+      <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className={`icon-button notice-bell${hasUnreadNotices?' notice-bell--alert':''}${appointmentAlert?' notice-bell--appointment':''}`} href="/app/avisos" aria-label="Abrir avisos" title={appointmentAlert?'Tienes un aviso de cita pendiente':hasUnreadNotices?'Tienes avisos pendientes':'Abrir avisos'}><Bell size={20}/>{hasUnreadNotices&&<span className="sr-only">Tienes avisos pendientes{appointmentAlert?' y uno de cita':''}</span>}</a></div></header>
       <main className="dash-content" id="panel-contenido">
         <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
         {issue&&<Feedback text={issue} error/>}
@@ -127,7 +128,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
 function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refresh}) {
   const member=user.role==='Usuario';
   const trainer=user.role==='Entrenador';
-  const appointmentNotice= (member||trainer) && data.notices.some(notice=>!notice.read&&notice.bookingId);
+  const hasUnreadNotices=data.notices.some(notice=>!notice.read);
   const pendingAppointmentCount=member
     ? data.bookings.filter(booking=>booking.status==='pending_member').length
     : trainer
@@ -158,7 +159,7 @@ function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refr
     {member&&data.sessions.length>0&&<Panel title="Entrenamientos realizados" action={<Dumbbell size={20} aria-hidden="true" />}><TrainingHistoryList sessions={data.sessions} zone={data.site.timezone}/></Panel>}
     <div className="dash-split">
       <Panel title={member?'Próxima cita':'Siguiente cita de agenda'} interactiveHref={member?'/app/reservas':'/app/agenda'} interactiveLabel={member?'Abrir mis reservas':'Consultar agenda'} action={<CalendarDays size={20} aria-hidden="true"/>}>{next?<><BookingSummary booking={next} zone={data.site.timezone} showMember={!member}/><div className="booking-next-status"><span className={`pill ${next.status!=='confirmed'?'pill--neutral':''}`}>{bookingStatusText(next,user)}</span>{(next.status==='pending_trainer'||next.status==='pending_member')&&<PendingBookingActions booking={next} user={user} busy={!!busy} onConfirm={()=>void confirmNext()} onCancel={()=>void cancelNext()}/>}<Feedback text={bookingMessage}/><Feedback text={bookingError} error/></div></>:<Empty>No hay citas próximas.</Empty>}</Panel>
-      <Panel title={member?'Plan de comida':'Avisos recientes'} interactiveHref={member?'/app/nutricion':'/app/avisos'} interactiveLabel={member?'Explorar nutrición':'Abrir avisos'} action={member?<Utensils size={20} aria-hidden="true"/>:<span className={`notice-card-icon${appointmentNotice?' notice-card-icon--appointment':''}`}><Bell size={20} aria-hidden="true" />{appointmentNotice&&<span className="sr-only">Aviso de cita pendiente</span>}</span>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p className="notice-card-summary"><span>{data.notices[0].title}</span>{recentAppointmentNotice&&pendingAppointmentCount>0&&<span className="notice-pending-count" aria-label={`${pendingAppointmentCount} citas pendientes de confirmación`}>{pendingAppointmentCount}</span>}</p>:<Empty>Tu bandeja está vacía.</Empty>}</Panel>
+      <Panel title={member?'Plan de comida':'Avisos recientes'} interactiveHref={member?'/app/nutricion':'/app/avisos'} interactiveLabel={member?'Explorar nutrición':'Abrir avisos'} action={member?<Utensils size={20} aria-hidden="true"/>:<span className={`notice-card-icon${hasUnreadNotices?' notice-card-icon--appointment':''}`}><Bell size={20} aria-hidden="true" />{hasUnreadNotices&&<span className="sr-only">Aviso pendiente</span>}</span>}>{member?(recipe?<div className="mini-recipe">{recipe.image&&<img src={recipe.image} alt="" width="68" height="56"/>}<strong>{recipe.title}</strong></div>:<Empty>No hay recetas publicadas.</Empty>):data.notices[0]?<p className="notice-card-summary"><span>{data.notices[0].title}</span>{recentAppointmentNotice&&pendingAppointmentCount>0&&<span className="notice-pending-count" aria-label={`${pendingAppointmentCount} citas pendientes de confirmación`}>{pendingAppointmentCount}</span>}</p>:<Empty>Tu bandeja está vacía.</Empty>}</Panel>
     </div>
   </div>;
 }
