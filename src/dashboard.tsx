@@ -1,5 +1,5 @@
-import {Activity,ArrowRight,Bell,CalendarDays,Camera,ChevronDown,ClipboardList,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
-import {type FormEvent,useCallback,useEffect,useState} from 'react';
+import {Activity,ArrowRight,Bell,CalendarDays,Camera,ChevronDown,ChevronUp,ClipboardList,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
+import {type ChangeEvent,type FormEvent,useCallback,useEffect,useState} from 'react';
 import {useAction,type Refresh} from './actions';
 import {api,formatDate,formatMoney,messageOf,write} from './api';
 import {Bookings,BookingSummary,PendingBookingActions,bookingStatusText} from './bookings';
@@ -13,7 +13,7 @@ import {SuperadminAgenda} from './superadmin-agenda';
 import {SuperadminNutrition,SuperadminRoutines} from './superadmin-content';
 import {EditorialMediaEditor} from './site-editorial';
 import type {DashboardData,Preferences,Role,User} from './types';
-import {Brand,Empty,Feedback,Loading,Panel,UserAvatar,WaveTitle} from './ui';
+import {Brand,Empty,Feedback,Loading,Panel,StyledSelect,UserAvatar,WaveTitle} from './ui';
 
 const entries={
   inicio:{name:'Inicio',icon:Home},
@@ -39,16 +39,17 @@ const links:Record<Role,Section[]>={
   Superadmin:['inicio','sede','socios','agenda','rutinas','nutricion','cuotas','avisos','ajustes'],
 };
 const names:Record<Role,string>={Usuario:'Mi espacio',Entrenador:'Panel de entrenador',Administrativo:'Panel administrativo',Superadmin:'Panel de superadmin'};
-type Props={user:User;location:string;demo?:boolean;onLogout:()=>Promise<void>;onSessionExpired:()=>void;online:boolean};
+type Props={user:User;location:string;onLogout:()=>Promise<void>;onSessionExpired:()=>void;online:boolean};
 const statusLabel=(value:string)=>({active:'Activa',canceled:'Cancelada',trialing:'En prueba',past_due:'Pago pendiente',paid:'Pagado',pending:'En verificación',failed:'Fallido',refunded:'Reembolsado',partially_refunded:'Reembolso parcial',disputed:'En disputa',open:'Pendiente',void:'Anulada',uncollectible:'Incobrable',draft:'Borrador'}[value]??value);
 
-export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:Props) {
+export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props) {
   const part=(location.split('?')[0].split('/')[2]||'inicio') as Section;
   const section=links[user.role].includes(part)?part:'inicio';
   const [data,setData]=useState<DashboardData>();
   const [avatarUrl,setAvatarUrl]=useState(user.avatarUrl);
   const [issue,setIssue]=useState('');
   const [expanded,setExpanded]=useState(false);
+  const [moreExpanded,setMoreExpanded]=useState(false);
   const [sidebarCollapsed,setSidebarCollapsed]=useState(true);
   const unread=data?.notices.filter(notice=>!notice.read).length??0;
   const hasUnreadNotices=Boolean(data?.notices.some(notice=>!notice.read));
@@ -86,12 +87,13 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
   const nav=(keys:Section[])=>keys.map(key=>{
     const Icon=entries[key].icon;
     const href=key==='inicio'?'/app':`/app/${key}`;
-    return <a key={key} href={href} aria-label={entries[key].name} aria-current={section===key?'page':undefined} onClick={()=>setExpanded(false)}><Icon size={20} aria-hidden="true"/><span>{entries[key].name}</span>{key==='avisos'&&unread>0&&<b aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
+    const alert=key==='avisos'&&unread>0;
+    return <a key={key} className={alert?'nav-link--alert':undefined} href={href} aria-current={section===key?'page':undefined} onClick={()=>{setExpanded(false);setMoreExpanded(false);}}><Icon className={alert?'nav-icon--alert':undefined} size={20} aria-hidden="true"/><span>{entries[key].name}</span>{alert&&<b className="nav-alert-count" aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
   const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entries[section].name;
   const expandSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(false);};
   const collapseSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(true);};
-  return <div className={`dashboard wave-surface${sidebarCollapsed?' dashboard--sidebar-collapsed':''}`}>
+  return <div className={`dashboard wave-surface${sidebarCollapsed?' dashboard--sidebar-collapsed':''}${moreExpanded?' dashboard--more-open':''}`}>
     <a className="skip-link" href="#panel-contenido">Saltar al contenido</a>
     <aside className={`sidebar${expanded?' sidebar--open':''}${sidebarCollapsed?' sidebar--collapsed':''}`} id="panel-nav" onMouseEnter={expandSidebar} onMouseLeave={collapseSidebar} onFocusCapture={expandSidebar} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null)) collapseSidebar();}}>
       <Brand inverse logo={data?.site.editorial?.logo}/><p className="sidebar-context">{names[user.role]}</p>
@@ -100,7 +102,7 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
     </aside>
     {expanded&&<button className="sidebar-backdrop" type="button" aria-label="Cerrar menú" onClick={()=>setExpanded(false)} />}
     <div className="dashboard-main">
-      <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div>{demo&&<span className="demo-label">Demostración</span>}<a className={`icon-button notice-bell${hasUnreadNotices?' notice-bell--alert':''}${appointmentAlert?' notice-bell--appointment':''}`} href="/app/avisos" aria-label="Abrir avisos" title={appointmentAlert?'Tienes un aviso de cita pendiente':hasUnreadNotices?'Tienes avisos pendientes':'Abrir avisos'}><Bell size={20}/>{hasUnreadNotices&&<span className="sr-only">Tienes avisos pendientes{appointmentAlert?' y uno de cita':''}</span>}</a></div></header>
+      <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div><a className={`icon-button notice-bell${hasUnreadNotices?' notice-bell--alert':''}${appointmentAlert?' notice-bell--appointment':''}`} href="/app/avisos" aria-label="Abrir avisos" title={appointmentAlert?'Tienes un aviso de cita pendiente':hasUnreadNotices?'Tienes avisos pendientes':'Abrir avisos'}><Bell size={20}/>{hasUnreadNotices&&<span className="sr-only">Tienes avisos pendientes{appointmentAlert?' y uno de cita':''}</span>}</a></div></header>
       <main className="dash-content" id="panel-contenido">
         <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
         {issue&&<Feedback text={issue} error/>}
@@ -121,7 +123,10 @@ export function Dashboard({user,location,demo,onLogout,onSessionExpired,online}:
         {data&&section==='ajustes'&&<Account user={user} avatarUrl={avatarUrl} onAvatarChange={updateAvatar} onLogout={onLogout}/>}
       </main>
     </div>
-    {user.role==='Usuario'&&<nav className="bottom-nav" aria-label="Navegación rápida">{nav(['inicio','reservas','rutina','nutricion'])}<button onClick={()=>setExpanded(!expanded)} aria-expanded={expanded} aria-controls="panel-nav"><ChevronDown size={20}/><span>Más</span></button></nav>}
+    {user.role==='Usuario'&&<div className={`bottom-nav-dock${moreExpanded?' bottom-nav-dock--expanded':''}`}>
+      <nav className="bottom-nav" aria-label="Navegación rápida">{nav(['inicio','reservas','rutina','nutricion'])}<button type="button" className={`bottom-nav-more${moreExpanded?' bottom-nav-more--open':''}`} onClick={()=>setMoreExpanded(!moreExpanded)} aria-expanded={moreExpanded} aria-pressed={moreExpanded} aria-controls="panel-more-nav">{moreExpanded?<ChevronDown size={20}/>:<ChevronUp size={20}/>}<span>{moreExpanded?'Menos':'Más'}</span></button></nav>
+      {moreExpanded&&<nav id="panel-more-nav" className="bottom-nav bottom-nav--more" aria-label="Más opciones">{nav(['progreso','cuotas','avisos','qr','ajustes'])}</nav>}
+    </div>}
   </div>;
 }
 
@@ -199,7 +204,7 @@ function Billing({data,user,location,refresh}:{data:DashboardData;user:User;loca
       <button className="button button--outline" disabled={!!busy} onClick={()=>void go('/billing/portal')}>Abrir portal de pagos</button>
     </Panel>}
     {user.role==='Usuario'&&<Panel title="Tarifas disponibles"><div className="public-rates">{data.plans.map(plan=><article key={plan.id}><h3>{plan.name}</h3><p><strong>{formatMoney(plan.amount,plan.currency)}</strong> {intervalLabel(plan.interval)}</p><button className="button button--primary" disabled={!!busy} onClick={()=>void go('/billing/checkout',{planId:plan.id})}>Elegir {plan.name}</button></article>)}</div>{!data.plans.length&&<Empty>No hay tarifas publicadas.</Empty>}</Panel>}
-    <Panel title="Histórico de pagos" action={<CreditCard size={22} aria-hidden="true"/>}><label className="field-narrow">Estado<select value={filter} onChange={event=>setFilter(event.target.value)}><option value="">Todos</option>{[...new Set(data.payments.map(payment=>payment.status))].map(item=><option key={item} value={item}>{statusLabel(item)}</option>)}</select></label>
+    <Panel title="Histórico de pagos" action={<CreditCard size={22} aria-hidden="true"/>}><label className="field-narrow">Estado<StyledSelect value={filter} onChange={event=>setFilter(event.target.value)}><option value="">Todos</option>{[...new Set(data.payments.map(payment=>payment.status))].map(item=><option key={item} value={item}>{statusLabel(item)}</option>)}</StyledSelect></label>
     {history.length?<ul className="data-list">{history.map(p=><li key={p.id}><div><strong>{formatMoney(p.amount,p.currency)}</strong><p>{formatDate(p.at,data.site.timezone)}</p></div><span className="pill">{statusLabel(p.status)}</span>{p.receipt&&<a href={p.receipt} target="_blank" rel="noreferrer">Recibo</a>}</li>)}</ul>:<Empty>No hay cobros para mostrar.</Empty>}</Panel>
     {data.invoices?.length?<Panel title="Facturas"><ul className="data-list">{data.invoices.map(p=><li key={p.id}><div><strong>{formatMoney(p.amount,p.currency)}</strong><p>{formatDate(p.at,data.site.timezone)}</p></div><span className="pill">{statusLabel(p.status)}</span>{p.receipt&&<a href={p.receipt} target="_blank" rel="noreferrer">Factura</a>}</li>)}</ul></Panel>:null}
   </div>;
@@ -214,7 +219,7 @@ function Members({data,user,refresh}:{data:DashboardData;user:User;refresh:Refre
     void run('assign',()=>write('/assignments',values),'Asignación guardada.');
   }
   return <div className="page-stack"><Panel title={staff?'Socios activos de la sede':'Mis socios asignados'}>{data.members.length?<ul className="data-list">{data.members.map(member=><li key={member.id}><div className="list-main"><UserAvatar name={member.name} url={member.avatarUrl} /><strong>{member.name}</strong></div></li>)}</ul>:<Empty>No hay socios para mostrar.</Empty>}</Panel>
-    {staff&&data.trainers.length>0&&data.members.length>0&&<Panel title="Vincular socio y entrenador"><form className="form" onSubmit={assign}><label>Socio<select name="memberId">{data.members.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Entrenador<select name="trainerId">{data.trainers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><Feedback text={message}/><Feedback text={error} error/><button className="button button--primary" disabled={!!busy}>Guardar asignación</button></form></Panel>}</div>;
+    {staff&&data.trainers.length>0&&data.members.length>0&&<Panel title="Vincular socio y entrenador"><form className="form" onSubmit={assign}><label>Socio<StyledSelect name="memberId">{data.members.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</StyledSelect></label><label>Entrenador<StyledSelect name="trainerId">{data.trainers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</StyledSelect></label><Feedback text={message}/><Feedback text={error} error/><button className="button button--primary" disabled={!!busy}>Guardar asignación</button></form></Panel>}</div>;
 }
 
 function SiteSettings({data,user,refresh}:{data:DashboardData;user:User;refresh:Refresh}) {
@@ -225,16 +230,19 @@ function SiteSettings({data,user,refresh}:{data:DashboardData;user:User;refresh:
     void run('site',()=>write('/site',{name:form.get('name'),address:form.get('address'),openingHours:form.get('openingHours'),storyHours:Number(form.get('storyHours')),timezone:form.get('timezone'),currency:form.get('currency'),contact:{phone:String(form.get('phone')??'').trim(),email:String(form.get('email')??'').trim(),responsible:String(form.get('responsible')??'').trim(),bankAccountNumber:String(form.get('bankAccountNumber')??'').trim()},editorial:Object.fromEntries(['logoAlt','heroAlt','heroTitle','heroText','trainingAlt','trainingTitle','trainingText','personalTrainingAlt','personalTrainingTitle','personalTrainingText','weekPlanAlt','weekPlanTitle','weekPlanText','spaceAlt','spaceTitle','spaceText','coachingAlt','coachingTitle','coachingText','pricingAlt','pricingTitle','pricingText'].map(key=>[key,String(form.get(key)??'').trim()]))},'PATCH'),'Datos de la sede guardados.');
   }
   return <div className="page-stack"><Feedback text={message}/><Feedback text={error} error/>
-    <Panel title="Información pública"><form className="form" onSubmit={submit}><label>Nombre<input name="name" defaultValue={data.site.name} required maxLength={100}/></label><label>Dirección<input name="address" defaultValue={data.site.address} required maxLength={150}/></label><label>Horario<textarea name="openingHours" defaultValue={typeof data.site.openingHours==='string'?data.site.openingHours:''} rows={3} required maxLength={300}/></label><div className="form-grid"><label>Zona horaria<input name="timezone" defaultValue={data.site.timezone} required/></label><label>Moneda<select name="currency" defaultValue={data.site.currency}><option>EUR</option><option>USD</option><option>GBP</option></select></label><label>Duración de historias (horas)<input name="storyHours" type="number" min="1" max="72" defaultValue={data.site.storyHours} required/></label></div><div className="form-grid"><label>Teléfono<input name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={data.site.contact?.phone??''} maxLength={40}/></label><label>Correo<input name="email" type="email" inputMode="email" autoComplete="email" defaultValue={data.site.contact?.email??''} maxLength={254}/></label><label>Responsable<input name="responsible" defaultValue={data.site.contact?.responsible??''} maxLength={120}/></label><label>Número de cuenta del gimnasio<input name="bankAccountNumber" autoComplete="off" defaultValue={data.site.contact?.bankAccountNumber??''} maxLength={40}/></label></div><details><summary>Medios editoriales autorizados</summary><EditorialMediaEditor site={data.site} refresh={refresh}/></details><button className="button button--primary" disabled={!!busy}>Guardar sede</button></form></Panel>
-    <Panel title="Roles de la sede">{data.users?.length?<ul className="data-list">{data.users.map(item=><li key={item.id}><div className="list-main"><UserAvatar name={item.name} url={item.avatarUrl} /><strong>{item.name}</strong></div>{item.id===user.id||item.role==='Superadmin'?<span className="pill">{item.role}</span>:<form className="inline-actions" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);void run(item.id,()=>write('/roles',{userId:item.id,role:form.get('role'),enabled:item.enabled},'PATCH'),'Rol actualizado.');}}><label>Rol<select name="role" defaultValue={item.role}><option>Usuario</option><option>Entrenador</option><option>Administrativo</option></select></label><button className="button button--outline button--small" type="submit" disabled={!!busy}>Guardar rol</button><button className="button button--small" type="button" disabled={!!busy} onClick={()=>void run(`${item.id}:status`,()=>write('/roles',{userId:item.id,role:item.role,enabled:!item.enabled},'PATCH'),item.enabled?'Rol desactivado.':'Rol activado.')}>{item.enabled?'Desactivar':'Activar'}</button></form>}</li>)}</ul>:<Empty>No hay cuentas.</Empty>}</Panel>
+    <Panel title="Información pública"><form className="form" onSubmit={submit}><label>Nombre<input name="name" defaultValue={data.site.name} required maxLength={100}/></label><label>Dirección<input name="address" defaultValue={data.site.address} required maxLength={150}/></label><label>Horario<textarea name="openingHours" defaultValue={typeof data.site.openingHours==='string'?data.site.openingHours:''} rows={3} required maxLength={300}/></label><div className="form-grid"><label>Zona horaria<input name="timezone" defaultValue={data.site.timezone} required/></label><label>Moneda<StyledSelect name="currency" defaultValue={data.site.currency}><option>EUR</option><option>USD</option><option>GBP</option></StyledSelect></label><label>Duración de historias (horas)<input name="storyHours" type="number" min="1" max="72" defaultValue={data.site.storyHours} required/></label></div><div className="form-grid"><label>Teléfono<input name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={data.site.contact?.phone??''} maxLength={40}/></label><label>Correo<input name="email" type="email" inputMode="email" autoComplete="email" defaultValue={data.site.contact?.email??''} maxLength={254}/></label><label>Responsable<input name="responsible" defaultValue={data.site.contact?.responsible??''} maxLength={120}/></label><label>Número de cuenta del gimnasio<input name="bankAccountNumber" autoComplete="off" defaultValue={data.site.contact?.bankAccountNumber??''} maxLength={40}/></label></div><details><summary>Medios editoriales autorizados</summary><EditorialMediaEditor site={data.site} refresh={refresh}/></details><button className="button button--primary" disabled={!!busy}>Guardar sede</button></form></Panel>
+    <Panel title="Roles de la sede">{data.users?.length?<ul className="data-list">{data.users.map(item=><li key={item.id}><div className="list-main"><UserAvatar name={item.name} url={item.avatarUrl} /><strong>{item.name}</strong></div>{item.id===user.id||item.role==='Superadmin'?<span className="pill">{item.role}</span>:<form className="inline-actions" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);void run(item.id,()=>write('/roles',{userId:item.id,role:form.get('role'),enabled:item.enabled},'PATCH'),'Rol actualizado.');}}><label>Rol<StyledSelect name="role" defaultValue={item.role}><option>Usuario</option><option>Entrenador</option><option>Administrativo</option></StyledSelect></label><button className="button button--outline button--small" type="submit" disabled={!!busy}>Guardar rol</button><button className="button button--small" type="button" disabled={!!busy} onClick={()=>void run(`${item.id}:status`,()=>write('/roles',{userId:item.id,role:item.role,enabled:!item.enabled},'PATCH'),item.enabled?'Rol desactivado.':'Rol activado.')}>{item.enabled?'Desactivar':'Activar'}</button></form>}</li>)}</ul>:<Empty>No hay cuentas.</Empty>}</Panel>
     <Panel title="Auditoría reciente" action={<ClipboardList size={20} aria-hidden="true"/>}>{data.audit?.length?<ul className="data-list">{data.audit.map(item=><li key={item.id}><strong>{item.action}</strong><span>{formatDate(item.at,data.site.timezone,true)}</span></li>)}</ul>:<Empty>Aún no hay cambios auditados.</Empty>}</Panel>
   </div>;
 }
 
 function Account({user,avatarUrl,onAvatarChange,onLogout}:{user:User;avatarUrl?:string;onAvatarChange:(url?:string)=>void;onLogout:()=>Promise<void>}) {
   const [flags,setFlags]=useState<Preferences>();
+  const [avatarPreview,setAvatarPreview]=useState(avatarUrl);
+  const [avatarFile,setAvatarFile]=useState<File>();
   const {busy,error,message,run,setError}=useAction();
   useEffect(()=>{const controller=new AbortController();void api<Preferences>('/preferences',{signal:controller.signal}).then(setFlags).catch(issue=>{if(!controller.signal.aborted) setError(messageOf(issue));});return ()=>controller.abort();},[setError]);
+  useEffect(()=>{setAvatarPreview(avatarUrl);},[avatarUrl]);
   async function push() {
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) throw new Error('Este navegador no dispone de notificaciones push.');
     const {publicKey}=await api<{publicKey:string|null}>('/push/key');
@@ -248,27 +256,56 @@ function Account({user,avatarUrl,onAvatarChange,onLogout}:{user:User;avatarUrl?:
   function uploadAvatar(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form=event.currentTarget;
-    const file=new FormData(form).get('avatar');
+    const file=avatarFile??new FormData(form).get('avatar');
     if(!(file instanceof File)) return;
     void run('avatar',async()=>{
       const body=new FormData();
       body.append('avatar',file);
       const result=await api<{url:string}>('/profile/avatar',{method:'POST',body});
-      onAvatarChange(`${result.url}?v=${Date.now()}`);
+      const nextUrl=`${result.url}?v=${Date.now()}`;
+      onAvatarChange(nextUrl);
+      setAvatarPreview(nextUrl);
+      setAvatarFile(undefined);
       form.reset();
     },'Avatar actualizado.');
   }
+  function previewAvatar(event:ChangeEvent<HTMLInputElement>) {
+    const file=event.currentTarget.files?.[0];
+    setAvatarFile(file);
+    if(!file) {setAvatarPreview(avatarUrl);return;}
+    const reader=new FileReader();
+    reader.onload=()=>setAvatarPreview(String(reader.result));
+    reader.readAsDataURL(file);
+  }
   function removeAvatar() {
-    void run('avatar-remove',async()=>{await api('/profile/avatar',{method:'DELETE'});onAvatarChange(undefined);},'Avatar eliminado.');
+    void run('avatar-remove',async()=>{await api('/profile/avatar',{method:'DELETE'});onAvatarChange(undefined);setAvatarPreview(undefined);setAvatarFile(undefined);},'Avatar eliminado.');
   }
   return <div className="page-stack"><Feedback text={message}/><Feedback text={error} error/>
-    <Panel title="Mi cuenta"><div className="account-settings-grid">
-      <section className="account-settings-section" aria-labelledby="account-details-title"><h3 id="account-details-title">Datos de la cuenta</h3><p>{user.name} · {user.email}</p><div className="actions"><button type="button" className="button button--outline" onClick={()=>void onLogout()}>Cerrar sesión</button></div></section>
-      <section className="account-settings-section" aria-labelledby="avatar-title"><h3 id="avatar-title">Mi avatar</h3><div className="avatar-editor"><div className={`avatar avatar--large${avatarUrl?' avatar--image':''}`}>{avatarUrl?<img src={avatarUrl} alt={`Avatar de ${user.name}`}/>:user.name[0]}</div><div><p className="muted">Elige una imagen cuadrada en JPEG, PNG o WebP de hasta 5 MB.</p><form className="form" onSubmit={uploadAvatar}><label>Imagen del avatar<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" required/></label><button className="button button--primary" disabled={!!busy}>{busy==='avatar'?'Guardando…':'Guardar avatar'}</button></form>{avatarUrl&&<button type="button" className="button button--outline" disabled={!!busy} onClick={removeAvatar}>Eliminar avatar</button>}</div></div></section>
+    <Panel title="Mi cuenta"><div className="account-settings-card">
+      <form className="account-avatar-form" onSubmit={uploadAvatar}>
+        <div className="account-avatar-picker">
+          <div className="account-avatar-preview">
+            <div className={`avatar avatar--large${avatarPreview?' avatar--image':''}`}>{avatarPreview?<img src={avatarPreview} alt={`Vista previa del avatar de ${user.name}`}/>:user.name[0]}</div>
+            <label className="avatar-picker" title="Ingresar o cambiar avatar">
+              <Camera size={17} aria-hidden="true"/><span className="sr-only">Ingresar o cambiar avatar</span>
+              <input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Ingresar o cambiar avatar" onChange={previewAvatar}/>
+            </label>
+          </div>
+        </div>
+        <p className="muted account-avatar-help">Elige una imagen cuadrada en JPEG, PNG o WebP de hasta 5 MB.</p>
+        {avatarFile&&<p className="account-avatar-status" aria-live="polite">Vista previa lista. Pulsa “Guardar avatar” para aplicar el cambio.</p>}
+        <div className="actions account-avatar-actions">
+          <button className="button button--primary" disabled={!!busy||!avatarFile}>{busy==='avatar'?'Guardando…':'Guardar avatar'}</button>
+          {avatarUrl&&<button type="button" className="button button--outline" disabled={!!busy} onClick={removeAvatar}>Eliminar avatar</button>}
+        </div>
+      </form>
+      <section className="account-profile-details">
+        <p>{user.name} · {user.email}</p>
+        <button type="button" className="button button--outline account-logout-button" onClick={()=>void onLogout()}>Cerrar sesión</button>
+      </section>
     </div></Panel>
-    {user.role==='Usuario'&&<MemberQRCode user={user}/>}
-    <Panel title="Avisos y datos de progreso">{flags?<form className="form" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);const next={meals:form.has('meals'),email:form.has('email'),push:form.has('push'),progress:form.has('progress')};void run('preferences',async()=>{if(!flags.push&&next.push){const {publicKey}=await api<{publicKey:string|null}>('/push/key');if(!publicKey) throw new Error('Las notificaciones push aún no están disponibles.');}setFlags(await write<Preferences>('/preferences',next,'PATCH'));if(!flags.push&&next.push){try {await push();}catch(issue){setFlags(await write<Preferences>('/preferences',{push:false},'PATCH'));throw issue;}}},'Preferencias guardadas.');}}>
-      {([['meals','Recibir avisos de comidas'],['email','Recibir avisos por correo'],['push','Activar notificaciones push'],['progress','Consiento el registro de peso, cintura y altura para consultar mi progreso. Puedo retirar este consentimiento y borrar las mediciones.']] as const).filter(([key])=>key!=='progress'||user.role==='Usuario').map(([key,label])=><label key={`${key}:${flags[key]}`} className="check"><input type="checkbox" name={key} defaultChecked={flags[key]}/>{label}</label>)}
+    <Panel title="Avisos y datos de progreso" className="preferences-panel">{flags?<form className="form preferences-form" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);const next={meals:form.has('meals'),email:form.has('email'),push:form.has('push'),progress:form.has('progress')};void run('preferences',async()=>{if(!flags.push&&next.push){const {publicKey}=await api<{publicKey:string|null}>('/push/key');if(!publicKey) throw new Error('Las notificaciones push aún no están disponibles.');}setFlags(await write<Preferences>('/preferences',next,'PATCH'));if(!flags.push&&next.push){try {await push();}catch(issue){setFlags(await write<Preferences>('/preferences',{push:false},'PATCH'));throw issue;}}},'Preferencias guardadas.');}}>
+      {([['meals','Recibir avisos de comidas'],['email','Recibir avisos por correo'],['push','Activar notificaciones push'],['progress','Consiento el registro de peso, cintura y altura para consultar mi progreso. Puedo retirar este consentimiento y borrar las mediciones.']] as const).filter(([key])=>key!=='progress'||user.role==='Usuario').map(([key,label])=><label key={`${key}:${flags[key]}`} className="check"><input className="preference-radio" type="checkbox" name={key} defaultChecked={flags[key]}/>{label}</label>)}
       <button className="button button--primary" disabled={!!busy}>Guardar preferencias</button></form>:<Loading/>}</Panel>
   </div>;
 }

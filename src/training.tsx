@@ -1,9 +1,9 @@
-import { Activity, ChevronDown, CirclePlay, Dumbbell, Plus, Timer, Trash2 } from 'lucide-react';
+import { Activity, ChevronDown, CirclePlay, Dumbbell, Pencil, Plus, Timer, Trash2 } from 'lucide-react';
 import { type CSSProperties, type FormEvent, useEffect, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { api, formatDate, messageOf, write } from './api';
 import type { DashboardData, Preferences, Routine, RoutineItem, TrainingSet } from './types';
-import { Empty, Feedback, Loading, Panel, TextLink } from './ui';
+import { Empty, Feedback, Loading, Panel, StyledSelect, TextLink } from './ui';
 
 const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 
@@ -248,6 +248,8 @@ export function ProgressView({ data, refresh }: { data: DashboardData; refresh: 
   const [prefError, setPrefError] = useState('');
   const [deleting, setDeleting] = useState('');
   const [period, setPeriod] = useState(30);
+  const [editingHeight, setEditingHeight] = useState(false);
+  const [heightDraft, setHeightDraft] = useState('');
   const { busy, message, error, run, setError } = useAction(refresh);
   useEffect(() => {
     const controller = new AbortController();
@@ -261,25 +263,37 @@ export function ProgressView({ data, refresh }: { data: DashboardData; refresh: 
     const values = new FormData(form);
     const weight = Number(values.get('weight'));
     const waist = Number(values.get('waist'));
-    const height = Number(values.get('height'));
-    if (!weight && !waist && !height) { setError('Introduce al menos una medida.'); return; }
-    if (await run('measure', () => write('/progress', { ...(weight ? { weight } : {}), ...(waist ? { waist } : {}), ...(height ? { height } : {}) }), 'Medida guardada.')) form.reset();
+    if (!weight && !waist) { setError('Introduce el peso o la cintura.'); return; }
+    if (await run('measure', () => write('/progress', { ...(weight ? { weight } : {}), ...(waist ? { waist } : {}) }), 'Medidas guardadas.')) form.reset();
+  }
+
+  async function saveHeight(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const height = Number(new FormData(event.currentTarget).get('height'));
+    if (!height) { setError('Introduce una altura válida.'); return; }
+    const heightRecord = [...data.progress].filter(item => item.height != null).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const saved = await run('height', () => heightRecord ? write(`/progress/${heightRecord.id}`, { height }, 'PATCH') : write('/progress', { height }), 'Altura guardada.');
+    if (saved) setEditingHeight(false);
   }
 
   const start = Date.now() - period * 86400000;
   const sessions = data.sessions.filter(item => Date.parse(item.at) >= start);
   const records = data.progress.filter(item => Date.parse(item.at) >= start);
+  const measurementRecords = records.filter(item => item.weight != null || item.waist != null);
+  const heightRecord = [...data.progress].filter(item => item.height != null).sort((a, b) => b.at.localeCompare(a.at))[0];
+  const heightValue = heightRecord?.height;
   return <div className="page-stack"><Panel title="Resumen de actividad" action={<Activity size={21} aria-hidden="true" />}>
-    <label className="field-narrow standalone-label">Periodo<select value={period} onChange={event => setPeriod(Number(event.target.value))}><option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option></select></label>
+    <label className="field-narrow standalone-label">Periodo<StyledSelect value={period} onChange={event => setPeriod(Number(event.target.value))}><option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option></StyledSelect></label>
     <ActivityTimelineChart sessions={sessions} period={period} zone={data.site.timezone} />
     <p className="muted">El volumen es la suma de las repeticiones por la carga registrada en cada serie.</p>
-    </Panel><Panel title="Medidas personales">
+    </Panel><Panel title="Medidas personales" action={<div className="progress-height-summary"><span>{heightValue == null ? 'Altura sin registrar' : `Altura: ${decimal.format(heightValue)} cm`}</span><button className="progress-height-edit" type="button" aria-label={heightValue == null ? 'Añadir altura' : 'Editar altura'} aria-expanded={editingHeight} onClick={() => { setHeightDraft(heightValue == null ? '' : String(heightValue)); setEditingHeight(value => !value); }}><Pencil size={14} aria-hidden="true" /></button></div>}>
     <Feedback text={message} /><Feedback text={error || prefError} error />
     {preference === undefined && !prefError && <Loading label="Consultando tu autorización…" />}
     {preference === false && <><Empty>El seguimiento de medidas es opcional.</Empty><TextLink href="/app/ajustes">Gestionar autorización en ajustes</TextLink></>}
-    {preference === true && <form className="form" onSubmit={save}><div className="field-grid"><label>Peso (kg)<input name="weight" type="number" min="20" max="500" step="0.1" /></label><label>Cintura (cm)<input name="waist" type="number" min="25" max="400" step="0.1" /></label><label>Altura (cm)<input name="height" type="number" min="50" max="300" step="0.1" /></label></div><button className="button button--primary" disabled={!!busy}>Guardar medida</button></form>}
-    {records.length > 0 && <><MeasurementsTimelineChart records={records} zone={data.site.timezone} /><WeightTimelineChart records={records} zone={data.site.timezone} /></>}
-    {records.length ? <div className="table-scroll"><table><caption>Medidas en los últimos {period} días</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Peso</th><th scope="col">Cintura</th><th scope="col">Altura</th><th scope="col">Acción</th></tr></thead><tbody>{records.map(item => <tr key={item.id}><th scope="row">{formatDate(item.at, data.site.timezone)}</th><td>{item.weight == null ? '—' : `${decimal.format(item.weight)} kg`}</td><td>{item.waist == null ? '—' : `${decimal.format(item.waist)} cm`}</td><td>{item.height == null ? '—' : `${decimal.format(item.height)} cm`}</td><td>{deleting === item.id ? <button className="link-button danger-text" type="button" disabled={!!busy} onClick={() => { void run(item.id, () => write(`/progress/${item.id}`, undefined, 'DELETE'), 'Medida eliminada.').then(() => setDeleting('')); }}>Confirmar borrado</button> : <button type="button" className="icon-button" aria-label={`Eliminar medida de ${formatDate(item.at, data.site.timezone)}`} onClick={() => setDeleting(item.id)}><Trash2 size={18} /></button>}</td></tr>)}</tbody></table></div> : <Empty>No hay medidas registradas para este periodo.</Empty>}
+    {editingHeight && <form className="progress-height-editor" onSubmit={saveHeight}><label>Altura (cm)<input name="height" type="number" min="50" max="300" step="0.1" value={heightDraft} onChange={event => setHeightDraft(event.target.value)} required /></label><div className="inline-actions"><button className="button button--primary button--small" disabled={busy === 'height'}>Guardar altura</button><button className="button button--outline button--small" type="button" onClick={() => setEditingHeight(false)}>Cancelar</button></div></form>}
+    {preference === true && <form className="form progress-measurement-form" onSubmit={save}><div className="field-grid"><label>Peso (kg)<input name="weight" type="number" min="20" max="500" step="0.1" /></label><label>Cintura (cm)<input name="waist" type="number" min="25" max="400" step="0.1" /></label></div><button className="button button--primary" disabled={!!busy}>Guardar medidas</button></form>}
+    {measurementRecords.length > 0 && <><MeasurementsTimelineChart records={measurementRecords} zone={data.site.timezone} /><WeightTimelineChart records={measurementRecords} zone={data.site.timezone} /></>}
+    {measurementRecords.length ? <div className="table-scroll"><table><caption>Medidas en los últimos {period} días</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Peso</th><th scope="col">Cintura</th><th scope="col">Acción</th></tr></thead><tbody>{measurementRecords.map(item => <tr key={item.id}><th scope="row">{formatDate(item.at, data.site.timezone)}</th><td>{item.weight == null ? '—' : `${decimal.format(item.weight)} kg`}</td><td>{item.waist == null ? '—' : `${decimal.format(item.waist)} cm`}</td><td>{deleting === item.id ? <button className="link-button danger-text" type="button" disabled={!!busy} onClick={() => { void run(item.id, () => write(`/progress/${item.id}`, undefined, 'DELETE'), 'Medida eliminada.').then(() => setDeleting('')); }}>Confirmar borrado</button> : <button type="button" className="icon-button progress-delete-button" aria-label={`Eliminar medida de ${formatDate(item.at, data.site.timezone)}`} onClick={() => setDeleting(item.id)}><Trash2 size={18} /></button>}</td></tr>)}</tbody></table></div> : <Empty>No hay medidas registradas para este periodo.</Empty>}
   </Panel></div>;
 }
 
@@ -296,7 +310,7 @@ export function RoutineEditor({ data, refresh }: { data: DashboardData; refresh:
     if (await run('routine', () => write('/routines', { memberId: text('member'), title: text('title'), level: text('level'), objective: text('objective'), days: Number(fields.get('days')), items }), 'Rutina asignada.')) { form.reset(); setRows([0]); }
   }
   return <Panel title="Crear y asignar una rutina">{!data.members.length ? <Empty>No tienes socios asignados.</Empty> : <form className="form" onSubmit={save}>
-    <div className="field-grid"><label>Socio<select name="member" required><option value="">Elige un socio</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label><label>Título<input name="title" maxLength={100} required /></label><label>Nivel<select name="level"><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></select></label><label>Objetivo<input name="objective" maxLength={120} required /></label><label>Días de repetición<input name="days" type="number" min="1" max="7" defaultValue="3" required /></label></div>
+    <div className="field-grid"><label>Socio<StyledSelect name="member" required><option value="">Elige un socio</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</StyledSelect></label><label>Título<input name="title" maxLength={100} required /></label><label>Nivel<StyledSelect name="level"><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></StyledSelect></label><label>Objetivo<input name="objective" maxLength={120} required /></label><label>Días de repetición<input name="days" type="number" min="1" max="7" defaultValue="3" required /></label></div>
     {rows.map((row, index) => <fieldset className="edit-group" key={row}><legend>Ejercicio {index + 1}</legend><div className="form"><label>Nombre del ejercicio<input name={`exercise-${row}`} maxLength={120} required /></label><div className="field-grid field-grid--three"><label>Series<input type="number" name={`sets-${row}`} min="1" max="12" defaultValue="3" required /></label><label>Repeticiones<input type="number" name={`reps-${row}`} min="1" max="200" defaultValue="10" required /></label><label>Descanso (s)<input type="number" name={`rest-${row}`} min="0" max="900" defaultValue="60" required /></label></div><label>Instrucciones<textarea name={`instructions-${row}`} rows={2} maxLength={600} required /></label><label>Alternativa<input name={`alternative-${row}`} maxLength={250} /></label>{rows.length > 1 && <button type="button" className="link-button danger-text" onClick={() => setRows(rows.filter(value => value !== row))}>Eliminar ejercicio {index + 1}</button>}</div></fieldset>)}
     <Feedback text={message} /><Feedback text={error} error /><div className="actions"><button type="button" className="button button--outline" onClick={() => { setRows([...rows, key]); setKey(key + 1); }}><Plus size={18} aria-hidden="true" />Añadir ejercicio</button><button className="button button--primary" disabled={!!busy}>{busy ? 'Asignando…' : 'Asignar rutina'}</button></div>
   </form>}</Panel>;

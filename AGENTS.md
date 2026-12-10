@@ -42,6 +42,14 @@ Las pruebas E2E sirven el build mediante Express. Ejecuta `npm run build` antes 
 - Conserva la accesibilidad: etiquetas asociadas a inputs, nombres accesibles, navegación por teclado y estados comunicados.
 - Para cambios de PWA, comprueba el artefacto compilado servido por Express, no solo el código fuente.
 
+## Convenciones visuales actuales
+
+- La variante visual activa usa `src/styles/visual-variant.css` y debe conservar la paleta `#000F00`, `#285247`, `#24D6A5`, `#D7FF70` y `#EDF9F0`.
+- Los desplegables de todos los roles deben utilizar el componente `StyledSelect` para mantener el mismo aspecto, estados de foco, teclado y menú Glassmorphism de la barra lateral.
+- Las ventanas superpuestas y menús abiertos deben usar contorno `#24D6A5`; el fondo del dashboard y el Gradientmesh deben continuar sin cortes ni franjas claras.
+- En progreso del socio, la altura se registra una sola vez y se edita desde el control de altura; los registros diarios contienen peso y cintura.
+- Los cambios de interfaz deben comprobarse en móvil, tableta y escritorio, además del E2E afectado.
+
 ## Verificación antes de entregar
 
 Ejecuta, como mínimo:

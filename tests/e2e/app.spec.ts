@@ -39,6 +39,17 @@ test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ pag
   for (const role of roles) await expect(page.getByRole('button', { name: role, exact: true })).toBeVisible();
 });
 
+test('el dashboard cubre el alto completo en escritorio', async ({page})=>{
+  await page.setViewportSize({width:1280,height:800});
+  await login(page,'Usuario');
+  await page.goto('/app');
+  const viewportHeight=await page.evaluate(()=>window.innerHeight);
+  const dashboardHeight=await page.locator('.dashboard').evaluate(element=>element.getBoundingClientRect().height);
+  const mainBottom=await page.locator('.dashboard-main').evaluate(element=>element.getBoundingClientRect().bottom);
+  expect(dashboardHeight).toBeGreaterThanOrEqual(viewportHeight);
+  expect(mainBottom).toBeGreaterThanOrEqual(viewportHeight);
+});
+
 test('auditoría automatizada de accesibilidad del acceso', async ({page,browserName})=>{
   test.skip(browserName==='firefox','El motor Firefox distribuido por Playwright en Windows cierra la página al ejecutar axe en /acceso.');
   await page.goto('/acceso');
@@ -65,20 +76,34 @@ test('el registro no solicita medidas personales', async ({page})=>{
   await expect(page.getByRole('heading',{name:'Evolución de medidas'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Evolución del peso'})).toBeVisible();
   await expect(page.locator('.progress-measurement-chart svg')).toHaveCount(2);
+  await expect(page.locator('.progress-delete-button').first()).toHaveCSS('border-top-color','rgba(255, 141, 112, 0.667)');
   expect(await page.locator('.dashboard').evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(await page.evaluate(() => window.innerHeight));
+  const heightEditor=page.getByRole('button',{name:/altura/i}).first();
+  await expect(heightEditor).toBeVisible();
+  await heightEditor.click();
   await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
 });
 
 test('mantiene la alerta mientras quedan avisos sin leer', async ({page})=>{
   await login(page,'Usuario');
+  await page.setViewportSize({width:401,height:755});
+  await page.goto('/app');
+  await page.getByRole('navigation',{name:'Navegación rápida'}).getByRole('button',{name:'Más',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Más opciones'}).locator('a.nav-link--alert')).toBeVisible();
   await page.goto('/app/avisos');
   const unreadIcons=page.locator('.list-icon--unread');
+  const menuAlert=page.locator('.sidebar nav a.nav-link--alert');
   expect(await unreadIcons.count()).toBeGreaterThan(1);
+  await expect(menuAlert).toHaveCount(1);
+  await expect(menuAlert).toHaveClass(/nav-link--alert/);
   await expect(page.locator('.notice-bell--alert')).toBeVisible();
+  await expect(page.locator('.panel-heading .notice-card-icon--appointment')).toBeVisible();
   await page.getByRole('button',{name:'Marcar como leído',exact:true}).first().click();
   await expect(page.getByRole('status').filter({hasText:'Aviso marcado como leído.'})).toBeVisible();
   await expect(page.locator('.notice-bell--alert')).toBeVisible();
   await expect(page.locator('.list-icon--unread')).toHaveCount(1);
+  await page.getByRole('button',{name:'Marcar como leído',exact:true}).first().click();
+  await expect(menuAlert).toHaveCount(0);
 });
 
 test('cambia el botón de demostración al reproducir', async ({page})=>{
@@ -93,6 +118,68 @@ test('cambia el botón de demostración al reproducir', async ({page})=>{
   expect(await playing.evaluate(element => { const style=getComputedStyle(element); return [style.borderTopColor,style.backgroundColor,style.color]; })).toEqual(['rgb(237, 249, 240)','rgb(168, 199, 187)','rgb(40, 82, 71)']);
   await playing.click();
   await expect(page.getByRole('button',{name:'Reproducir demostración',exact:true}).first()).toBeVisible();
+});
+
+test('previsualiza el avatar desde ajustes antes de guardarlo', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/ajustes');
+  await expect(page.getByText('Datos de la cuenta',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Mi avatar',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Mi código QR personal',exact:true})).toHaveCount(0);
+  const save=page.getByRole('button',{name:'Guardar avatar',exact:true});
+  await expect(save).toBeDisabled();
+  await page.locator('input[name=avatar]').setInputFiles({
+    name:'avatar.png',
+    mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'),
+  });
+  await expect(save).toBeEnabled();
+  await expect(page.getByText('Vista previa lista. Pulsa “Guardar avatar” para aplicar el cambio.',{exact:true})).toBeVisible();
+  const logout=page.locator('.account-profile-details').getByRole('button',{name:'Cerrar sesión',exact:true});
+  await expect(logout).toBeVisible();
+  await expect(logout).toHaveCSS('justify-self','center');
+  await expect(logout).toHaveCSS('border-top-color','rgba(240, 100, 111, 0.4)');
+  expect(await logout.evaluate(element=>element.getBoundingClientRect().height)).toBeLessThan(44);
+});
+
+test('aplica el efecto glass a la navegación inferior', async ({page})=>{
+  await login(page,'Usuario');
+  await page.setViewportSize({width:401,height:755});
+  await page.goto('/app');
+  const dock=page.locator('.bottom-nav-dock');
+  const nav=page.getByRole('navigation',{name:'Navegación rápida'});
+  const active=nav.getByRole('link',{name:'Inicio',exact:true});
+  await expect(nav).toBeVisible();
+  await expect(active).toHaveAttribute('aria-current','page');
+  const glass=await dock.evaluate(element=>{const style=getComputedStyle(element);return {background:style.backgroundImage,shadow:style.boxShadow,border:style.borderTopColor};});
+  expect(glass.background).toContain('linear-gradient');
+  expect(glass.shadow).not.toBe('none');
+  expect(glass.border).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await active.evaluate(element=>{const style=getComputedStyle(element);return [style.transform,style.boxShadow]})).not.toEqual(['none','none']);
+  const more=nav.getByRole('button',{name:'Más',exact:true});
+  await expect(more.locator('svg')).toHaveClass(/lucide-chevron-up/);
+  await more.click();
+  const less=nav.getByRole('button',{name:'Menos',exact:true});
+  await expect(less).toHaveAttribute('aria-pressed','true');
+  await expect(less.locator('svg')).toHaveClass(/lucide-chevron-down/);
+  await expect(page.getByRole('navigation',{name:'Más opciones'})).toBeVisible();
+  await expect(page.locator('.sidebar--open')).toHaveCount(0);
+  await expect(page.locator('.dashboard--more-open')).toBeVisible();
+});
+
+test('muestra preferencias circulares y centra su guardado', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/ajustes');
+  const panel=page.locator('.preferences-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.preference-radio')).toHaveCount(4);
+  await expect(panel.locator('.panel-heading .wave-title')).toHaveCSS('text-align','center');
+  await expect(panel.locator('.preferences-form')).toHaveCSS('row-gap','8px');
+  await expect(panel.locator('.preferences-form .check').first()).toHaveCSS('margin-top','5.6px');
+  const save=panel.getByRole('button',{name:'Guardar preferencias',exact:true});
+  await expect(save).toHaveCSS('justify-self','center');
+  expect(await save.evaluate(element=>element.getBoundingClientRect().height)).toBeLessThan(44);
+  await expect(panel.locator('.preference-radio').first()).toHaveCSS('border-radius','50%');
 });
 
 for (const role of roles) {

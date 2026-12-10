@@ -8,7 +8,8 @@ import { Empty, Feedback, Loading, Panel, TextLink } from './ui';
 
 export function Notices({ data, user, refresh }: { data: DashboardData; user: User; refresh: Refresh }) {
   const { busy, error, message, run } = useAction(refresh);
-  return <Panel title="Bandeja de avisos" action={<Bell size={22} aria-hidden="true" />}>
+  const hasUnread=data.notices.some(notice=>!notice.read);
+  return <Panel title="Bandeja de avisos" action={<span className={`notice-card-icon${hasUnread?' notice-card-icon--appointment':''}`}><Bell size={22} aria-hidden="true" />{hasUnread&&<span className="sr-only">Aviso pendiente</span>}</span>}>
     <Feedback text={message} /><Feedback text={error} error />
     {data.notices.length ? <ul className="data-list notice-list">{data.notices.map(notice => {
       const booking=notice.bookingId?data.bookings.find(item=>item.id===notice.bookingId):undefined;

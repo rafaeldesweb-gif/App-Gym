@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useState, type CSSProperties, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
 import { Activity, ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
 export function Brand({ href = '/', inverse = false, logo }: { href?: string; inverse?: boolean; logo?: string }) {
@@ -34,6 +34,139 @@ export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
       {visible ? <EyeOff size={19} aria-hidden="true"/> : <Eye size={19} aria-hidden="true"/>}
     </button>
   </span>;
+}
+
+type StyledSelectProps = {
+  children: ReactNode;
+  id?: string;
+  name?: string;
+  value?: string | number;
+  defaultValue?: string | number;
+  required?: boolean;
+  disabled?: boolean;
+  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
+};
+
+export function StyledSelect({ children, id, name, value, defaultValue, required, disabled, onChange }: StyledSelectProps) {
+  const generatedId = useId();
+  const listboxId = `${id ?? generatedId}-options`;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const native = useRef<HTMLSelectElement>(null);
+  const options = Children.toArray(children).flatMap(child => {
+    if (!isValidElement(child) || child.type !== 'option') return [];
+    const option = child as ReactElement<{ value?: string | number; disabled?: boolean; children?: ReactNode }>;
+    return [{ value: String(option.props.value ?? option.props.children ?? ''), label: option.props.children, disabled: Boolean(option.props.disabled) }];
+  });
+  const initialValue = String(defaultValue ?? options[0]?.value ?? '');
+  const [uncontrolledValue, setUncontrolledValue] = useState(initialValue);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, options.findIndex(option => option.value === String(value ?? initialValue))));
+  const selectedValue = value === undefined ? uncontrolledValue : String(value);
+  const selected = options.find(option => option.value === selectedValue) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function closeFromOutside(event: PointerEvent) {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', closeFromOutside);
+    return () => document.removeEventListener('pointerdown', closeFromOutside);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const option = wrapper.current?.querySelector<HTMLElement>(`[data-option-index="${activeIndex}"]`);
+    option?.focus();
+    return undefined;
+  }, [activeIndex, open]);
+
+  function emitChange(nextValue: string) {
+    setUncontrolledValue(nextValue);
+    const element = native.current;
+    if (!element) return;
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    setter?.call(element, nextValue);
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    setOpen(false);
+  }
+
+  function choose(index: number) {
+    const option = options[index];
+    if (!option || option.disabled) return;
+    emitChange(option.value);
+  }
+
+  function onNativeChange(event: ChangeEvent<HTMLSelectElement>) {
+    setUncontrolledValue(event.target.value);
+    onChange?.(event);
+  }
+
+  function onTriggerKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (disabled) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setActiveIndex(Math.max(0, options.findIndex(option => option.value === selectedValue)));
+      setOpen(true);
+    }
+  }
+
+  function onOptionKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      setActiveIndex((index + direction + options.length) % options.length);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      choose(index);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      setOpen(false);
+    }
+  }
+
+  return <div className="styled-select" ref={wrapper}>
+    <select
+      ref={native}
+      className="styled-select-native"
+      id={id}
+      name={name}
+      value={value === undefined ? undefined : String(value)}
+      defaultValue={value === undefined ? String(defaultValue ?? '') : undefined}
+      required={required}
+      disabled={disabled}
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={onNativeChange}
+    >{children}</select>
+    <button
+      className="styled-select-trigger"
+      type="button"
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-controls={listboxId}
+      disabled={disabled}
+      onClick={() => setOpen(current => !current)}
+      onKeyDown={onTriggerKeyDown}
+    >
+      <span>{selected?.label ?? 'Seleccionar una opción'}</span>
+      <span className="styled-select-chevron" aria-hidden="true" />
+    </button>
+    {open && <div className="styled-select-menu" id={listboxId} role="listbox" aria-label={selected ? String(selected.label) : 'Opciones'}>
+      {options.map((option, index) => <button
+        className={`styled-select-option${option.value === selectedValue ? ' styled-select-option--selected' : ''}`}
+        type="button"
+        role="option"
+        aria-selected={option.value === selectedValue}
+        aria-disabled={option.disabled}
+        data-option-index={index}
+        tabIndex={activeIndex === index ? 0 : -1}
+        key={`${option.value}-${index}`}
+        disabled={option.disabled}
+        onClick={() => choose(index)}
+        onKeyDown={event => onOptionKeyDown(event, index)}
+      >{option.label}</button>)}
+    </div>}
+  </div>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {

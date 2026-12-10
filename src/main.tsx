@@ -140,7 +140,7 @@ function App() {
   }
   else if (privateRoute) {
     if (!ready) content = <main className="standalone-state"><Brand /><Loading label="Abriendo tu panel…" /></main>;
-    else if (user) content = <Dashboard key={user.id} user={user} location={location} demo={publicData?.demo} onLogout={logout} onSessionExpired={expire} online={online} />;
+    else if (user) content = <Dashboard key={user.id} user={user} location={location} onLogout={logout} onSessionExpired={expire} online={online} />;
     else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Tu panel</WaveTitle><Feedback text={online ? 'Accede a tu cuenta para continuar.' : 'Conéctate a internet para acceder a tu panel.'} /></main>;
   } else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Página no disponible</WaveTitle><a className="button button--primary" href="/">Volver al inicio</a></main>;
 

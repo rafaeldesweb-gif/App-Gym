@@ -2,7 +2,7 @@ import {useState,type FormEvent} from 'react';
 import {useAction,type Refresh} from './actions';
 import {write} from './api';
 import type {Recipe} from './types';
-import {Feedback,Panel} from './ui';
+import {Feedback,Panel,StyledSelect} from './ui';
 
 export function RecipeEditor({recipes,refresh}:{recipes:Recipe[];refresh:Refresh}) {
   const [selected,setSelected]=useState('');
@@ -30,7 +30,7 @@ export function RecipeEditor({recipes,refresh}:{recipes:Recipe[];refresh:Refresh
     await run('recipe',()=>write(recipe?`/recipes/${recipe.id}`:'/recipes',body,recipe?'PATCH':'POST'),recipe?'Receta actualizada.':'Receta publicada.');
   }
   return <Panel title="Recetario editorial">
-    <label className="field-narrow">Receta<select value={selected} onChange={event=>setSelected(event.target.value)}><option value="">Nueva receta</option>{recipes.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+    <label className="field-narrow">Receta<StyledSelect value={selected} onChange={event=>setSelected(event.target.value)}><option value="">Nueva receta</option>{recipes.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</StyledSelect></label>
     <form className="form" key={selected} onSubmit={save}>
       <label>Título<input name="title" defaultValue={recipe?.title} maxLength={110} required/></label>
       <label>Descripción<textarea name="description" rows={2} defaultValue={recipe?.description} maxLength={300} required/></label>

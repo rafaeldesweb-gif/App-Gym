@@ -3,7 +3,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { api, formatDate, messageOf } from './api';
 import type { AgendaRange, Site, SuperadminAgenda } from './types';
-import { Empty, Feedback, Loading, Panel, UserAvatar } from './ui';
+import { Empty, Feedback, Loading, Panel, StyledSelect, UserAvatar } from './ui';
 
 const weekdays = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-ES');
@@ -210,7 +210,7 @@ export function SuperadminAgenda({ site }: { site: Site }) {
 
   return <div className="page-stack superadmin-agenda">
     <Panel title="Almanaque de apertura" action={<CalendarDays size={21} aria-hidden="true" />}>
-      {data && data.sites.length > 1 ? <label className="field-narrow">Sede<select value={siteId} onChange={event => setSiteId(event.target.value)}>{data.sites.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label> : null}
+      {data && data.sites.length > 1 ? <label className="field-narrow">Sede<StyledSelect value={siteId} onChange={event => setSiteId(event.target.value)}>{data.sites.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</StyledSelect></label> : null}
       <p className="agenda-selected-date"><CalendarClock size={17} aria-hidden="true" />{plainDateLabel(date)}</p>
       <Calendar date={date} month={month} site={selectedSite} onDateChange={chooseDate} onMonthChange={setMonth} />
       {error && <Feedback text={error} error />}
