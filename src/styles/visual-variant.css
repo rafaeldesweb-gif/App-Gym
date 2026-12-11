@@ -1369,3 +1369,119 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
   background: linear-gradient(135deg, #eaff9b, #50edbf);
   color: #062219;
 }
+
+/* Acceso: campos más contenidos, acción centrada y enlaces legibles sobre el fondo oscuro. */
+.access-inner > .form > label {
+  width: 70%;
+  margin-inline: auto;
+}
+
+.access-inner > .form > label > input:not([type="checkbox"], [type="radio"]),
+.access-inner > .form > label > .password-field,
+.access-inner > .form > label > .password-field input {
+  width: 100%;
+  margin-inline: 0;
+}
+
+.access-inner > .wave-title,
+.access-inner > p {
+  text-align: center;
+}
+
+.access-inner > .form > .button--primary,
+.access-inner > .form > .button--lime {
+  justify-self: center;
+}
+
+.access-inner > .text-link,
+.access-inner > .access-links .link-button {
+  color: #24d6a5;
+}
+
+.access-inner > .access-links {
+  justify-content: center;
+}
+
+.access-inner > .text-link:hover,
+.access-inner > .access-links .link-button:hover {
+  color: #d7ff70;
+}
+
+.landing-stories .panel--interactive {
+  border-color: #24d6a5;
+  cursor: pointer;
+  transition: border-color .24s ease, box-shadow .24s ease, transform .24s ease;
+}
+
+.landing-stories .panel--interactive:hover,
+.landing-stories .panel--interactive:focus-visible {
+  border-color: #24d6a5;
+  box-shadow: 0 0 0 1px #24d6a533, 0 18px 42px #000f0055;
+}
+
+.landing-stories-access-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "copy example";
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.landing-story-copy {
+  grid-area: copy;
+  min-width: 0;
+}
+
+.landing-story-copy p {
+  margin-bottom: 0;
+}
+
+.landing-story-example {
+  grid-area: example;
+  display: grid;
+  justify-items: center;
+  gap: .35rem;
+  justify-self: end;
+  min-width: 6rem;
+}
+
+.landing-story-example .story-orbit-ring {
+  width: 76px;
+  height: 76px;
+  padding: 3px;
+  background: var(--teal);
+}
+
+.landing-story-example .story-orbit-visual {
+  border-color: #edf9f0;
+  background: #10251f;
+}
+
+.landing-story-example .story-orbit-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 540px) {
+  .landing-stories-access-body {
+    grid-template-columns: minmax(0, 1fr) 76px;
+    grid-template-areas: "copy example";
+    gap: .65rem;
+  }
+
+  .landing-story-example {
+    justify-self: end;
+    min-width: 0;
+  }
+
+  .landing-story-example .story-orbit-ring {
+    width: 66px;
+    height: 66px;
+  }
+
+  .landing-story-example .story-orbit-name {
+    max-width: 76px;
+    font-size: .68rem;
+  }
+}

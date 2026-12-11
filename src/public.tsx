@@ -133,7 +133,7 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
           </div>
         </section>
         <div className="wrap">
-          <HomeStories user={user} />
+          <HomeStories user={user} exampleImage={personalTraining} />
           <section className="public-overview" aria-label="Servicios principales">
             <div>{training?<EditorialMedia className="public-overview-media" src={training} alt={editorial?.trainingAlt??trainingTitle}/>:<Dumbbell size={23} aria-hidden="true" />}<WaveTitle>{trainingTitle}</WaveTitle><p>{trainingText}</p></div>
             <div>{personalTraining?<EditorialMedia className="public-overview-media" src={personalTraining} alt={editorial?.personalTrainingAlt??personalTrainingTitle}/>:<UsersRound size={23} aria-hidden="true" />}<WaveTitle>{personalTrainingTitle}</WaveTitle><p>{personalTrainingText}</p></div>
@@ -227,7 +227,7 @@ export function Access({ demo, logo, onSession, initialMessage }: { demo?: boole
           {mode !== 'reset' && <label>Contraseña<PasswordInput name="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={mode === 'signup' ? 12 : undefined} maxLength={128} aria-describedby={error ? 'access-error' : undefined} /></label>}
           {mode === 'signup' && <p className="fine-print">Consulta cómo tratamos tus datos en la <a href="/privacidad">información de privacidad</a>.</p>}
           {error && <div id="access-error"><Feedback text={error} error /></div>}<Feedback text={result} />
-          <button className="button button--primary" disabled={!!busy}>{busy === mode ? 'Enviando…' : mode === 'signup' ? 'Crear cuenta' : mode === 'reset' ? 'Enviar enlace' : 'Acceder'}</button>
+          <button className={`button ${mode === 'login' ? 'button--lime' : 'button--primary'}`} disabled={!!busy}>{busy === mode ? 'Enviando…' : mode === 'signup' ? 'Crear cuenta' : mode === 'reset' ? 'Enviar enlace' : 'Acceder'}</button>
         </form>
         <div className="access-links">{mode === 'login' ? <><button type="button" className="link-button" onClick={() => choose('signup')}>Crear una cuenta</button><button type="button" className="link-button" onClick={() => choose('reset')}>He olvidado mi contraseña</button></> : <button type="button" className="link-button" onClick={() => choose('login')}>Volver al acceso</button>}</div>
         {demo && <section className="demo-login" aria-labelledby="demo-title"><WaveTitle id="demo-title">Acceso de demostración</WaveTitle><p>Prueba el panel de cada rol con datos ficticios.</p><div className="demo-roles">{roles.map(role => <button key={role} type="button" className="button button--outline" onClick={() => void enterDemo(role)} disabled={!!busy}>{busy === role ? 'Accediendo…' : role}</button>)}</div></section>}

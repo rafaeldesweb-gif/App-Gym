@@ -108,7 +108,7 @@ function App() {
 
   const expire = useCallback(() => {
     setUser(null);
-    setSessionMessage('Accede de nuevo para continuar.');
+    setSessionMessage('');
     go('/acceso', true);
   }, [go]);
 

@@ -19,7 +19,10 @@ test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ pag
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Entrena a\s*tu ritmo/i })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Historias de la sede' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Accede para ver las historias' })).toBeVisible();
+  const storiesCard = page.locator('.landing-stories .panel--interactive');
+  await expect(storiesCard).toBeVisible();
+  await expect(storiesCard).toHaveAttribute('role', 'link');
+  await expect(page.getByRole('link', { name: 'Accede para ver las historias' })).toHaveCount(0);
   await expect(page.locator('.story-orbit')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Cuotas del gimnasio.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Horario', exact: true })).toBeVisible();

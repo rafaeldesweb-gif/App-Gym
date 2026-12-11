@@ -4,7 +4,7 @@ import { type Refresh, useAction } from './actions';
 import { ApiError, api, formatDate, messageOf, write } from './api';
 import { BookingSummary, PendingBookingActions } from './bookings';
 import type { DashboardData, Story, User } from './types';
-import { Empty, Feedback, Loading, Panel, TextLink } from './ui';
+import { Empty, Feedback, Loading, Panel } from './ui';
 
 export function Notices({ data, user, refresh }: { data: DashboardData; user: User; refresh: Refresh }) {
   const { busy, error, message, run } = useAction(refresh);
@@ -186,7 +186,7 @@ function StoryViewer({ group, initialIndex, user, refresh, onClose }: { group: S
   </dialog>;
 }
 
-export function HomeStories({ user }: { user: User | null }) {
+export function HomeStories({ user, exampleImage }: { user: User | null; exampleImage?: string }) {
   const canView = !!user;
   const [data, setData] = useState<DashboardData>();
   const [error, setError] = useState('');
@@ -211,7 +211,7 @@ export function HomeStories({ user }: { user: User | null }) {
   }, [canView, fetchDashboard, handleError, user?.id]);
 
   return <section className="landing-stories" aria-label="Historias de la sede">
-    {!user ? <Panel title="Historias de la sede"><p className="muted">Las historias se comparten con cuentas autorizadas de la sede.</p><TextLink href="/acceso">Accede para ver las historias</TextLink></Panel>
+    {!user ? <Panel title="Historias de la sede" className="landing-stories-access-card" interactiveHref="/acceso" interactiveLabel="Acceder para ver las historias"><div className="landing-stories-access-body"><div className="landing-story-copy"><p className="muted">Las historias se comparten con cuentas autorizadas de la sede.</p></div><div className="landing-story-example" aria-hidden="true"><span className="story-orbit-ring"><span className="story-orbit-visual">{exampleImage ? <img src={exampleImage} alt="" /> : <Camera size={27} />}</span></span><span className="story-orbit-name">Marcos Vega</span></div></div></Panel>
       : error ? <Panel title="Historias de la sede"><Feedback text={error} error /><button className="button button--outline" type="button" onClick={() => { void fetchDashboard().catch(handleError); }}>Volver a cargar</button></Panel>
         : data ? <Stories data={data} user={user} refresh={refresh} publishable={false} />
           : <Panel title="Historias de la sede"><Loading label="Cargando historias…" /></Panel>}
