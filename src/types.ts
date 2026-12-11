@@ -1,5 +1,6 @@
 export const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
 export type Role = typeof roles[number];
+export interface EditorialCustomCard { id:string; title:string; text:string; alt:string; photos:string[]; locked?:boolean }
 
 export interface User {
   id: string;
@@ -21,7 +22,7 @@ export interface Site {
   openingHours: string | string[] | Record<string, string>;
   storyHours: number;
   contact?: {phone?: string; email?: string; responsible?: string; bankAccountNumber?: string};
-  editorial?: {logo?:string;logoAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;captions?:string;transcript?:string};
+  editorial?: {logo?:string;logoAlt?:string;access?:string;accessAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceSecondary?:string;spaceTertiary?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingSecondary?:string;coachingTertiary?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingSecondary?:string;pricingTertiary?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;videoAlt?:string;videoTitle?:string;videoText?:string;captions?:string;transcript?:string;customCards?:EditorialCustomCard[]};
 }
 
 export interface Trainer {
@@ -238,5 +239,15 @@ export interface DashboardData {
   plans: Plan[];
   members: { id: string; name: string; avatarUrl?: string; role?: Role }[];
   metrics: { members: number; bookings: number; income: number; pending: number };
+  analysis?: {
+    labels: string[];
+    members: number[];
+    paidMembers: number[];
+    unpaidMembers: number[];
+    bookings: number[];
+    income: number[];
+    appEntries: number[];
+    appExits: number[];
+  };
   site: Site;
 }

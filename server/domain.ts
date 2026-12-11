@@ -5,14 +5,15 @@ import {z} from 'zod';
 import {Temporal} from '@js-temporal/polyfill';
 import type {Auth} from './auth.ts';
 import {ApiError,conflict,forbidden,id,iso,missing,scopedUser,siteContact,text,uuidParam} from './http.ts';
-import {audit,defaults,demoStaffSchedules,editorialImageFields,enqueue,notify,now,nutrition,roles} from './model.ts';
+import {audit,defaults,demoStaffSchedules,editorialMediaFields,enqueue,notify,now,nutrition,roles} from './model.ts';
 import type {Booking,Recipe,Role,Site,State,User} from './model.ts';
 import type {Store} from './store.ts';
 
 const editorialPath=z.string().regex(/^\/media\/editorial\/[a-z0-9][a-z0-9-]{0,80}\.(?:webp|gif|mp4|jpg|png)$/);
 const optionalMedia=(extensions:string)=>z.union([z.literal(''),z.string().regex(new RegExp(`^/media/editorial/[a-z0-9][a-z0-9-]{0,80}\\.(?:${extensions})$`))]).optional();
 const editableText=(max:number)=>z.string().trim().max(max).optional();
-const editorial=z.strictObject({logo:editorialPath.optional(),logoAlt:editableText(240),hero:editorialPath.optional(),heroAlt:editableText(240),heroTitle:editableText(120),heroText:editableText(500),training:editorialPath.optional(),trainingAlt:editableText(240),trainingTitle:editableText(100),trainingText:editableText(300),personalTraining:editorialPath.optional(),personalTrainingAlt:editableText(240),personalTrainingTitle:editableText(100),personalTrainingText:editableText(300),weekPlan:editorialPath.optional(),weekPlanAlt:editableText(240),weekPlanTitle:editableText(100),weekPlanText:editableText(300),space:editorialPath.optional(),spaceAlt:editableText(240),spaceTitle:editableText(120),spaceText:editableText(500),coaching:editorialPath.optional(),coachingAlt:editableText(240),coachingTitle:editableText(120),coachingText:editableText(500),pricing:editorialPath.optional(),pricingAlt:editableText(240),pricingTitle:editableText(120),pricingText:editableText(300),video:optionalMedia('mp4|webm'),captions:optionalMedia('vtt'),transcript:editableText(1800)}).refine(value=>(!value.training||value.trainingAlt)&&(!value.coaching||value.coachingAlt)&&(!value.video||value.captions&&value.transcript));
+const customCards=z.array(z.strictObject({id:z.string().regex(/^[a-z0-9-]{8,64}$/),title:z.string().trim().max(120).default('Nueva ficha'),text:z.string().trim().max(500).default(''),alt:z.string().trim().max(240).default(''),photos:z.array(z.string().regex(/^(?:\/media\/[a-z0-9][a-z0-9-]{0,80}\.(?:webp|gif|jpg|png)|\/api\/v1\/site\/editorial-cards\/[a-z0-9-]{8,64}\/media\/[0-2]\?siteId=[a-f0-9-]{36}(?:&v=\d+)?$)/)).max(3),locked:z.boolean().optional()})).max(24).optional();
+const editorial=z.strictObject({logo:editorialPath.optional(),logoAlt:editableText(240),access:editorialPath.optional(),accessAlt:editableText(240),hero:editorialPath.optional(),heroAlt:editableText(240),heroTitle:editableText(120),heroText:editableText(500),training:editorialPath.optional(),trainingAlt:editableText(240),trainingTitle:editableText(100),trainingText:editableText(300),personalTraining:editorialPath.optional(),personalTrainingAlt:editableText(240),personalTrainingTitle:editableText(100),personalTrainingText:editableText(300),weekPlan:editorialPath.optional(),weekPlanAlt:editableText(240),weekPlanTitle:editableText(100),weekPlanText:editableText(300),space:editorialPath.optional(),spaceSecondary:editorialPath.optional(),spaceTertiary:editorialPath.optional(),spaceAlt:editableText(240),spaceTitle:editableText(120),spaceText:editableText(500),coaching:editorialPath.optional(),coachingSecondary:editorialPath.optional(),coachingTertiary:editorialPath.optional(),coachingAlt:editableText(240),coachingTitle:editableText(120),coachingText:editableText(500),pricing:editorialPath.optional(),pricingSecondary:editorialPath.optional(),pricingTertiary:editorialPath.optional(),pricingAlt:editableText(240),pricingTitle:editableText(120),pricingText:editableText(300),video:optionalMedia('mp4'),videoAlt:editableText(240),videoTitle:editableText(120),videoText:editableText(500),captions:optionalMedia('vtt'),transcript:editableText(1800),customCards}).refine(value=>(!value.training||value.trainingAlt)&&(!value.coaching||value.coachingAlt)&&(!value.video||value.captions&&value.transcript));
 const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const time=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const calendarDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
@@ -21,11 +22,34 @@ const calendarDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
 const validZone=z.string().max(80).refine(value=>{
   try {new Intl.DateTimeFormat('es-ES',{timeZone:value});return true;} catch {return false;}
 });
+function analysisFor(state:State,site:Site) {
+  const today=Temporal.Now.zonedDateTimeISO(site.timezone).toPlainDate();
+  const dates=Array.from({length:14},(_,index)=>today.subtract({days:13-index}));
+  const keys=dates.map(date=>date.toString());
+  const dateOf=(value:string)=>Temporal.Instant.from(value).toZonedDateTimeISO(site.timezone).toPlainDate().toString();
+  const members=state.users.filter(user=>user.siteId===site.id&&user.enabled&&user.role==='Usuario');
+  const bookings=state.bookings.filter(item=>item.siteId===site.id&&item.status!=='cancelled');
+  const payments=state.payments.filter(item=>item.siteId===site.id&&item.currency===site.currency&&['paid','partially_refunded'].includes(item.status));
+  const invoices=state.invoices.filter(item=>item.siteId===site.id&&item.currency===site.currency&&item.status==='open'&&item.amount>item.paid);
+  const activity=state.appActivity.filter(item=>item.siteId===site.id);
+  const countByDay=(items:{at:string}[])=>keys.map(key=>items.filter(item=>dateOf(item.at)===key).length);
+  const uniqueMembersByDay=(items:{userId:string;at:string}[])=>keys.map(key=>new Set(items.filter(item=>dateOf(item.at)===key).map(item=>item.userId)).size);
+  return {
+    labels:dates.map(date=>date.toLocaleString('es-ES',{day:'2-digit',month:'short'}).replace('.','')),
+    members:keys.map(key=>members.filter(member=>member.createdAt&&dateOf(member.createdAt)<=key).length),
+    paidMembers:uniqueMembersByDay(payments),
+    unpaidMembers:uniqueMembersByDay(invoices),
+    bookings:countByDay(bookings.map(item=>({at:item.start}))),
+    income:keys.map(key=>payments.filter(item=>dateOf(item.at)===key).reduce((sum,item)=>sum+item.amount,0)),
+    appEntries:countByDay(activity.filter(item=>item.event==='entrada')),
+    appExits:countByDay(activity.filter(item=>item.event==='salida')),
+  };
+}
 export const activePlan=(plan:State['plans'][number],siteId:string,date=now())=>plan.published&&plan.siteId===siteId&&(!plan.validFrom||plan.validFrom<=date)&&(!plan.validUntil||plan.validUntil>date);
 function siteView(site:State['sites'][number]) {
   const {editorialObjects:_editorialObjects,...safe}=site;
   const editorial={...site.editorial};
-  for(const field of editorialImageFields) if(site.editorialObjects?.[field]) {
+  for(const field of editorialMediaFields) if(site.editorialObjects?.[field]) {
     const objectPath=site.editorialObjects[field]??'';
     const kind=objectPath.endsWith('.mp4')?'video':objectPath.endsWith('.gif')?'gif':'image';
     editorial[field]=`/api/v1/site/editorial/${field}?siteId=${encodeURIComponent(site.id)}&type=${kind}`;
@@ -191,6 +215,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
         income:staff?payments.filter(entry=>entry.currency===site.currency&&['paid','partially_refunded'].includes(entry.status)).reduce((sum,entry)=>sum+entry.amount,0):0,
         pending:staff?invoices.filter(entry=>entry.currency===site.currency&&entry.status==='open').reduce((sum,entry)=>sum+Math.max(0,entry.amount-entry.paid),0):0,
       },
+      analysis:staff?analysisFor(state,site):undefined,
     });
   });
   router.get('/agenda',async(req,res)=>{

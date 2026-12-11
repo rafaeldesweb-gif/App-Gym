@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createPool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
-import { seedState, type State } from './model.ts';
+import { ensureEditorialBaseCards, seedState, type State } from './model.ts';
 import { applyProjection, currentUsers } from './mysql-projection.ts';
 
 const schemaVersion = 1;
@@ -29,6 +29,8 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   // Estados creados antes de la agenda de personal no contienen esta colección.
   // Se normaliza al leer para que sigan siendo compatibles sin perder datos.
   if (!Array.isArray(state.staffSchedules)) state.staffSchedules = [];
+  if (!Array.isArray(state.appActivity)) state.appActivity = [];
+  for (const site of state.sites) ensureEditorialBaseCards(site);
   state.routines = state.routines.map(routine => ({
     ...routine,
     days: Number.isInteger(routine.days) && routine.days >= 1 && routine.days <= 7 ? routine.days : 1,

@@ -62,7 +62,7 @@ function BookingTimeGrid({ bookings, zone, title, openingHours }: { bookings: Bo
   };
   return <Panel title={title} className="booking-time-grid-panel" action={<Clock3 size={21} aria-hidden="true" />}>
     <div className="booking-time-grid-scroll" ref={gridRef}>
-      <div className="agenda-timeline-legend" aria-label="Estados del horario">{(['available', 'reserved', 'closed'] as const).map(status => <span key={status}><i className={`agenda-timeline-dot agenda-timeline-dot--${status}`} />{status === 'available' ? 'Disponible' : status === 'reserved' ? 'Reservada' : 'No se trabaja'}</span>)}</div>
+      <div className="agenda-timeline-legend" aria-label="Estados del horario">{(['available', 'reserved', 'closed'] as const).map(status => <span key={status}><i className={`agenda-timeline-dot agenda-timeline-dot--${status}`} />{status === 'available' ? 'Disponible' : status === 'reserved' ? 'Reservada' : 'Confirmada'}</span>)}</div>
       <div className="booking-time-grid" aria-label="Distribución horaria de las citas" onClick={() => setExpandedBooking(undefined)}>
         <div className="booking-time-grid-heading"><span>Hora</span><div className="booking-time-grid-days" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>{dates.map(date => <strong key={date}>{localDateLabel(date)}</strong>)}</div></div>
         <div className="booking-time-grid-body">

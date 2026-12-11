@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 
 export const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
 export type Role = typeof roles[number];
-export type User = {id:string; name:string; email:string; role:Role; siteId:string; enabled:boolean; specialty?:string; avatarPath?:string};
-export const editorialImageFields = ['logo','hero','training','personalTraining','weekPlan','space','coaching','pricing'] as const;
+export type User = {id:string; name:string; email:string; role:Role; siteId:string; enabled:boolean; specialty?:string; avatarPath?:string; createdAt?:string};
+export const editorialImageFields = ['logo','access','hero','training','personalTraining','weekPlan','space','coaching','pricing'] as const;
 export type EditorialImageField = typeof editorialImageFields[number];
-export type EditorialMedia={logo?:string;logoAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;captions?:string;transcript?:string};
+export const editorialMediaFields = [...editorialImageFields,'spaceSecondary','spaceTertiary','coachingSecondary','coachingTertiary','pricingSecondary','pricingTertiary','video'] as const;
+export type EditorialMediaField = typeof editorialMediaFields[number];
+export type EditorialCustomCard={id:string;title:string;text:string;alt:string;photos:string[];locked?:boolean};
+export type EditorialMedia={logo?:string;logoAlt?:string;access?:string;accessAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceSecondary?:string;spaceTertiary?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingSecondary?:string;coachingTertiary?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingSecondary?:string;pricingTertiary?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;videoAlt?:string;videoTitle?:string;videoText?:string;captions?:string;transcript?:string;customCards?:EditorialCustomCard[]};
 export type SiteContact = {phone:string; email:string; responsible:string; bankAccountNumber:string};
-export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; contact?:SiteContact; editorial?:EditorialMedia; editorialObjects?:Partial<Record<EditorialImageField,string>>};
+export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; contact?:SiteContact; editorial?:EditorialMedia; editorialObjects?:Record<string,string>};
 export type StaffSchedule = {id:string; userId:string; siteId:string; weekday:number; start:string; end:string};
 export type Slot = {id:string; trainerId:string; siteId:string; start:string; end:string};
 export type Booking = {id:string; slotId:string; trainerId:string; siteId:string; start:string; end:string; userId:string; status:'pending_trainer'|'pending_member'|'confirmed'|'cancelled'};
@@ -26,6 +29,7 @@ export type Membership = {userId:string; siteId:string; status:string; planId:st
 export type Payment = {id:string; userId:string; siteId:string; amount:number; currency:string; status:string; at:string; receipt?:string; providerIntent?:string};
 export type Invoice = {id:string; userId:string; siteId:string; amount:number; paid:number; currency:string; status:string; at:string; receipt?:string};
 export type Audit = {id:string; actorId:string; siteId:string; action:string; targetId:string; at:string};
+export type AppActivity = {id:string; userId:string; siteId:string; event:'entrada'|'salida'; at:string};
 export type StoryReport = {id:string; storyId:string; userId:string; reason:string; status:'open'|'dismissed'|'resolved'; createdAt:string; updatedAt:string};
 export type Job = {id:string; key:string; kind:string; payload:Record<string,string>; due:number; attempts:number; lease:number; claim:string|null; status:'ready'|'done'|'dead'};
 export type WebPush = {endpoint:string; keys:{auth:string; p256dh:string}};
@@ -37,7 +41,7 @@ export type State = {
   recipes:Recipe[]; recipePreferences:Record<string,{saved:boolean; rating:number}>;
   meals:Meal[]; notices:Notice[]; stories:Story[]; reports:StoryReport[];
   plans:Plan[]; memberships:Membership[]; payments:Payment[]; invoices:Invoice[];
-  audit:Audit[]; jobs:Job[]; stripeEvents:Record<string,{type:string;at:string;created?:string;processed?:string}>;
+  audit:Audit[]; appActivity:AppActivity[]; jobs:Job[]; stripeEvents:Record<string,{type:string;at:string;created?:string;processed?:string}>;
   stripeCustomers:{userId:string; siteId:string; id:string}[];
   privacy:{id:string; userId:string; type:string; detail:string; at:string; status:string}[];
   webPush:{userId:string; subscription:WebPush}[];
@@ -63,8 +67,26 @@ export function notify(state:State, userId:string, key:string, title:string, bod
 export function audit(state:State, user:User, action:string, targetId:string) {
   state.audit.push({id:randomUUID(),actorId:user.id,siteId:user.siteId,action,targetId,at:now()});
 }
+export function recordAppActivity(state:State, user:User, event:AppActivity['event']) {
+  const recent = state.appActivity.filter(item=>item.userId===user.id&&item.event===event).sort((a,b)=>b.at.localeCompare(a.at))[0];
+  if(event==='entrada'&&recent&&Date.now()-Date.parse(recent.at)<5*60_000) return;
+  state.appActivity.push({id:randomUUID(),userId:user.id,siteId:user.siteId,event,at:now()});
+}
 
 export const primarySiteId = 'a4d5eb86-d1cb-4de4-9ade-030eca75151b';
+export const editorialBaseCardIds = {
+  single: '00000000-0000-4000-8000-000000000001',
+  gallery: '00000000-0000-4000-8000-000000000002',
+} as const;
+export function ensureEditorialBaseCards(site:Site) {
+  const existing = site.editorial?.customCards ?? [];
+  const base = [
+    {id:editorialBaseCardIds.single,title:'Ficha de 1 imagen',text:'Contenido destacado del gimnasio.',alt:'Imagen destacada del gimnasio',photos:['/media/gym-training.webp'],locked:true},
+    {id:editorialBaseCardIds.gallery,title:'Ficha de 3 imágenes',text:'Una galería para mostrar el centro.',alt:'Galería de imágenes del gimnasio',photos:['/media/gym-training.webp','/media/gym-coaching.webp','/media/gym-hero.webp'],locked:true},
+  ];
+  const missing = base.filter(item=>!existing.some(card=>card.id===item.id));
+  if(missing.length) site.editorial={...site.editorial,customCards:[...missing,...existing]};
+}
 export const demoIds = {
   Usuario:'140c5c6e-0673-4f5c-bf4b-6920d3a8b501',
   Entrenador:'140c5c6e-0673-4f5c-bf4b-6920d3a8b502',
@@ -101,12 +123,13 @@ export function seedState(demo:boolean):State {
   const state:State = {
     demo, sites:[], users:[], staffSchedules:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
     preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],stories:[],reports:[],
-    plans:[],memberships:[],payments:[],invoices:[],audit:[],jobs:[],stripeEvents:{},stripeCustomers:[],
+    plans:[],memberships:[],payments:[],invoices:[],audit:[],appActivity:[],jobs:[],stripeEvents:{},stripeCustomers:[],
     privacy:[],webPush:[],blackouts:[],
   };
   if (!demo) return state;
   const siteId = primarySiteId;
   state.sites.push({id:siteId,name:'App-Gym · Madrid',address:'Madrid, España', timezone:'Europe/Madrid', currency:'EUR', country:'ES', openingHours:'Lunes a viernes · 06:30–22:00\nSábados y domingos · 08:00–15:00',storyHours:24,cancellationHours:2});
+  const day = 86_400_000;
   const roster: [string, string, Role, string?][] = [
     [demoIds.Usuario,'Lucía Martín','Usuario'],
     [demoIds.Entrenador,'Marcos Vega','Entrenador','Fuerza y técnica'],
@@ -115,10 +138,9 @@ export function seedState(demo:boolean):State {
     [coach2,'Sara Torres','Entrenador','Movilidad y bienestar'],
     [member2,'Nora Díaz','Usuario'],
   ];
-  state.users = roster.map(([id,name,role,specialty])=>({id,name,role,specialty,siteId,enabled:true,email:`demo-${id.slice(-2)}@example.invalid`}));
+  state.users = roster.map(([id,name,role,specialty],index)=>({id,name,role,specialty,siteId,enabled:true,email:`demo-${id.slice(-2)}@example.invalid`,createdAt:new Date(Date.now()-(roster.length-index)*day).toISOString()}));
   state.staffSchedules.push(...demoStaffSchedules(siteId));
   for (const memberId of [demoIds.Usuario,member2]) state.assignments.push({trainerId:demoIds.Entrenador,memberId,siteId});
-  const day = 86_400_000;
   const next = new Date();
   next.setUTCMinutes(0,0,0);
   next.setUTCHours(9);
@@ -132,6 +154,15 @@ export function seedState(demo:boolean):State {
   }
   const firstSlot = state.slots[2];
   state.bookings.push({...firstSlot,id:randomUUID(),slotId:firstSlot.id,userId:demoIds.Usuario,status:'confirmed'});
+  for (let index=0;index<14;index++) {
+    const date = new Date(Date.now()-(13-index)*day);
+    for (const [memberIndex,memberId] of [demoIds.Usuario,member2].entries()) {
+      const entry = new Date(date); entry.setUTCHours(8+memberIndex,15,0,0);
+      const exit = new Date(date); exit.setUTCHours(17+memberIndex,45,0,0);
+      state.appActivity.push({id:randomUUID(),userId:memberId,siteId,event:'entrada',at:entry.toISOString()});
+      state.appActivity.push({id:randomUUID(),userId:memberId,siteId,event:'salida',at:exit.toISOString()});
+    }
+  }
   const item = (name:string, sets:number, reps:number, rest:number, instructions:string, alternative:string, asset?:string):RoutineItem => ({
     id:randomUUID(),name,sets,reps,rest,instructions,alternative,
     ...(asset ? {startImage:`/media/${asset}-inicio.webp`,endImage:`/media/${asset}-final.webp`,demoImage:`/media/${asset}-demo.webp`} : {}),

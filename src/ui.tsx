@@ -1,4 +1,5 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Activity, ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
 export function Brand({ href = '/', inverse = false, logo }: { href?: string; inverse?: boolean; logo?: string }) {
@@ -19,9 +20,10 @@ export function Loading({ label = 'Cargando…' }: { label?: string }) {
   return <p className="status-line" role="status"><LoaderCircle className="spinner" size={19} aria-hidden="true" />{label}</p>;
 }
 
-export function Feedback({ text, error = false }: { text?: string; error?: boolean }) {
+export function Feedback({ text, error = false, floating = false }: { text?: string; error?: boolean; floating?: boolean }) {
   if (!text) return null;
-  return <p className={`feedback${error ? ' feedback--error' : ''}`} role={error ? 'alert' : 'status'}>{error && <CircleAlert size={18} aria-hidden="true" />}{text}</p>;
+  const content = <p className={`feedback${error ? ' feedback--error' : ''}${floating ? ' feedback--floating' : ''}`} role={error ? 'alert' : 'status'}>{error && <CircleAlert size={18} aria-hidden="true" />}{text}</p>;
+  return floating ? createPortal(content, document.body) : content;
 }
 
 export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
@@ -52,6 +54,8 @@ export function StyledSelect({ children, id, name, value, defaultValue, required
   const listboxId = `${id ?? generatedId}-options`;
   const wrapper = useRef<HTMLDivElement>(null);
   const native = useRef<HTMLSelectElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const options = Children.toArray(children).flatMap(child => {
     if (!isValidElement(child) || child.type !== 'option') return [];
     const option = child as ReactElement<{ value?: string | number; disabled?: boolean; children?: ReactNode }>;
@@ -60,6 +64,7 @@ export function StyledSelect({ children, id, name, value, defaultValue, required
   const initialValue = String(defaultValue ?? options[0]?.value ?? '');
   const [uncontrolledValue, setUncontrolledValue] = useState(initialValue);
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>();
   const [activeIndex, setActiveIndex] = useState(() => Math.max(0, options.findIndex(option => option.value === String(value ?? initialValue))));
   const selectedValue = value === undefined ? uncontrolledValue : String(value);
   const selected = options.find(option => option.value === selectedValue) ?? options[0];
@@ -67,7 +72,7 @@ export function StyledSelect({ children, id, name, value, defaultValue, required
   useEffect(() => {
     if (!open) return undefined;
     function closeFromOutside(event: PointerEvent) {
-      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+      if (!wrapper.current?.contains(event.target as Node) && !menu.current?.contains(event.target as Node)) setOpen(false);
     }
     document.addEventListener('pointerdown', closeFromOutside);
     return () => document.removeEventListener('pointerdown', closeFromOutside);
@@ -75,10 +80,36 @@ export function StyledSelect({ children, id, name, value, defaultValue, required
 
   useEffect(() => {
     if (!open) return undefined;
-    const option = wrapper.current?.querySelector<HTMLElement>(`[data-option-index="${activeIndex}"]`);
+    const option = menu.current?.querySelector<HTMLElement>(`[data-option-index="${activeIndex}"]`);
     option?.focus();
     return undefined;
   }, [activeIndex, open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function positionMenu() {
+      const bounds = trigger.current?.getBoundingClientRect();
+      if (!bounds) return;
+      const gap = 6;
+      const estimatedHeight = Math.min(256, options.length * 52 + 12);
+      const openAbove = window.innerHeight - bounds.bottom < estimatedHeight + gap && bounds.top > estimatedHeight + gap;
+      setMenuStyle({
+        position: 'fixed',
+        zIndex: 1000,
+        left: bounds.left,
+        width: bounds.width,
+        ...(openAbove ? { bottom: window.innerHeight - bounds.top + gap } : { top: bounds.bottom + gap }),
+        maxHeight: `min(16rem, calc(100dvh - ${gap * 2}px))`,
+      });
+    }
+    positionMenu();
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', positionMenu, true);
+    return () => {
+      window.removeEventListener('resize', positionMenu);
+      window.removeEventListener('scroll', positionMenu, true);
+    };
+  }, [open, options.length]);
 
   function emitChange(nextValue: string) {
     setUncontrolledValue(nextValue);
@@ -139,6 +170,7 @@ export function StyledSelect({ children, id, name, value, defaultValue, required
       onChange={onNativeChange}
     >{children}</select>
     <button
+      ref={trigger}
       className="styled-select-trigger"
       type="button"
       aria-haspopup="listbox"
@@ -151,7 +183,7 @@ export function StyledSelect({ children, id, name, value, defaultValue, required
       <span>{selected?.label ?? 'Seleccionar una opción'}</span>
       <span className="styled-select-chevron" aria-hidden="true" />
     </button>
-    {open && <div className="styled-select-menu" id={listboxId} role="listbox" aria-label={selected ? String(selected.label) : 'Opciones'}>
+    {open && createPortal(<div ref={menu} className="styled-select-menu" id={listboxId} role="listbox" aria-label={selected ? String(selected.label) : 'Opciones'} style={menuStyle}>
       {options.map((option, index) => <button
         className={`styled-select-option${option.value === selectedValue ? ' styled-select-option--selected' : ''}`}
         type="button"
@@ -165,7 +197,7 @@ export function StyledSelect({ children, id, name, value, defaultValue, required
         onClick={() => choose(index)}
         onKeyDown={event => onOptionKeyDown(event, index)}
       >{option.label}</button>)}
-    </div>}
+    </div>, document.body)}
   </div>;
 }
 
@@ -200,29 +232,53 @@ const scrambleCharacters='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*+';
 
 export function ScrambleTitle({children,as='h1',className='',id}: { children: string; as?: 'h1'|'h2'|'h3'; className?: string; id?: string }) {
   const [display,setDisplay]=useState(children);
+  const titleRef=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
     setDisplay(children);
     const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(reduced) return undefined;
     const characters=Array.from(children);
     let frame=0;
-    const timer=window.setInterval(()=>{
-      const progress=Math.min(characters.length,Math.floor(frame/2));
-      setDisplay(characters.map((character,index)=>{
-        if(character==='\n'||character===' ') return character;
-        if(index<progress) return character;
-        return scrambleCharacters[Math.floor(Math.random()*scrambleCharacters.length)];
-      }).join(''));
-      frame+=1;
-      if(progress>=characters.length){
-        window.clearInterval(timer);
-        setDisplay(children);
-      }
-    },34);
-    return ()=>window.clearInterval(timer);
+    let timer:number|undefined;
+    const start=()=>{
+      if(timer!==undefined) return;
+      timer=window.setInterval(()=>{
+        const progress=Math.min(characters.length,Math.floor(frame/2));
+        setDisplay(characters.map((character,index)=>{
+          if(character==='\n'||character===' ') return character;
+          if(index<progress) return character;
+          return scrambleCharacters[Math.floor(Math.random()*scrambleCharacters.length)];
+        }).join(''));
+        frame+=1;
+        if(progress>=characters.length){
+          if(timer!==undefined) window.clearInterval(timer);
+          setDisplay(children);
+        }
+      },34);
+    };
+    const element=titleRef.current;
+    if(!element||!('IntersectionObserver' in window)) {
+      start();
+      return ()=>{if(timer!==undefined) window.clearInterval(timer);};
+    }
+    const observer=new IntersectionObserver(entries=>{
+      if(!entries.some(entry=>entry.isIntersecting)) return;
+      observer.disconnect();
+      start();
+    },{threshold:.2,rootMargin:'0px 0px -8% 0px'});
+    observer.observe(element);
+    return ()=>{observer.disconnect();if(timer!==undefined) window.clearInterval(timer);};
   },[children]);
   const Tag=as;
-  return <Tag id={id} className={`wave-title scramble-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual scramble-title-visual" aria-hidden="true">{Array.from(display).map((character,index)=>character==='\n'?<br key={`break-${index}`}/>:<span className="wave-title-char" key={`char-${index}`}>{character===' '? '\u00a0':character}</span>)}</span></Tag>;
+  const visual=display.split('\n').map((line,lineIndex,lines)=>{
+    const tokens=line.split(/( +)/);
+    return <Fragment key={`line-${lineIndex}`}>{tokens.map((token,tokenIndex)=>{
+      if(!token) return null;
+      if(/^ +$/.test(token)) return <span className="wave-title-space" key={`space-${lineIndex}-${tokenIndex}`}>{token}</span>;
+      return <span className="wave-title-word" key={`word-${lineIndex}-${tokenIndex}`}>{Array.from(token).map((character,index)=><span className="wave-title-char" key={`char-${lineIndex}-${tokenIndex}-${index}`}>{character}</span>)}</span>;
+    })}{lineIndex<lines.length-1&&<br/>}</Fragment>;
+  });
+  return <Tag ref={titleRef} id={id} className={`wave-title scramble-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual scramble-title-visual" aria-hidden="true">{visual}</span></Tag>;
 }
 
 export function Panel({ title, children, action, className = '', interactiveHref, interactiveLabel }: { title: string; children: ReactNode; action?: ReactNode; className?: string; interactiveHref?: string; interactiveLabel?: string }) {
@@ -243,7 +299,15 @@ export function Panel({ title, children, action, className = '', interactiveHref
   return <section className={`panel${interactive?' panel--interactive':''}${className?` ${className}`:''}`} role={interactive?'link':undefined} tabIndex={interactive?0:undefined} onClick={interactive?navigate:undefined} onKeyDown={interactive?navigateFromKeyboard:undefined}><div className="panel-heading"><WaveTitle>{title}</WaveTitle>{action}</div>{children}{interactive&&interactiveLabel&&<span className="sr-only">{interactiveLabel}</span>}</section>;
 }
 
-export function TextLink({ href, children, back = false }: { href: string; children: ReactNode; back?: boolean }) {
+export function TextLink({ href, children, back = false, pressFeedback = false }: { href: string; children: ReactNode; back?: boolean; pressFeedback?: boolean }) {
   const Icon = back ? ArrowLeft : ArrowRight;
-  return <a className="text-link" href={href}>{back && <Icon size={16} aria-hidden="true" />}{children}{!back && <Icon size={16} aria-hidden="true" />}</a>;
+  const [pending,setPending]=useState(false);
+  function navigate(event:React.MouseEvent<HTMLAnchorElement>) {
+    if(!pressFeedback) return;
+    if(pending) { event.preventDefault(); return; }
+    event.preventDefault();
+    setPending(true);
+    window.setTimeout(()=>{ window.location.href=href; },180);
+  }
+  return <a className={`text-link${pending?' text-link--pending':''}`} href={href} aria-busy={pending||undefined} onClick={navigate}>{back && <Icon size={16} aria-hidden="true" />}{children}{!back && <Icon size={16} aria-hidden="true" />}</a>;
 }

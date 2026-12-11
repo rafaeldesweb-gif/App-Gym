@@ -5,7 +5,7 @@ import type {Session} from '@supabase/supabase-js';
 import {z} from 'zod';
 import type {Config} from './config.ts';
 import {ApiError,forbidden,scopedUser,text,unavailable} from './http.ts';
-import {defaults,demoIds,now,roles} from './model.ts';
+import {defaults,demoIds,now,recordAppActivity,roles} from './model.ts';
 import type {User} from './model.ts';
 import type {Store} from './store.ts';
 import {userStatusInput,userStatusService} from './user-state.ts';
@@ -112,7 +112,7 @@ export function authService(config:Config,store:Store) {
     return store.mutate(draft=>{
       const found=draft.users.find(user=>user.id===authUser.id);
       if (found) return scopedUser(draft,found.id);
-      const user:User={id:authUser.id,name,email:address,siteId:defaultSite.id,role:'Usuario',enabled:true};
+      const user:User={id:authUser.id,name,email:address,siteId:defaultSite.id,role:'Usuario',enabled:true,createdAt:now()};
       draft.users.push(user);
       draft.preferences[user.id]={...defaults};
       return user;
@@ -122,7 +122,10 @@ export function authService(config:Config,store:Store) {
   const router=Router();
   router.get('/session',async(req,res)=>{
     const view=await viewer(req,res);
-    if (view) await statuses.upsert(view.user.id,{status:'active',metadata:{source:'session'}});
+    if (view) {
+      await statuses.upsert(view.user.id,{status:'active',metadata:{source:'session'}});
+      await store.mutate(state=>recordAppActivity(state,state.users.find(user=>user.id===view.user.id)!, 'entrada'));
+    }
     res.json({user:view ? sessionUser(view.user,view.site.name,view.current.assured) : null});
   });
   router.get('/user-status',async(req,res)=>{
@@ -150,6 +153,7 @@ export function authService(config:Config,store:Store) {
     for (const [key,value] of demoSessions) if (value.expires<=Date.now()) demoSessions.delete(key);
     const key=crypto.randomUUID();
     demoSessions.set(key,{id:user.id,expires:Date.now()+86_400_000});
+    await store.mutate(draft=>recordAppActivity(draft,scopedUser(draft,user.id),'entrada'));
     res.clearCookie(ACCESS,cookies);
     res.clearCookie(REFRESH,cookies);
     res.cookie(DEMO,key,{...cookies,maxAge:86_400_000});
@@ -270,6 +274,10 @@ export function authService(config:Config,store:Store) {
     try {
       if (req.cookies[DEMO]) demoSessions.delete(req.cookies[DEMO]);
       const current=await identity(req,res);
+      if (current) await store.mutate(state=>{
+        const user=state.users.find(item=>item.id===current.id&&item.enabled);
+        if (user) recordAppActivity(state,user,'salida');
+      });
       if (current?.token && secret) await secret.auth.admin.signOut(current.token,'local');
     } finally {clear(res);}
     res.status(204).end();

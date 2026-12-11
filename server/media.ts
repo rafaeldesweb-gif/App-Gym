@@ -11,7 +11,7 @@ import {z} from 'zod';
 import type {Auth} from './auth.ts';
 import type {Config} from './config.ts';
 import {ApiError,forbidden,missing,scopedUser,unavailable,uuidParam} from './http.ts';
-import {audit,editorialImageFields,enqueue,now} from './model.ts';
+import {audit,editorialMediaFields,enqueue,now} from './model.ts';
 import type {Story} from './model.ts';
 import type {Store} from './store.ts';
 
@@ -198,8 +198,10 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
   },async(req,res)=>{
     const {user}=await auth.access(req,res);
     if(user.role!=='Superadmin') throw forbidden();
-    const field= z.enum(editorialImageFields).parse(req.params.field);
+    const field= z.enum(editorialMediaFields).parse(req.params.field);
     if(!req.file||req.file.size>limit) throw editorialError();
+    if(field==='video'&&req.file.mimetype!=='video/mp4') throw editorialError();
+    if(field!=='video'&&req.file.mimetype==='video/mp4'&&field!=='hero') throw editorialError();
     const clean=await sanitizeEditorial(req.file);
     const objectPath=`${user.siteId}/${user.id}/${randomUUID()}.${clean.extension}`;
     const previousPath=(await store.read()).sites.find(site=>site.id===user.siteId)?.editorialObjects?.[field];
@@ -224,7 +226,7 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
   router.delete('/site/editorial/:field',async(req,res)=>{
     const {user}=await auth.access(req,res);
     if(user.role!=='Superadmin') throw forbidden();
-    const field=z.enum(editorialImageFields).parse(req.params.field);
+    const field=z.enum(editorialMediaFields).parse(req.params.field);
     await store.mutate(state=>{
       const actor=scopedUser(state,user.id,['Superadmin']);
       const site=state.sites.find(site=>site.id===actor.siteId);
@@ -241,7 +243,7 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     res.status(204).end();
   });
   router.get('/site/editorial/:field',async(req,res)=>{
-    const field=z.enum(editorialImageFields).parse(req.params.field);
+    const field=z.enum(editorialMediaFields).parse(req.params.field);
     const siteId=z.uuid().optional().parse(req.query.siteId);
     const state=await store.read();
     const site=state.sites.find(site=>site.id===(siteId??state.sites[0]?.id));
@@ -254,6 +256,18 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     if(result.error) throw unavailable('No se pudo cargar el medio editorial');
     res.send(Buffer.from(await result.data.arrayBuffer()));
   });
+  router.post('/site/editorial-cards',async(req,res)=>{
+    const {user}=await auth.access(req,res);if(user.role!=='Superadmin') throw forbidden();
+    const body=z.object({title:z.string().trim().min(1).max(120),text:z.string().trim().max(500).default(''),alt:z.string().trim().max(240).default(''),photos:z.number().int().min(1).max(3).default(1)}).parse(req.body);
+    const card={id:randomUUID(),title:body.title,text:body.text,alt:body.alt,photos:Array.from({length:body.photos},()=> '')};
+    await store.mutate(state=>{const actor=scopedUser(state,user.id,['Superadmin']);const site=state.sites.find(item=>item.id===actor.siteId);if(!site) throw missing();site.editorial={...site.editorial,customCards:[...(site.editorial?.customCards??[]),card]};audit(state,actor,'site.editorial-card.create',card.id);});
+    res.status(201).json(card);
+  });
+  router.patch('/site/editorial-cards/:id',async(req,res)=>{const {user}=await auth.access(req,res);if(user.role!=='Superadmin') throw forbidden();const cardId=z.string().uuid().parse(req.params.id);const body=z.object({title:z.string().trim().min(1).max(120),text:z.string().trim().max(500),alt:z.string().trim().max(240),photos:z.number().int().min(1).max(3).optional()}).parse(req.body);await store.mutate(state=>{const actor=scopedUser(state,user.id,['Superadmin']);const site=state.sites.find(item=>item.id===actor.siteId);const card=site?.editorial?.customCards?.find(item=>item.id===cardId);if(!site||!card) throw missing();Object.assign(card,{title:body.title,text:body.text,alt:body.alt});if(body.photos&&body.photos!==card.photos.length){if(body.photos<card.photos.length){for(let slot=body.photos;slot<card.photos.length;slot++){const key=`card:${cardId}:${slot}`;const objectPath=site.editorialObjects?.[key];if(objectPath) enqueue(state,`editorial-card-delete:${objectPath}`,'editorial-delete',{objectPath});delete site.editorialObjects?.[key];}}card.photos=card.photos.slice(0,body.photos);while(card.photos.length<body.photos) card.photos.push('');}audit(state,actor,'site.editorial-card.update',cardId);});res.status(204).end();});
+  router.delete('/site/editorial-cards/:id',async(req,res)=>{const {user}=await auth.access(req,res);if(user.role!=='Superadmin') throw forbidden();const cardId=z.string().uuid().parse(req.params.id);await store.mutate(state=>{const actor=scopedUser(state,user.id,['Superadmin']);const site=state.sites.find(item=>item.id===actor.siteId);const cards=site?.editorial?.customCards;const card=cards?.find(item=>item.id===cardId);if(!site||!cards||!card) throw missing();for(const [slot] of card.photos.entries()){const key=`card:${cardId}:${slot}`;const objectPath=site.editorialObjects?.[key];if(objectPath) enqueue(state,`editorial-card-delete:${objectPath}`,'editorial-delete',{objectPath});delete site.editorialObjects?.[key];}site.editorial={...site.editorial,customCards:cards.filter(item=>item.id!==cardId)};audit(state,actor,'site.editorial-card.delete',cardId);});res.status(204).end();});
+  router.post('/site/editorial-cards/:id/media/:slot',async(req,res,next)=>{const {user}=await auth.access(req,res);if(user.role!=='Superadmin') throw forbidden();receiveEditorial.single('media')(req,res,next);},async(req,res)=>{const {user}=await auth.access(req,res);if(user.role!=='Superadmin') throw forbidden();const cardId=z.string().uuid().parse(req.params.id);const slot=z.coerce.number().int().min(0).max(2).parse(req.params.slot);if(!req.file||req.file.mimetype==='video/mp4'||req.file.size>limit) throw editorialError();const clean=await sanitizeEditorial(req.file);if(clean.kind==='video') throw editorialError();const objectPath=`${user.siteId}/${user.id}/${randomUUID()}.${clean.extension}`;await store.mutate(state=>enqueue(state,`editorial-card-orphan:${objectPath}`,'editorial-orphan',{objectPath},Date.now()+3_600_000));try {await upload(objectPath,clean.data,clean.mime,editorialBucket);const version=Date.now();await store.mutate(state=>{const actor=scopedUser(state,user.id,['Superadmin']);const site=state.sites.find(item=>item.id===actor.siteId);const card=site?.editorial?.customCards?.find(item=>item.id===cardId);if(!site||!card||slot>=card.photos.length) throw missing();const key=`card:${cardId}:${slot}`;const previous=site.editorialObjects?.[key];site.editorialObjects={...site.editorialObjects,[key]:objectPath};card.photos[slot]=`/api/v1/site/editorial-cards/${cardId}/media/${slot}?siteId=${encodeURIComponent(site.id)}&v=${version}`;if(previous) enqueue(state,`editorial-card-delete:${previous}`,'editorial-delete',{objectPath:previous});audit(state,actor,'site.editorial-card.media.update',`${cardId}:${slot}`);});res.json({url:`/api/v1/site/editorial-cards/${cardId}/media/${slot}?siteId=${encodeURIComponent(user.siteId)}&v=${version}`});}catch(error){await remove(objectPath,editorialBucket).catch(()=>{});throw error;}});
+  router.delete('/site/editorial-cards/:id/media/:slot',async(req,res)=>{const {user}=await auth.access(req,res);if(user.role!=='Superadmin') throw forbidden();const cardId=z.string().uuid().parse(req.params.id);const slot=z.coerce.number().int().min(0).max(2).parse(req.params.slot);await store.mutate(state=>{const actor=scopedUser(state,user.id,['Superadmin']);const site=state.sites.find(item=>item.id===actor.siteId);const card=site?.editorial?.customCards?.find(item=>item.id===cardId);if(!site||!card||slot>=card.photos.length) throw missing();const key=`card:${cardId}:${slot}`;const objectPath=site.editorialObjects?.[key];delete site.editorialObjects?.[key];card.photos[slot]='';if(objectPath) enqueue(state,`editorial-card-delete:${objectPath}`,'editorial-delete',{objectPath});audit(state,actor,'site.editorial-card.media.delete',`${cardId}:${slot}`);});res.status(204).end();});
+  router.get('/site/editorial-cards/:id/media/:slot',async(req,res)=>{const cardId=z.string().uuid().parse(req.params.id);const slot=z.coerce.number().int().min(0).max(2).parse(req.params.slot);const siteId=z.uuid().optional().parse(req.query.siteId);const state=await store.read();const site=state.sites.find(item=>item.id===(siteId??state.sites[0]?.id));const card=site?.editorial?.customCards?.find(item=>item.id===cardId);const objectPath=site?.editorialObjects?.[`card:${cardId}:${slot}`];if(!card||slot>=card.photos.length||!objectPath) throw missing();res.set('Content-Type','image/webp').set('Cache-Control','no-store');if(config.demo){const data=await readFile(disk(objectPath)).catch(()=>{throw missing();});return res.send(data);}const result=await auth.secret!.storage.from(editorialBucket).download(objectPath);if(result.error) throw unavailable('No se pudo cargar el medio editorial');res.send(Buffer.from(await result.data.arrayBuffer()));});
   const locate=(stories:Story[],storyId:string,siteId:string)=> {
     const story=stories.find(item=>item.id===storyId&&item.siteId===siteId&&!item.deleted&&item.expiresAt>now());
     if(!story) throw missing();
