@@ -59,8 +59,14 @@ async function serverFixture(t, stripe?) {
     assert.equal(response.status,200);
     return response.headers.getSetCookie().find(value=>/^gym_demo=[^;]/.test(value))!.split(';')[0];
   };
-  return {request,login,store,work,config};
+  return {request,login,store,work,config,hostOrigin:new URL(base).origin};
 }
+
+test('acepta el origen que coincide con el host público de la petición',async t=>{
+  const {request,hostOrigin}=await serverFixture(t);
+  const response=await request('/auth/demo','POST',{role:'Usuario'},'',{Origin:hostOrigin});
+  assert.equal(response.status,200);
+});
 
 test('reserva atómica, agenda, controles de cuenta, CSRF y hora de verano',async t=>{
   const {request,login,store}=await serverFixture(t);

@@ -24,6 +24,15 @@ function htmlText(value:string) {
   const special:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
   return value.replace(/[&<>"']/g,char=>special[char]);
 }
+function originMatchesHost(origin:string|undefined,host:string|undefined) {
+  if(!origin||!host) return false;
+  try {
+    const parsed=new URL(origin);
+    return (parsed.protocol==='http:'||parsed.protocol==='https:')&&parsed.host===host;
+  } catch {
+    return false;
+  }
+}
 export function createApp(config:Config,store:Store,stripe?:Stripe) {
   const app=express();
   if(config.trustProxy) app.set('trust proxy',1);
@@ -55,7 +64,8 @@ export function createApp(config:Config,store:Store,stripe?:Stripe) {
       const allowed=new Set([config.origin,...config.additionalOrigins]);
       const origin=req.get('origin');
       const site=req.get('sec-fetch-site');
-      if(origin&&!allowed.has(origin)||site&&site!=='same-origin'&&site!=='none') {
+      const sameHost=originMatchesHost(origin,req.get('host'));
+      if(origin&&!allowed.has(origin)&&!sameHost||site&&site!=='same-origin'&&site!=='none') {
         return next(new ApiError(403,'El origen de la solicitud no está autorizado','ORIGIN'));
       }
       if(!origin&&site!=='same-origin'&&req.headers.cookie) return next(new ApiError(403,'Falta el origen de la solicitud','ORIGIN'));
