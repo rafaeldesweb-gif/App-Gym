@@ -88,6 +88,7 @@ export interface RoutineItem {
   startImage?: string;
   endImage?: string;
   demoImage?: string;
+  fitnessMediaId?: string;
   duration?: number;
   effort?: number;
 }
@@ -99,6 +100,7 @@ export interface Routine {
   objective: string;
   days: number;
   items: RoutineItem[];
+  fitnessBundleId?: string;
 }
 
 export interface AdminRoutine extends Routine {
@@ -249,5 +251,73 @@ export interface DashboardData {
     appEntries: number[];
     appExits: number[];
   };
+  fitnessAssignments?: FitnessAssignmentSummary[];
   site: Site;
+}
+
+export interface FitnessAssignmentSummary {
+  id: string;
+  siteId: string;
+  memberId: string;
+  trainerId: string;
+  appointmentId?: string;
+  bundleId: string;
+  startsOn: string;
+  endsOn?: string;
+  status: 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+  assignedAt: string;
+  note?: string;
+}
+
+export interface FitnessLibraryRow {
+  id: string;
+  muscleGroupId: string;
+  muscleGroupName: string;
+  level: string;
+  goal: string;
+  modality: string;
+  variantCode: string;
+  priority: number;
+  durationMin: number;
+  kcalMin: number;
+  kcalMax: number;
+  equipment: string[];
+  requiresProfessionalReview: boolean;
+}
+
+export interface FitnessLibraryResponse {
+  source: 'supabase' | 'local-fallback';
+  items: FitnessLibraryRow[];
+  matrix: FitnessLibraryRow[];
+  catalogs: { muscleGroups: { id: string; slug: string; nameEs: string }[]; levels: string[]; goals: string[]; modalities: string[]; equipment: string[] };
+  sources: { id: string; title: string; organization: string; url: string; licenseCode: string; evidenceScope: string }[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  counts: { groups: number; exercises: number; workoutTemplates: number; nutritionBundles: number; recipes: number; media: number; variants: number };
+  media?: { id: string; altTextEs: string; captionEs: string; pathOrUrl: string }[];
+}
+
+export interface FitnessNutritionLibraryResponse {
+  source: 'supabase' | 'local-fallback';
+  categories: { id: 'calorias' | 'recetas' | 'bebidas' | 'energeticos' | 'complementos'; label: string; description: string; count: number }[];
+  bundles: { id: string; nameEs: string; goal: string; level: string; trainingContext: string; calorieBasis: string; calorieAdjustmentMin: number; calorieAdjustmentMax: number; proteinGPerKgMin: number; proteinGPerKgMax: number; carbsGPerKgMin: number; carbsGPerKgMax: number; fatGPerKgMin: number; fatGPerKgMax: number; mealCount: number; hydrationNoteEs: string; preTrainingNoteEs: string; postTrainingNoteEs: string; eventNoteEs: string; requiresProfessionalReview: boolean }[];
+  recipes: { id: string; titleEs: string; descriptionEs: string; mealType: string; servings: number; prepMinutes: number; cookMinutes: number; kcalPerServing: number; proteinG: number; carbsG: number; fatG: number; allergenCodes: string[]; substitutionsEs: string[]; heroMediaId: string; photoStatus?: 'pending' | 'ready'; sourceUrl?: string; attribution?: string; ingredients: { name: string; quantity: number; unit: string }[]; steps: { number: number; preparationEs: string; minutes: number; utensil: string }[] }[];
+  beverages: { id: string; bundleId: string; bundleNameEs: string; nameEs: string; descriptionEs: string; purposeEs: string; timingEs: string; servings: number; kcalPerServing: number; carbsG: number; proteinG: number; sodiumMg: number; ingredientsEs: string[]; preparationEs: string; characteristicsEs: string[]; warningEs: string; sourceUrl: string; sourceName: string }[];
+  notice?: string;
+}
+
+export interface FitnessBundleDetail {
+  id: string;
+  variantCode: string;
+  muscleGroup: { id: string; nameEs: string };
+  level: string;
+  goal: string;
+  modality: string;
+  workout: { template: { nameEs: string; descriptionEs: string; level: string; goal: string; daysPerWeek: number; sessionMinutes: number; warmupMinutes: number; cooldownMinutes: number; estimatedKcalMin: number; estimatedKcalMax: number; calorieReferenceWeightKg: number; calorieMethod: string; progressionRule: string; safetyNote: string; requiresProfessionalReview: boolean; items: unknown[] }; items: { sets: number; repsMin?: number; repsMax?: number; durationSeconds?: number; restSeconds: number; targetRpe: number; exercise?: { nameEs: string; instructionsEs: string; breathingEs: string; commonErrorsEs: string[]; posterMediaId: string; demoMediaId: string }; alternative?: { nameEs: string } }[] };
+  nutrition: { nameEs: string; calorieBasis: string; proteinGPerKgMin: number; proteinGPerKgMax: number; carbsGPerKgMin: number; carbsGPerKgMax: number; fatGPerKgMin: number; fatGPerKgMax: number; hydrationNoteEs: string; preTrainingNoteEs: string; postTrainingNoteEs: string; eventNoteEs: string; requiresProfessionalReview: boolean };
+  recipes: { id: string; titleEs: string; descriptionEs: string; mealType: string; servings: number; prepMinutes: number; cookMinutes: number; kcalPerServing: number; proteinG: number; carbsG: number; fatG: number; allergenCodes: string[]; heroMediaId: string; substitutionsEs: string[]; ingredients: { name: string; quantity: number; unit: string }[]; steps: { number: number; preparationEs: string; minutes: number; utensil: string }[] }[];
+  media: { id: string; altTextEs: string; captionEs: string }[];
+  sources: { id: string; title: string; organization: string; url: string; licenseCode: string; evidenceScope: string }[];
+  warnings: string[];
+  trackingRules: string[];
+  source: 'supabase' | 'local-fallback';
 }

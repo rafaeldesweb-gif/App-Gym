@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { seedFitnessState } from './fitness-seed.ts';
+import type { FitnessAssignment, FitnessState } from './fitness-types.ts';
+export { seedFitnessState } from './fitness-seed.ts';
 
 export const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
 export type Role = typeof roles[number];
@@ -13,9 +16,9 @@ export type SiteContact = {phone:string; email:string; responsible:string; bankA
 export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; contact?:SiteContact; editorial?:EditorialMedia; editorialObjects?:Record<string,string>};
 export type StaffSchedule = {id:string; userId:string; siteId:string; weekday:number; start:string; end:string};
 export type Slot = {id:string; trainerId:string; siteId:string; start:string; end:string};
-export type Booking = {id:string; slotId:string; trainerId:string; siteId:string; start:string; end:string; userId:string; status:'pending_trainer'|'pending_member'|'confirmed'|'cancelled'};
-export type RoutineItem = {id:string; name:string; sets:number; reps:number; rest:number; instructions:string; alternative:string; startImage?:string; endImage?:string; demoImage?:string; duration?:number; effort?:number};
-export type Routine = {id:string; trainerId:string; memberId:string; siteId:string; title:string; level:string; objective:string; days:number; items:RoutineItem[]; at:string; version:number};
+export type Booking = {id:string; slotId:string; trainerId:string; siteId:string; start:string; end:string; userId:string; status:'pending_trainer'|'pending_member'|'confirmed'|'cancelled'; fitnessAssignmentId?:string};
+export type RoutineItem = {id:string; name:string; sets:number; reps:number; rest:number; instructions:string; alternative:string; startImage?:string; endImage?:string; demoImage?:string; fitnessMediaId?:string; duration?:number; effort?:number};
+export type Routine = {id:string; trainerId:string; memberId:string; siteId:string; title:string; level:string; objective:string; days:number; items:RoutineItem[]; at:string; version:number; fitnessBundleId?:string};
 export type TrainingSession = {id:string; userId:string; routineId:string; at:string; note:string; routineTitle?:string; sets:{itemId:string; itemName?:string; reps:number; load:number; duration:number}[]};
 export type Progress = {id:string; userId:string; at:string; weight:number|null; waist:number|null; height:number|null};
 export type Preferences = {meals:boolean; email:boolean; push:boolean; progress:boolean};
@@ -36,6 +39,7 @@ export type WebPush = {endpoint:string; keys:{auth:string; p256dh:string}};
 export type State = {
   demo:boolean; sites:Site[]; users:User[]; staffSchedules:StaffSchedule[]; slots:Slot[]; bookings:Booking[];
   assignments:{trainerId:string; memberId:string; siteId:string}[]; routines:Routine[];
+  fitness:FitnessState; fitnessAssignments:FitnessAssignment[];
   sessions:TrainingSession[]; progress:Progress[]; preferences:Record<string,Preferences>;
   consent:{userId:string; allowed:boolean; version:string; at:string}[];
   recipes:Recipe[]; recipePreferences:Record<string,{saved:boolean; rating:number}>;
@@ -122,6 +126,7 @@ export function nutrition(items:Ingredient[], servings:number) {
 export function seedState(demo:boolean):State {
   const state:State = {
     demo, sites:[], users:[], staffSchedules:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
+    fitness:seedFitnessState(), fitnessAssignments:[],
     preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],stories:[],reports:[],
     plans:[],memberships:[],payments:[],invoices:[],audit:[],appActivity:[],jobs:[],stripeEvents:{},stripeCustomers:[],
     privacy:[],webPush:[],blackouts:[],
@@ -165,7 +170,7 @@ export function seedState(demo:boolean):State {
   }
   const item = (name:string, sets:number, reps:number, rest:number, instructions:string, alternative:string, asset?:string):RoutineItem => ({
     id:randomUUID(),name,sets,reps,rest,instructions,alternative,
-    ...(asset ? {startImage:`/media/${asset}-inicio.webp`,endImage:`/media/${asset}-final.webp`,demoImage:`/media/${asset}-demo.webp`} : {}),
+    ...(asset ? {startImage:`/media/${asset}-inicio.webp`,endImage:`/media/${asset}-final.webp`,demoImage:`/media/exercises/${asset}.gif`} : {}),
   });
   const workout:Routine = {id:randomUUID(),trainerId:demoIds.Entrenador,memberId:demoIds.Usuario,siteId,title:'Fuerza de cuerpo completo',level:'Principiante',objective:'Fuerza general',days:3,at:now(),version:1,items:[
     item('Sentadilla a banco',3,10,60,'Flexiona cadera y rodillas hasta tocar suavemente el banco. Empuja el suelo para volver a levantarte.','Usa un banco más alto.','sentadilla'),
@@ -173,6 +178,8 @@ export function seedState(demo:boolean):State {
     item('Plancha',3,1,45,'Apoya antebrazos, mantén la pelvis estable y respira durante 20 segundos.','Apoya las rodillas.','plancha'),
   ]};
   state.routines.push(workout,{...workout,id:randomUUID(),memberId:member2,title:'Movilidad y control',level:'Inicial',objective:'Movilidad y coordinación',items:[item('Sentadilla a banco alto',2,6,75,'Siéntate con control, apoya ambos pies y vuelve a levantarte.','Reduce el recorrido.','sentadilla')]});
+  const demoFitnessBundle=state.fitness.library.matrix.find(entry=>entry.muscleGroupId===state.fitness.library.muscleGroups[0]?.id&&entry.level==='Principiante'&&entry.goal==='ganar fuerza'&&entry.isPublished);
+  if(demoFitnessBundle) state.fitnessAssignments.push({id:'fitness-assignment-demo',siteId,memberId:demoIds.Usuario,trainerId:demoIds.Entrenador,bundleId:demoFitnessBundle.id,workoutVersionSnapshot:JSON.stringify({workoutTemplateId:demoFitnessBundle.workoutTemplateId,version:1}),nutritionVersionSnapshot:JSON.stringify({nutritionBundleId:demoFitnessBundle.nutritionBundleId,version:1}),startsOn:new Date().toISOString().slice(0,10),status:'assigned',assignedAt:now(),note:'Paquete editorial de demostración; revisa las alternativas antes de entrenar.'});
   state.preferences[demoIds.Usuario]={...defaults,progress:true};
   state.consent.push({userId:demoIds.Usuario,allowed:true,version:'2026-12-08',at:now()});
   const demoWeights = [71.9, 71.5, 71.5, 71.1];

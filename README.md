@@ -45,6 +45,8 @@ Consulta la [matriz de comprobaciones](docs/VERIFICACION.md) para reproducir los
 - [Contrato OpenAPI](docs/openapi.yaml)
 - [Variables del servidor](.env.example)
 
+La biblioteca Fitness/Nutrición se define en [`data/fitness-library.json`](data/fitness-library.json), se almacena en Supabase con `database/supabase/004_fitness_library.sql` y se renueva de forma idempotente con `npm run fitness:sync`. Ese comando regenera también los GIF explicativos mediante `fitness:media`. Usa `npm run fitness:sync -- --dry-run` para revisar los conteos sin escribir en Supabase y `npm run fitness:export` para regenerar [`data/exports/fitness-library.csv`](data/exports/fitness-library.csv). La demo local mantiene una semilla aislada para pruebas; la aplicación conectada lee el catálogo desde `fitness_catalog_state` y sirve los medios desde `gym-fitness` mediante URLs breves autorizadas.
+
 La conexión a Hostinger, Supabase y Stripe requiere sus entornos de prueba. Configura esos entornos antes de probar correos, pagos, archivos privados o tareas programadas con servicios externos.
 ## Alcance actual de la demo
 

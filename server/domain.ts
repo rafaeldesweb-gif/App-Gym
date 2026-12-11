@@ -408,9 +408,9 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     res.status(204).end();
   });
 
-  const routineItem=z.strictObject({name:text(120),sets:z.number().int().min(1).max(12),reps:z.number().int().min(1).max(1000),rest:z.number().int().min(0).max(1200),instructions:text(700),alternative:z.string().trim().max(250),duration:z.number().int().min(1).max(3600).optional(),effort:z.number().int().min(1).max(10).optional()});
+  const routineItem=z.strictObject({name:text(120),sets:z.number().int().min(1).max(12),reps:z.number().int().min(1).max(1000),rest:z.number().int().min(0).max(1200),instructions:text(700),alternative:z.string().trim().max(250),fitnessMediaId:z.string().regex(/^media-[a-z0-9-]+$/).optional(),duration:z.number().int().min(1).max(3600).optional(),effort:z.number().int().min(1).max(10).optional()});
   router.post('/routines',async(req,res)=>{
-    const body=z.strictObject({memberId:id,title:text(100),level:text(60),objective:text(120),days:z.number().int().min(1).max(7).default(1),items:z.array(routineItem).min(1).max(30)}).parse(req.body);
+    const body=z.strictObject({memberId:id,title:text(100),level:text(60),objective:text(120),days:z.number().int().min(1).max(7).default(1),fitnessBundleId:z.string().regex(/^matrix-[a-z0-9-]+$/).optional(),items:z.array(routineItem).min(1).max(30)}).parse(req.body);
     const routine=await change(req,res,['Entrenador'],(state,user)=>{
       if(!state.assignments.some(link=>link.siteId===user.siteId&&link.trainerId===user.id&&link.memberId===body.memberId)||
         !state.users.some(member=>member.id===body.memberId&&member.siteId===user.siteId&&member.enabled&&member.role==='Usuario')) throw forbidden();

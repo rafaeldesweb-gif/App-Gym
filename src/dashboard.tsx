@@ -1,4 +1,4 @@
-import {Activity,ArrowRight,Bell,CalendarDays,Camera,ChevronDown,ChevronUp,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
+import {Activity,ArrowRight,Bell,BookOpenCheck,CalendarDays,Camera,ChevronDown,ChevronUp,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
 import {type ChangeEvent,type FormEvent,useCallback,useEffect,useState} from 'react';
 import {useAction,type Refresh} from './actions';
 import {api,formatDate,formatMoney,messageOf,write} from './api';
@@ -13,6 +13,8 @@ import {SuperadminAgenda} from './superadmin-agenda';
 import {SuperadminNutrition,SuperadminRoutines} from './superadmin-content';
 import {EditorialMediaEditor} from './site-editorial';
 import {AnalysisPanel} from './analysis';
+import {FitnessLibrary,FitnessPlanSummary} from './fitness-library';
+import {FitnessNutritionLibrary} from './fitness-nutrition-library';
 import type {DashboardData,Preferences,Role,User} from './types';
 import {Brand,Empty,Feedback,Loading,Panel,StyledSelect,UserAvatar,WaveTitle} from './ui';
 
@@ -31,13 +33,15 @@ const entries={
   avisos:{name:'Avisos',icon:Bell},
   sede:{name:'Sede y permisos',icon:Shield},
   ajustes:{name:'Ajustes',icon:Settings},
+  biblioteca:{name:'Biblioteca Fitness',icon:BookOpenCheck},
+  'biblioteca-nutricion':{name:'Nutrición Fitness',icon:Utensils},
 };
 type Section=keyof typeof entries;
 const links:Record<Role,Section[]>={
-  Usuario:['inicio','reservas','rutina','nutricion','progreso','cuotas','avisos','qr','ajustes'],
-  Entrenador:['inicio','agenda','rutinas','socios','avisos','ajustes'],
-  Administrativo:['inicio','agenda','socios','cuotas','avisos','ajustes'],
-  Superadmin:['inicio','sede','socios','agenda','rutinas','nutricion','cuotas','avisos','ajustes'],
+  Usuario:['inicio','reservas','rutina','biblioteca','biblioteca-nutricion','nutricion','progreso','cuotas','avisos','qr','ajustes'],
+  Entrenador:['inicio','agenda','biblioteca','biblioteca-nutricion','rutinas','socios','avisos','ajustes'],
+  Administrativo:['inicio','agenda','biblioteca','biblioteca-nutricion','socios','cuotas','avisos','ajustes'],
+  Superadmin:['inicio','sede','socios','agenda','biblioteca','biblioteca-nutricion','rutinas','nutricion','cuotas','avisos','ajustes'],
 };
 const names:Record<Role,string>={Usuario:'Mi espacio',Entrenador:'Panel de entrenador',Administrativo:'Panel administrativo',Superadmin:'Panel de superadmin'};
 type Props={user:User;location:string;onLogout:()=>Promise<void>;onSessionExpired:()=>void;online:boolean};
@@ -46,6 +50,8 @@ const statusLabel=(value:string)=>({active:'Activa',canceled:'Cancelada',trialin
 export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props) {
   const part=(location.split('?')[0].split('/')[2]||'inicio') as Section;
   const section=links[user.role].includes(part)?part:'inicio';
+  const libraryBundleId=section==='biblioteca'?location.split('?')[0].split('/')[3]:undefined;
+  const routineFitnessBundleId=section==='rutinas'?new URLSearchParams(location.split('?')[1]??'').get('fitnessBundle')??undefined:undefined;
   const [data,setData]=useState<DashboardData>();
   const [avatarUrl,setAvatarUrl]=useState(user.avatarUrl);
   const [issue,setIssue]=useState('');
@@ -121,7 +127,9 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
         {data&&section==='agenda'&&user.role==='Superadmin'&&<SuperadminAgenda site={data.site}/>}
         {data&&((section==='agenda'&&user.role!=='Superadmin')||section==='reservas')&&<Bookings data={data} user={user} refresh={refresh}/>}
         {data&&section==='rutina'&&<Training data={data} refresh={refresh}/>}
-        {data&&section==='rutinas'&&(user.role==='Superadmin'?<SuperadminRoutines data={data}/>:<div className="page-stack"><RoutineEditor data={data} refresh={refresh}/><ExerciseCatalog/></div>)}
+        {data&&section==='rutinas'&&(user.role==='Superadmin'?<SuperadminRoutines data={data}/>:<div className="page-stack"><RoutineEditor data={data} refresh={refresh} fitnessBundleId={routineFitnessBundleId}/><ExerciseCatalog/></div>)}
+        {data&&section==='biblioteca'&&<FitnessLibrary data={data} user={user} refresh={refresh} bundleId={libraryBundleId} onSessionExpired={onSessionExpired}/>}
+        {data&&section==='biblioteca-nutricion'&&<FitnessNutritionLibrary/>}
         {data&&section==='nutricion'&&(user.role==='Superadmin'?<SuperadminNutrition data={data}/>:<Nutrition data={data} refresh={refresh}/>)}
         {data&&section==='progreso'&&<ProgressView data={data} refresh={refresh}/>}
         {data&&section==='qr'&&user.role==='Usuario'&&<MemberQRCode user={user}/>}
@@ -171,6 +179,7 @@ function Overview({data,user,refresh}:{data:DashboardData;user:User;refresh:Refr
       <Dumbbell size={130} aria-hidden="true"/>
     </div>
     {member&&<div className="overview-stories"><Stories data={data} user={user} refresh={refresh} publishable={false} bare/></div>}
+    {member&&<FitnessPlanSummary/>}
     <div className="metric-row wave-grid" aria-label="Resumen acumulado de esta sede">{cards.map(([label,value])=><div className="wave-item" key={label}><div>{label}</div><strong>{value}</strong></div>)}</div>
     {member&&data.sessions.length>0&&<Panel title="Entrenamientos realizados" action={<Dumbbell size={20} aria-hidden="true" />}><TrainingHistoryList sessions={data.sessions} zone={data.site.timezone}/></Panel>}
     <div className="dash-split">

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createPool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
-import { ensureEditorialBaseCards, seedState, type State } from './model.ts';
+import { ensureEditorialBaseCards, seedFitnessState, seedState, type State } from './model.ts';
 import { applyProjection, currentUsers } from './mysql-projection.ts';
 
 const schemaVersion = 1;
@@ -30,6 +30,8 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   // Se normaliza al leer para que sigan siendo compatibles sin perder datos.
   if (!Array.isArray(state.staffSchedules)) state.staffSchedules = [];
   if (!Array.isArray(state.appActivity)) state.appActivity = [];
+  if (!state.fitness?.library) state.fitness = seedFitnessState();
+  if (!Array.isArray(state.fitnessAssignments)) state.fitnessAssignments = [];
   for (const site of state.sites) ensureEditorialBaseCards(site);
   state.routines = state.routines.map(routine => ({
     ...routine,

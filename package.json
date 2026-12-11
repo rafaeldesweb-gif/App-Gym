@@ -17,6 +17,9 @@
     "lint": "eslint .",
     "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test tests/api/*.test.ts",
     "test:e2e": "playwright test",
+    "fitness:sync": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --experimental-strip-types server/fitness-sync.ts",
+    "fitness:media": "node --disable-warning=ExperimentalWarning --experimental-strip-types server/fitness-media.ts",
+    "fitness:export": "node --disable-warning=ExperimentalWarning --experimental-strip-types server/fitness-export.ts",
     "manage": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env build/server/management.js"
   },
   "dependencies": {

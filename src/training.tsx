@@ -2,20 +2,21 @@ import { Activity, ChevronDown, CirclePlay, Dumbbell, Pencil, Plus, Timer, Trash
 import { type CSSProperties, type FormEvent, useEffect, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { api, formatDate, messageOf, write } from './api';
-import type { DashboardData, Preferences, Routine, RoutineItem, TrainingSet } from './types';
+import type { DashboardData, FitnessBundleDetail, Preferences, Routine, RoutineItem, TrainingSet } from './types';
 import { Empty, Feedback, Loading, Panel, StyledSelect, TextLink } from './ui';
 
 const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
 
 function ExerciseMedia({ item }: { item: RoutineItem }) {
   const [motion, setMotion] = useState(false);
-  if (!item.startImage && !item.endImage && !item.demoImage) return null;
+  const demoImage=item.fitnessMediaId?`/api/v1/fitness/media/${item.fitnessMediaId}`:item.demoImage;
+  if (!item.startImage && !item.endImage && !demoImage) return null;
   return <div className="exercise-media">
-    {motion && item.demoImage ? <figure><img src={item.demoImage} alt={`Secuencia de ${item.name}`} /><figcaption>Demostración con movimiento</figcaption></figure> : <>
+    {motion && demoImage ? <figure><img src={demoImage} alt={`Secuencia de ${item.name}`} /><figcaption>Demostración con movimiento</figcaption></figure> : <>
       {item.startImage && <figure><img src={item.startImage} alt={`Posición inicial de ${item.name}`} loading="lazy" /><figcaption>Posición inicial</figcaption></figure>}
       {item.endImage && <figure><img src={item.endImage} alt={`Posición final de ${item.name}`} loading="lazy" /><figcaption>Posición final</figcaption></figure>}
     </>}
-    {item.demoImage && <button className={`button button--outline button--small${motion ? ' button--playing' : ''}`} type="button" aria-pressed={motion} onClick={() => setMotion(!motion)}>{motion ? 'Reproduciendo' : 'Reproducir demostración'}</button>}
+    {demoImage && <button className={`button button--outline button--small${motion ? ' button--playing' : ''}`} type="button" aria-pressed={motion} onClick={() => setMotion(!motion)}>{motion ? 'Reproduciendo' : 'Reproducir demostración'}</button>}
   </div>;
 }
 function Workout({ routine, refresh }: { routine: Routine; refresh: Refresh }) {
@@ -297,21 +298,39 @@ export function ProgressView({ data, refresh }: { data: DashboardData; refresh: 
   </Panel></div>;
 }
 
-export function RoutineEditor({ data, refresh }: { data: DashboardData; refresh: Refresh }) {
+const routineLevel=(level:string)=>level==='Principiante'?'Inicial':level==='Moderado'?'Intermedio':'Avanzado';
+
+export function RoutineEditor({ data, refresh, fitnessBundleId }: { data: DashboardData; refresh: Refresh; fitnessBundleId?: string }) {
   const [rows, setRows] = useState([0]);
   const [key, setKey] = useState(1);
+  const [formKey, setFormKey] = useState(0);
+  const [fitnessDetail, setFitnessDetail] = useState<FitnessBundleDetail>();
+  const [fitnessIssue, setFitnessIssue] = useState('');
   const { busy, error, message, run } = useAction(refresh);
+  useEffect(() => {
+    if (!fitnessBundleId) { setFitnessDetail(undefined); setFitnessIssue(''); return; }
+    const controller = new AbortController();
+    setFitnessIssue('');
+    void api<FitnessBundleDetail>(`/fitness/library/${fitnessBundleId}`, { signal: controller.signal }).then(detail => {
+      if (controller.signal.aborted) return;
+      setFitnessDetail(detail);
+      setRows(detail.workout.items.map((_, index) => index));
+      setKey(detail.workout.items.length);
+      setFormKey(value => value + 1);
+    }).catch(errorValue => { if (!controller.signal.aborted) setFitnessIssue(messageOf(errorValue)); });
+    return () => controller.abort();
+  }, [fitnessBundleId]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
     const text = (name: string) => String(fields.get(name) ?? '').trim();
-    const items = rows.map(row => ({ name: text(`exercise-${row}`), sets: Number(fields.get(`sets-${row}`)), reps: Number(fields.get(`reps-${row}`)), rest: Number(fields.get(`rest-${row}`)), instructions: text(`instructions-${row}`), alternative: text(`alternative-${row}`) }));
-    if (await run('routine', () => write('/routines', { memberId: text('member'), title: text('title'), level: text('level'), objective: text('objective'), days: Number(fields.get('days')), items }), 'Rutina asignada.')) { form.reset(); setRows([0]); }
+    const items = rows.map(row => ({ name: text(`exercise-${row}`), sets: Number(fields.get(`sets-${row}`)), reps: Number(fields.get(`reps-${row}`)), rest: Number(fields.get(`rest-${row}`)), instructions: text(`instructions-${row}`), alternative: text(`alternative-${row}`), ...(text(`fitness-media-${row}`)?{fitnessMediaId:text(`fitness-media-${row}`)}:{}), ...(Number(fields.get(`duration-${row}`))>0?{duration:Number(fields.get(`duration-${row}`))}:{}), ...(Number(fields.get(`effort-${row}`))>0?{effort:Number(fields.get(`effort-${row}`))}:{}) }));
+    if (await run('routine', () => write('/routines', { memberId: text('member'), title: text('title'), level: text('level'), objective: text('objective'), days: Number(fields.get('days')), ...(fitnessDetail?{fitnessBundleId:fitnessDetail.id}:{}), items }), 'Rutina asignada.')) { form.reset(); setRows([0]); setFitnessDetail(undefined); setFormKey(value => value + 1); }
   }
-  return <Panel title="Crear y asignar una rutina">{!data.members.length ? <Empty>No tienes socios asignados.</Empty> : <form className="form" onSubmit={save}>
-    <div className="field-grid"><label>Socio<StyledSelect name="member" required><option value="">Elige un socio</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</StyledSelect></label><label>Título<input name="title" maxLength={100} required /></label><label>Nivel<StyledSelect name="level"><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></StyledSelect></label><label>Objetivo<input name="objective" maxLength={120} required /></label><label>Días de repetición<input name="days" type="number" min="1" max="7" defaultValue="3" required /></label></div>
-    {rows.map((row, index) => <fieldset className="edit-group" key={row}><legend>Ejercicio {index + 1}</legend><div className="form"><label>Nombre del ejercicio<input name={`exercise-${row}`} maxLength={120} required /></label><div className="field-grid field-grid--three"><label>Series<input type="number" name={`sets-${row}`} min="1" max="12" defaultValue="3" required /></label><label>Repeticiones<input type="number" name={`reps-${row}`} min="1" max="200" defaultValue="10" required /></label><label>Descanso (s)<input type="number" name={`rest-${row}`} min="0" max="900" defaultValue="60" required /></label></div><label>Instrucciones<textarea name={`instructions-${row}`} rows={2} maxLength={600} required /></label><label>Alternativa<input name={`alternative-${row}`} maxLength={250} /></label>{rows.length > 1 && <button type="button" className="link-button danger-text" onClick={() => setRows(rows.filter(value => value !== row))}>Eliminar ejercicio {index + 1}</button>}</div></fieldset>)}
+  return <Panel title="Crear y asignar una rutina">{!data.members.length ? <Empty>No tienes socios asignados.</Empty> : <form className="form" key={formKey} onSubmit={save}>
+    {fitnessIssue&&<Feedback text={fitnessIssue} error/>}{fitnessDetail&&<Feedback text={`Rutina cargada desde Biblioteca Fitness: ${fitnessDetail.workout.template.nameEs}. Puedes editarla antes de asignarla.`}/>}<div className="field-grid"><label>Socio<StyledSelect name="member" required><option value="">Elige un socio</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</StyledSelect></label><label>Título<input name="title" maxLength={100} defaultValue={fitnessDetail?.workout.template.nameEs??''} required /></label><label>Nivel<StyledSelect name="level" defaultValue={fitnessDetail?routineLevel(fitnessDetail.level):'Inicial'}><option>Inicial</option><option>Intermedio</option><option>Avanzado</option></StyledSelect></label><label>Objetivo<input name="objective" maxLength={120} defaultValue={fitnessDetail?.goal??''} required /></label><label>Días de repetición<input name="days" type="number" min="1" max="7" defaultValue={fitnessDetail?.workout.template.daysPerWeek??3} required /></label></div>
+    {rows.map((row, index) => { const imported=fitnessDetail?.workout.items[index]; const exercise=imported?.exercise; return <fieldset className="edit-group" key={row}><legend>Ejercicio {index + 1}</legend><div className="form"><label>Nombre del ejercicio<input name={`exercise-${row}`} maxLength={120} defaultValue={exercise?.nameEs??''} required /></label><div className="field-grid field-grid--three"><label>Series<input type="number" name={`sets-${row}`} min="1" max="12" defaultValue={imported?.sets??3} required /></label><label>Repeticiones<input type="number" name={`reps-${row}`} min="1" max="200" defaultValue={imported?.repsMin??1} required /></label><label>Descanso (s)<input type="number" name={`rest-${row}`} min="0" max="900" defaultValue={imported?.restSeconds??60} required /></label></div><label>Instrucciones<textarea name={`instructions-${row}`} rows={2} maxLength={600} defaultValue={exercise?.instructionsEs??''} required /></label><label>Alternativa<input name={`alternative-${row}`} maxLength={250} defaultValue={imported?.alternative?.nameEs??''} /></label>{imported?.durationSeconds&&<input type="hidden" name={`duration-${row}`} value={imported.durationSeconds} />}{exercise?.demoMediaId&&<input type="hidden" name={`fitness-media-${row}`} value={exercise.demoMediaId} />}{imported?.targetRpe&&<input type="hidden" name={`effort-${row}`} value={imported.targetRpe} />}{rows.length > 1 && <button type="button" className="link-button danger-text" onClick={() => setRows(rows.filter(value => value !== row))}>Eliminar ejercicio {index + 1}</button>}</div></fieldset>; })}
     <Feedback text={message} /><Feedback text={error} error /><div className="actions"><button type="button" className="button button--outline" onClick={() => { setRows([...rows, key]); setKey(key + 1); }}><Plus size={18} aria-hidden="true" />Añadir ejercicio</button><button className="button button--primary" disabled={!!busy}>{busy ? 'Asignando…' : 'Asignar rutina'}</button></div>
   </form>}</Panel>;
 }
