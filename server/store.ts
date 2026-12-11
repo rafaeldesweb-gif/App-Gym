@@ -18,6 +18,15 @@ export type Store = {
 
 export type StoreOptions = { mysqlUrl?: string; dataPath: string; demo: boolean };
 
+export function deferredStore(ready: Promise<Store>): Store {
+  return {
+    read: () => ready.then(store => store.read()),
+    mutate: mutation => ready.then(store => store.mutate(mutation)),
+    reconcileUser: userId => ready.then(store => store.reconcileUser(userId)),
+    close: () => ready.then(store => store.close()),
+  };
+}
+
 function fromStorage(row: StoredState | undefined, demo: boolean): State {
   if (!row || row.schema_version !== schemaVersion) {
     throw new Error('La versión de datos no coincide con esta versión de App-Gym.');
