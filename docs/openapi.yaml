@@ -136,7 +136,7 @@
       "post": {
         "summary": "Subir medio editorial de la sede",
         "security": [{"session": []}, {"demo": []}],
-        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "hero", "training", "personalTraining", "weekPlan", "space", "coaching", "pricing"]}}],
+        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "access", "hero", "training", "personalTraining", "weekPlan", "space", "spaceSecondary", "spaceTertiary", "coaching", "coachingSecondary", "coachingTertiary", "pricing", "pricingSecondary", "pricingTertiary", "video"]}}],
         "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"type": "object", "properties": {"media": {"type": "string", "format": "binary"}}, "required": ["media"]}}}},
         "responses": {
           "200": {"description": "Medio guardado. Admite JPEG, PNG, WebP, GIF y vídeo MP4 de hasta 15 MB; el vídeo se limita a 30 segundos.", "content": {"application/json": {"schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}}},
@@ -149,7 +149,7 @@
       },
       "get": {
         "summary": "Leer medio editorial público",
-        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "hero", "training", "personalTraining", "weekPlan", "space", "coaching", "pricing"]}}, {"name": "siteId", "in": "query", "schema": {"type": "string", "format": "uuid"}}],
+        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "access", "hero", "training", "personalTraining", "weekPlan", "space", "spaceSecondary", "spaceTertiary", "coaching", "coachingSecondary", "coachingTertiary", "pricing", "pricingSecondary", "pricingTertiary", "video"]}}, {"name": "siteId", "in": "query", "schema": {"type": "string", "format": "uuid"}}],
         "responses": {
           "200": {"description": "Medio editorial", "content": {"image/webp": {"schema": {"type": "string", "format": "binary"}}, "image/gif": {"schema": {"type": "string", "format": "binary"}}, "video/mp4": {"schema": {"type": "string", "format": "binary"}}}},
           "404": {"$ref": "#/components/responses/Status404"},
@@ -159,7 +159,7 @@
       "delete": {
         "summary": "Eliminar medio editorial de la sede",
         "security": [{"session": []}, {"demo": []}],
-        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "hero", "training", "personalTraining", "weekPlan", "space", "coaching", "pricing"]}}],
+        "parameters": [{"name": "field", "in": "path", "required": true, "schema": {"type": "string", "enum": ["logo", "access", "hero", "training", "personalTraining", "weekPlan", "space", "spaceSecondary", "spaceTertiary", "coaching", "coachingSecondary", "coachingTertiary", "pricing", "pricingSecondary", "pricingTertiary", "video"]}}],
         "responses": {
           "204": {"description": "Medio eliminado"},
           "401": {"$ref": "#/components/responses/Status401"},
@@ -689,6 +689,7 @@
                   "title": {"type": "string"},
                   "level": {"type": "string"},
                   "objective": {"type": "string"},
+                  "fitnessBundleId": {"type": "string", "pattern": "^matrix-[a-z0-9-]+$", "description": "Variante de la Biblioteca Fitness usada como origen."},
                   "items": {"type": "array", "items": {"$ref": "#/components/schemas/RoutineItem"}}
                 },
                 "required": ["memberId", "title", "level", "objective", "items"]
@@ -1534,6 +1535,45 @@
         ]
       }
     },
+    "/fitness/library": {
+      "get": {
+        "summary": "Consultar la matriz editorial Fitness y Nutrición",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [
+          {"name":"muscleGroup","in":"query","schema":{"type":"string"}}, {"name":"level","in":"query","schema":{"type":"string","enum":["Principiante","Moderado","Atleta","Élite"]}}, {"name":"goal","in":"query","schema":{"type":"string"}}, {"name":"modality","in":"query","schema":{"type":"string"}}, {"name":"equipment","in":"query","schema":{"type":"string"}}, {"name":"durationMax","in":"query","schema":{"type":"integer"}}, {"name":"kcalMin","in":"query","schema":{"type":"integer"}}, {"name":"kcalMax","in":"query","schema":{"type":"integer"}}, {"name":"includeMedia","in":"query","schema":{"type":"boolean"}}, {"name":"page","in":"query","schema":{"type":"integer"}}, {"name":"pageSize","in":"query","schema":{"type":"integer"}}
+        ],
+        "responses": {"200":{"description":"Matriz, catálogos y fuentes","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"401":{"$ref":"#/components/responses/Status401"},"422":{"$ref":"#/components/responses/Status422"}}
+      }
+    },
+    "/fitness/nutrition": {
+      "get": {
+        "summary": "Consultar la biblioteca editorial de Nutrición Fitness",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {"200":{"description":"Categorías, bases calóricas y recetas","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"401":{"$ref":"#/components/responses/Status401"}}
+      }
+    },
+    "/fitness/library/{bundleId}": {
+      "get": {"summary":"Consultar un paquete Fitness completo","security":[{"session":[]},{"demo":[]}],"parameters":[{"name":"bundleId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Rutina, nutrición, recetas, medios, fuentes y advertencias","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"401":{"$ref":"#/components/responses/Status401"},"404":{"$ref":"#/components/responses/Status404"}}}
+    },
+    "/fitness/recommendations": {
+      "get": {"summary":"Obtener tres variantes ordenadas por criterios explicables","security":[{"session":[]},{"demo":[]}],"responses":{"200":{"description":"Recomendaciones editoriales","content":{"application/json":{"schema":{"type":"object","additionalProperties":true}}}},"401":{"$ref":"#/components/responses/Status401"},"429":{"$ref":"#/components/responses/Status429"}}}
+    },
+    "/fitness/export": {
+      "get": {"summary":"Exportar contenido editorial sin datos personales","security":[{"session":[]},{"demo":[]}],"parameters":[{"name":"format","in":"query","schema":{"type":"string","enum":["json","csv"]}}],"responses":{"200":{"description":"Exportación editorial"},"403":{"$ref":"#/components/responses/Status403"},"429":{"$ref":"#/components/responses/Status429"}}}
+    },
+    "/fitness/assignments": {
+      "get": {"summary":"Consultar asignaciones Fitness dentro del alcance","security":[{"session":[]},{"demo":[]}],"responses":{"200":{"description":"Asignaciones visibles"},"401":{"$ref":"#/components/responses/Status401"},"403":{"$ref":"#/components/responses/Status403"}}},
+      "post": {"summary":"Asignar un paquete publicado a un socio autorizado","security":[{"session":[]},{"demo":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["memberId","bundleId","startsOn"],"additionalProperties":true}}}},"responses":{"201":{"description":"Asignación creada y aviso idempotente"},"403":{"$ref":"#/components/responses/Status403"},"409":{"$ref":"#/components/responses/Status409"},"422":{"$ref":"#/components/responses/Status422"}}}
+    },
+    "/fitness/assignments/{id}/status": {
+      "patch": {"summary":"Cambiar estado de una asignación con auditoría","security":[{"session":[]},{"demo":[]}],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["status"],"properties":{"status":{"type":"string","enum":["assigned","in_progress","completed","cancelled"]}}}}}},"responses":{"200":{"description":"Estado actualizado"},"403":{"$ref":"#/components/responses/Status403"},"404":{"$ref":"#/components/responses/Status404"}}}
+    },
+    "/fitness/recalculate": {
+      "post": {"summary":"Recalcular MET, Mifflin-St Jeor o raciones en servidor","security":[{"session":[]},{"demo":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["kind"],"additionalProperties":true}}}},"responses":{"200":{"description":"Estimación con incertidumbre y fuente"},"401":{"$ref":"#/components/responses/Status401"},"422":{"$ref":"#/components/responses/Status422"},"429":{"$ref":"#/components/responses/Status429"}}}
+    },
+    "/fitness/media/{id}": {
+      "get": {"summary":"Servir un medio Fitness publicado o una URL firmada breve","security":[{"session":[]},{"demo":[]}],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"302":{"description":"Redirección a medio autorizado"},"401":{"$ref":"#/components/responses/Status401"},"404":{"$ref":"#/components/responses/Status404"}}}
+    },
     "/recipes/{id}": {
       "patch": {
         "summary": "Actualizar receta de la sede",
@@ -1664,7 +1704,8 @@
           "instructions": {"type": "string"},
           "alternative": {"type": "string"},
           "duration": {"type": "integer"},
-          "effort": {"type": "integer"}
+          "effort": {"type": "integer"},
+          "fitnessMediaId": {"type": "string", "pattern": "^media-[a-z0-9-]+$", "description": "GIF o medio de demostracion de la Biblioteca Fitness."}
         },
         "required": ["name", "sets", "reps", "rest", "instructions", "alternative"]
       },

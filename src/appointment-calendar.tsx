@@ -5,7 +5,7 @@ import type { Site, Slot } from './types';
 
 export type AppointmentChoice = { slotId: string; start: string; end: string };
 type TimeState = 'available' | 'reserved' | 'unavailable';
-type OpeningRange = { start: number; end: number };
+export type OpeningRange = { start: number; end: number };
 type TimeOption = AppointmentChoice & { label: string; state: TimeState };
 
 const weekdays = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -31,7 +31,7 @@ function daysInLine(prefix: string) {
   return [...new Set(found.map(item => item.index))];
 }
 
-function openingSchedule(hours: Site['openingHours']) {
+export function openingSchedule(hours: Site['openingHours']) {
   const lines = typeof hours === 'string'
     ? hours.split(/\r?\n/)
     : Array.isArray(hours)

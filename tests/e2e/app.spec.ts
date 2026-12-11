@@ -19,7 +19,10 @@ test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ pag
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Entrena a\s*tu ritmo/i })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Historias de la sede' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Accede para ver las historias' })).toBeVisible();
+  const storiesCard = page.locator('.landing-stories .panel--interactive');
+  await expect(storiesCard).toBeVisible();
+  await expect(storiesCard).toHaveAttribute('role', 'link');
+  await expect(page.getByRole('link', { name: 'Accede para ver las historias' })).toHaveCount(0);
   await expect(page.locator('.story-orbit')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Cuotas del gimnasio.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Horario', exact: true })).toBeVisible();
@@ -37,6 +40,17 @@ test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ pag
   await expect(page.getByRole('textbox', { name: 'Correo electrónico' })).toHaveValue('');
   await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue('');
   for (const role of roles) await expect(page.getByRole('button', { name: role, exact: true })).toBeVisible();
+});
+
+test('el dashboard cubre el alto completo en escritorio', async ({page})=>{
+  await page.setViewportSize({width:1280,height:800});
+  await login(page,'Usuario');
+  await page.goto('/app');
+  const viewportHeight=await page.evaluate(()=>window.innerHeight);
+  const dashboardHeight=await page.locator('.dashboard').evaluate(element=>element.getBoundingClientRect().height);
+  const mainBottom=await page.locator('.dashboard-main').evaluate(element=>element.getBoundingClientRect().bottom);
+  expect(dashboardHeight).toBeGreaterThanOrEqual(viewportHeight);
+  expect(mainBottom).toBeGreaterThanOrEqual(viewportHeight);
 });
 
 test('auditoría automatizada de accesibilidad del acceso', async ({page,browserName})=>{
@@ -60,18 +74,156 @@ test('el registro no solicita medidas personales', async ({page})=>{
   await expect(page.getByRole('button',{name:'Ocultar contraseña',exact:true})).toBeVisible();
   await login(page,'Usuario');
   await page.goto('/app/progreso');
+  await expect(page.getByRole('heading',{name:'Actividad por días'})).toBeVisible();
+  await expect(page.locator('.progress-activity-plot svg')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evolución de medidas'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evolución del peso'})).toBeVisible();
+  await expect(page.locator('.progress-measurement-chart svg')).toHaveCount(2);
+  await expect(page.locator('.progress-delete-button').first()).toHaveCSS('border-top-color','rgba(255, 141, 112, 0.667)');
+  expect(await page.locator('.dashboard').evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(await page.evaluate(() => window.innerHeight));
+  const heightEditor=page.getByRole('button',{name:/altura/i}).first();
+  await expect(heightEditor).toBeVisible();
+  await heightEditor.click();
   await expect(page.getByLabel('Altura (cm)',{exact:true})).toBeVisible();
+});
+
+test('mantiene la alerta mientras quedan avisos sin leer', async ({page})=>{
+  await login(page,'Usuario');
+  await page.setViewportSize({width:401,height:755});
+  await page.goto('/app');
+  await page.getByRole('navigation',{name:'Navegación rápida'}).getByRole('button',{name:'Más',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Más opciones'}).locator('a.nav-link--alert')).toBeVisible();
+  await page.goto('/app/avisos');
+  const unreadIcons=page.locator('.list-icon--unread');
+  const menuAlert=page.locator('.sidebar nav a.nav-link--alert');
+  expect(await unreadIcons.count()).toBeGreaterThan(1);
+  await expect(menuAlert).toHaveCount(1);
+  await expect(menuAlert).toHaveClass(/nav-link--alert/);
+  await expect(page.locator('.notice-bell--alert')).toBeVisible();
+  await expect(page.locator('.panel-heading .notice-card-icon--appointment')).toBeVisible();
+  await page.getByRole('button',{name:'Marcar como leído',exact:true}).first().click();
+  await expect(page.getByRole('status').filter({hasText:'Aviso marcado como leído.'})).toBeVisible();
+  await expect(page.locator('.notice-bell--alert')).toBeVisible();
+  await expect(page.locator('.list-icon--unread')).toHaveCount(1);
+  await page.getByRole('button',{name:'Marcar como leído',exact:true}).first().click();
+  await expect(menuAlert).toHaveCount(0);
+});
+
+test('cambia el botón de demostración al reproducir', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/rutina');
+  const play=page.getByRole('button',{name:'Reproducir demostración',exact:true}).first();
+  await expect(play).toBeVisible();
+  await play.click();
+  const playing=page.getByRole('button',{name:'Reproduciendo',exact:true}).first();
+  await expect(playing).toHaveClass(/button--playing/);
+  await expect(playing).toHaveAttribute('aria-pressed','true');
+  expect(await playing.evaluate(element => { const style=getComputedStyle(element); return [style.borderTopColor,style.backgroundColor,style.color]; })).toEqual(['rgb(237, 249, 240)','rgb(168, 199, 187)','rgb(40, 82, 71)']);
+  await playing.click();
+  await expect(page.getByRole('button',{name:'Reproducir demostración',exact:true}).first()).toBeVisible();
+});
+
+test('previsualiza el avatar desde ajustes antes de guardarlo', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/ajustes');
+  await expect(page.getByText('Datos de la cuenta',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Mi avatar',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Mi código QR personal',exact:true})).toHaveCount(0);
+  const save=page.getByRole('button',{name:'Guardar avatar',exact:true});
+  await expect(save).toBeDisabled();
+  await page.locator('input[name=avatar]').setInputFiles({
+    name:'avatar.png',
+    mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'),
+  });
+  await expect(save).toBeEnabled();
+  await expect(page.getByText('Vista previa lista. Pulsa “Guardar avatar” para aplicar el cambio.',{exact:true})).toBeVisible();
+  const logout=page.locator('.account-profile-details').getByRole('button',{name:'Cerrar sesión',exact:true});
+  await expect(logout).toBeVisible();
+  await expect(logout).toHaveCSS('justify-self','center');
+  await expect(logout).toHaveCSS('border-top-color','rgba(240, 100, 111, 0.4)');
+  expect(await logout.evaluate(element=>element.getBoundingClientRect().height)).toBeLessThan(44);
+});
+
+test('aplica el efecto glass a la navegación inferior', async ({page})=>{
+  await login(page,'Usuario');
+  await page.setViewportSize({width:401,height:755});
+  await page.goto('/app');
+  const dock=page.locator('.bottom-nav-dock');
+  const nav=page.getByRole('navigation',{name:'Navegación rápida'});
+  const active=nav.getByRole('link',{name:'Inicio',exact:true});
+  await expect(nav).toBeVisible();
+  await expect(active).toHaveAttribute('aria-current','page');
+  const glass=await dock.evaluate(element=>{const style=getComputedStyle(element);return {background:style.backgroundImage,shadow:style.boxShadow,border:style.borderTopColor};});
+  expect(glass.background).toContain('linear-gradient');
+  expect(glass.shadow).not.toBe('none');
+  expect(glass.border).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await active.evaluate(element=>{const style=getComputedStyle(element);return [style.transform,style.boxShadow]})).not.toEqual(['none','none']);
+  const more=nav.getByRole('button',{name:'Más',exact:true});
+  await expect(more.locator('svg')).toHaveClass(/lucide-chevron-up/);
+  await more.click();
+  const less=nav.getByRole('button',{name:'Menos',exact:true});
+  await expect(less).toHaveAttribute('aria-pressed','true');
+  await expect(less.locator('svg')).toHaveClass(/lucide-chevron-down/);
+  await expect(page.getByRole('navigation',{name:'Más opciones'})).toBeVisible();
+  await expect(page.locator('.sidebar--open')).toHaveCount(0);
+  await expect(page.locator('.dashboard--more-open')).toBeVisible();
+});
+
+test('muestra preferencias circulares y centra su guardado', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/ajustes');
+  const panel=page.locator('.preferences-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.preference-radio')).toHaveCount(4);
+  await expect(panel.locator('.panel-heading .wave-title')).toHaveCSS('text-align','center');
+  await expect(panel.locator('.preferences-form')).toHaveCSS('row-gap','8px');
+  await expect(panel.locator('.preferences-form .check').first()).toHaveCSS('margin-top','5.6px');
+  const save=panel.getByRole('button',{name:'Guardar preferencias',exact:true});
+  await expect(save).toHaveCSS('justify-self','center');
+  expect(await save.evaluate(element=>element.getBoundingClientRect().height)).toBeLessThan(44);
+  await expect(panel.locator('.preference-radio').first()).toHaveCSS('border-radius','50%');
 });
 
 for (const role of roles) {
   test(`abre el panel con la sesión de ${role}`, async ({ page }) => {
     await login(page, role);
+    await page.setViewportSize({width:401,height:755});
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/\/app\/?$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientWidth));
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => document.documentElement.clientHeight));
+    expect(await page.locator('.dashboard-main').evaluate(element => element.scrollHeight)).toBeGreaterThan(await page.locator('.dashboard-main').evaluate(element => element.clientHeight));
     await expect(page.getByRole('navigation', { name: 'Navegación del panel' }).getByRole('link', { name: 'Historias', exact: true })).toHaveCount(0);
   });
 }
+
+test('las fichas del socio conservan la navegación al quitar los enlaces visibles', async ({ page }) => {
+  await login(page, 'Usuario');
+  await expect(page.getByText('Ver mis reservas', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Explorar nutrición', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Abrir mis reservas' }).click();
+  await expect(page).toHaveURL(/\/app\/reservas/);
+
+  await page.goto('/app');
+  await page.getByRole('link', { name: 'Explorar nutrición' }).click();
+  await expect(page).toHaveURL(/\/app\/nutricion/);
+});
+
+test('las fichas operativas conservan Agenda y Avisos sin links visibles', async ({ page }) => {
+  await login(page, 'Superadmin');
+  await expect(page.getByText('Consultar agenda', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Abrir avisos', { exact: true })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Consultar agenda' }).click();
+  await expect(page).toHaveURL(/\/app\/agenda/);
+
+  await page.goto('/app');
+  await page.getByRole('link', { name: 'Abrir avisos' }).filter({ has: page.getByRole('heading', { name: 'Avisos recientes' }) }).click();
+  await expect(page).toHaveURL(/\/app\/avisos/);
+});
 
 test('el Superadmin consulta el almanaque operativo de la sede', async ({ page }) => {
   await login(page, 'Superadmin');
@@ -126,7 +278,15 @@ test('el Superadmin puede subir el logo editorial de la sede', async ({page})=>{
 
 test('el socio encuentra su QR personal y el entrenador puede abrir el escáner',async({page,browser})=>{
   await login(page,'Usuario');
-  await page.goto('/app/ajustes');
+  const navigation=page.getByRole('navigation',{name:'Navegación del panel'});
+  const qrLink=navigation.getByRole('link',{name:'QR',exact:true});
+  await expect(qrLink).toBeVisible();
+  await expect(qrLink).toHaveAttribute('href','/app/qr');
+  const menuLabels=await navigation.getByRole('link').evaluateAll(elements=>elements.map(element=>element.getAttribute('aria-label')));
+  expect(menuLabels.indexOf('QR')).toBe(menuLabels.indexOf('Ajustes')-1);
+  await qrLink.hover();
+  await qrLink.click();
+  await expect(page).toHaveURL(/\/app\/qr/);
   await expect(page.getByRole('heading',{name:'Mi código QR personal'})).toBeVisible();
   await expect(page.getByRole('img',{name:'Código QR personal de Lucía Martín'})).toBeVisible();
   await expect(page.getByText('Este código no permite acceder a tu cuenta.')).toBeVisible();
@@ -267,6 +427,7 @@ test('reserva desde el panel y muestra la cita en la agenda del entrenador', asy
   await page.getByRole('button', { name: /^\d{2}:\d{2} \d+ min, disponible$/ }).first().click();
   await page.getByRole('button', { name: 'Solicitar cita', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Solicitud enviada al entrenador; espera su confirmación.' })).toBeVisible();
+  await expect(page.locator('.notice-bell--appointment')).toBeVisible();
   await expect(memberBookings.getByRole('listitem')).toHaveCount(before + 1);
   await expect(memberBookings.getByRole('listitem').last()).toContainText('Esperando confirmación del entrenador');
   const reservation = await memberBookings.getByRole('listitem').allTextContents();
@@ -280,6 +441,12 @@ test('reserva desde el panel y muestra la cita en la agenda del entrenador', asy
     await coach.goto(`${origin}/acceso`);
     await coach.getByRole('button', { name: 'Entrenador', exact: true }).click();
     await expect(coach).toHaveURL(/\/app\/?$/);
+    await coach.goto(`${origin}/app/agenda`);
+    await expect(coach.locator('.notice-bell--appointment')).toBeVisible();
+    await coach.goto(`${origin}/app`);
+    await expect(coach.locator('.notice-card-icon--appointment')).toBeVisible();
+    await expect(coach.getByText('Nueva solicitud de cita', { exact: true })).toBeVisible();
+    await expect(coach.locator('.notice-pending-count')).toHaveText('1');
     await coach.goto(`${origin}/app/agenda`);
     const agenda = coach.getByRole('list').filter({ hasText: 'Lucía Martín' });
     await expect(agenda.getByText('Lucía Martín', { exact: true })).toHaveCount(reservation.length);
@@ -386,6 +553,7 @@ test('registra una serie y modifica el horario de una receta desde el móvil', a
   await page.getByRole('button',{name:'Guardar entrenamiento'}).click();
   await expect(page.getByText('Entrenamiento registrado.')).toBeVisible();
   await page.reload();
+  await page.getByRole('button',{name:/Fuerza de cuerpo completo/}).click();
   await expect(page.getByText('Una serie de demostración').first()).toBeVisible();
   await page.goto('/app/nutricion');
   await page.getByRole('button',{name:/Ver receta Bowl de arroz y garbanzos/}).click();

@@ -5,14 +5,15 @@ import {z} from 'zod';
 import {Temporal} from '@js-temporal/polyfill';
 import type {Auth} from './auth.ts';
 import {ApiError,conflict,forbidden,id,iso,missing,scopedUser,siteContact,text,uuidParam} from './http.ts';
-import {audit,defaults,demoStaffSchedules,editorialImageFields,enqueue,notify,now,nutrition,roles} from './model.ts';
+import {audit,defaults,demoStaffSchedules,editorialMediaFields,enqueue,notify,now,nutrition,roles} from './model.ts';
 import type {Booking,Recipe,Role,Site,State,User} from './model.ts';
 import type {Store} from './store.ts';
 
 const editorialPath=z.string().regex(/^\/media\/editorial\/[a-z0-9][a-z0-9-]{0,80}\.(?:webp|gif|mp4|jpg|png)$/);
 const optionalMedia=(extensions:string)=>z.union([z.literal(''),z.string().regex(new RegExp(`^/media/editorial/[a-z0-9][a-z0-9-]{0,80}\\.(?:${extensions})$`))]).optional();
 const editableText=(max:number)=>z.string().trim().max(max).optional();
-const editorial=z.strictObject({logo:editorialPath.optional(),logoAlt:editableText(240),hero:editorialPath.optional(),heroAlt:editableText(240),heroTitle:editableText(120),heroText:editableText(500),training:editorialPath.optional(),trainingAlt:editableText(240),trainingTitle:editableText(100),trainingText:editableText(300),personalTraining:editorialPath.optional(),personalTrainingAlt:editableText(240),personalTrainingTitle:editableText(100),personalTrainingText:editableText(300),weekPlan:editorialPath.optional(),weekPlanAlt:editableText(240),weekPlanTitle:editableText(100),weekPlanText:editableText(300),space:editorialPath.optional(),spaceAlt:editableText(240),spaceTitle:editableText(120),spaceText:editableText(500),coaching:editorialPath.optional(),coachingAlt:editableText(240),coachingTitle:editableText(120),coachingText:editableText(500),pricing:editorialPath.optional(),pricingAlt:editableText(240),pricingTitle:editableText(120),pricingText:editableText(300),video:optionalMedia('mp4|webm'),captions:optionalMedia('vtt'),transcript:editableText(1800)}).refine(value=>(!value.training||value.trainingAlt)&&(!value.coaching||value.coachingAlt)&&(!value.video||value.captions&&value.transcript));
+const customCards=z.array(z.strictObject({id:z.string().regex(/^[a-z0-9-]{8,64}$/),title:z.string().trim().max(120).default('Nueva ficha'),text:z.string().trim().max(500).default(''),alt:z.string().trim().max(240).default(''),photos:z.array(z.string().regex(/^(?:\/media\/[a-z0-9][a-z0-9-]{0,80}\.(?:webp|gif|jpg|png)|\/api\/v1\/site\/editorial-cards\/[a-z0-9-]{8,64}\/media\/[0-2]\?siteId=[a-f0-9-]{36}(?:&v=\d+)?$)/)).max(3),locked:z.boolean().optional()})).max(24).optional();
+const editorial=z.strictObject({logo:editorialPath.optional(),logoAlt:editableText(240),access:editorialPath.optional(),accessAlt:editableText(240),hero:editorialPath.optional(),heroAlt:editableText(240),heroTitle:editableText(120),heroText:editableText(500),training:editorialPath.optional(),trainingAlt:editableText(240),trainingTitle:editableText(100),trainingText:editableText(300),personalTraining:editorialPath.optional(),personalTrainingAlt:editableText(240),personalTrainingTitle:editableText(100),personalTrainingText:editableText(300),weekPlan:editorialPath.optional(),weekPlanAlt:editableText(240),weekPlanTitle:editableText(100),weekPlanText:editableText(300),space:editorialPath.optional(),spaceSecondary:editorialPath.optional(),spaceTertiary:editorialPath.optional(),spaceAlt:editableText(240),spaceTitle:editableText(120),spaceText:editableText(500),coaching:editorialPath.optional(),coachingSecondary:editorialPath.optional(),coachingTertiary:editorialPath.optional(),coachingAlt:editableText(240),coachingTitle:editableText(120),coachingText:editableText(500),pricing:editorialPath.optional(),pricingSecondary:editorialPath.optional(),pricingTertiary:editorialPath.optional(),pricingAlt:editableText(240),pricingTitle:editableText(120),pricingText:editableText(300),video:optionalMedia('mp4'),videoAlt:editableText(240),videoTitle:editableText(120),videoText:editableText(500),captions:optionalMedia('vtt'),transcript:editableText(1800),customCards}).refine(value=>(!value.training||value.trainingAlt)&&(!value.coaching||value.coachingAlt)&&(!value.video||value.captions&&value.transcript));
 const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const time=z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const calendarDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
@@ -21,11 +22,34 @@ const calendarDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{
 const validZone=z.string().max(80).refine(value=>{
   try {new Intl.DateTimeFormat('es-ES',{timeZone:value});return true;} catch {return false;}
 });
+function analysisFor(state:State,site:Site) {
+  const today=Temporal.Now.zonedDateTimeISO(site.timezone).toPlainDate();
+  const dates=Array.from({length:14},(_,index)=>today.subtract({days:13-index}));
+  const keys=dates.map(date=>date.toString());
+  const dateOf=(value:string)=>Temporal.Instant.from(value).toZonedDateTimeISO(site.timezone).toPlainDate().toString();
+  const members=state.users.filter(user=>user.siteId===site.id&&user.enabled&&user.role==='Usuario');
+  const bookings=state.bookings.filter(item=>item.siteId===site.id&&item.status!=='cancelled');
+  const payments=state.payments.filter(item=>item.siteId===site.id&&item.currency===site.currency&&['paid','partially_refunded'].includes(item.status));
+  const invoices=state.invoices.filter(item=>item.siteId===site.id&&item.currency===site.currency&&item.status==='open'&&item.amount>item.paid);
+  const activity=state.appActivity.filter(item=>item.siteId===site.id);
+  const countByDay=(items:{at:string}[])=>keys.map(key=>items.filter(item=>dateOf(item.at)===key).length);
+  const uniqueMembersByDay=(items:{userId:string;at:string}[])=>keys.map(key=>new Set(items.filter(item=>dateOf(item.at)===key).map(item=>item.userId)).size);
+  return {
+    labels:dates.map(date=>date.toLocaleString('es-ES',{day:'2-digit',month:'short'}).replace('.','')),
+    members:keys.map(key=>members.filter(member=>member.createdAt&&dateOf(member.createdAt)<=key).length),
+    paidMembers:uniqueMembersByDay(payments),
+    unpaidMembers:uniqueMembersByDay(invoices),
+    bookings:countByDay(bookings.map(item=>({at:item.start}))),
+    income:keys.map(key=>payments.filter(item=>dateOf(item.at)===key).reduce((sum,item)=>sum+item.amount,0)),
+    appEntries:countByDay(activity.filter(item=>item.event==='entrada')),
+    appExits:countByDay(activity.filter(item=>item.event==='salida')),
+  };
+}
 export const activePlan=(plan:State['plans'][number],siteId:string,date=now())=>plan.published&&plan.siteId===siteId&&(!plan.validFrom||plan.validFrom<=date)&&(!plan.validUntil||plan.validUntil>date);
 function siteView(site:State['sites'][number]) {
   const {editorialObjects:_editorialObjects,...safe}=site;
   const editorial={...site.editorial};
-  for(const field of editorialImageFields) if(site.editorialObjects?.[field]) {
+  for(const field of editorialMediaFields) if(site.editorialObjects?.[field]) {
     const objectPath=site.editorialObjects[field]??'';
     const kind=objectPath.endsWith('.mp4')?'video':objectPath.endsWith('.gif')?'gif':'image';
     editorial[field]=`/api/v1/site/editorial/${field}?siteId=${encodeURIComponent(site.id)}&type=${kind}`;
@@ -34,7 +58,8 @@ function siteView(site:State['sites'][number]) {
 }
 const publicSite=(site:State['sites'][number])=>{const {contact:_contact,...safe}=siteView(site);return safe;};
 const planView=(plan:State['plans'][number])=>({id:plan.id,name:plan.name,amount:plan.amount,currency:plan.currency,interval:plan.interval});
-const trainers=(state:State,siteId:string)=>state.users.filter(user=>user.enabled&&user.siteId===siteId&&user.role==='Entrenador').map(({id,name,specialty})=>({id,name,specialty:specialty??'Entrenamiento personal'}));
+const avatarUrl=(userId:string)=>`/api/v1/profile/avatar?userId=${encodeURIComponent(userId)}`;
+const trainers=(state:State,siteId:string,includeAvatars=false)=>state.users.filter(user=>user.enabled&&user.siteId===siteId&&user.role==='Entrenador').map(user=>({id:user.id,name:user.name,specialty:user.specialty??'Entrenamiento personal',...(includeAvatars&&user.avatarPath?{avatarUrl:avatarUrl(user.id)}:{})}));
 const memberName=(state:State,userId:string)=>state.users.find(user=>user.id===userId)?.name??'Socio';
 const dayNames=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 const normalized=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es-ES');
@@ -76,10 +101,16 @@ function agendaTimeline(opening:{start:string;end:string}[],bookings:{id:string;
     return [{start,end,status:booking?'reserved':open?'available':'closed',...(booking?{bookingId:booking.id,label:`${booking.memberName} · ${booking.trainerName}`}:{})}];
   });
 }
-const bookingView=(state:State,booking:Booking)=>({
-  id:booking.id,trainerId:booking.trainerId,start:booking.start,end:booking.end,status:booking.status,
-  trainerName:memberName(state,booking.trainerId),memberName:memberName(state,booking.userId),
-});
+const bookingView=(state:State,booking:Booking)=>{
+  const member=state.users.find(user=>user.id===booking.userId);
+  const trainer=state.users.find(user=>user.id===booking.trainerId);
+  return {
+    id:booking.id,memberId:booking.userId,trainerId:booking.trainerId,start:booking.start,end:booking.end,status:booking.status,
+    trainerName:trainer?.name??'Entrenador',memberName:member?.name??'Socio',
+    ...(trainer?.avatarPath?{trainerAvatarUrl:avatarUrl(trainer.id)}:{}),
+    ...(member?.avatarPath?{memberAvatarUrl:avatarUrl(member.id)}:{}),
+  };
+};
 function overlaps(first:{start:string;end:string},second:{start:string;end:string}) {
   return first.start<second.end && second.start<first.end;
 }
@@ -148,13 +179,21 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     const bookings=state.bookings.filter(booking=>inScope(booking)&&(staff||booking.userId===user.id||booking.trainerId===user.id));
     const members=state.users.filter(entry=>entry.enabled&&inScope(entry)&&entry.role==='Usuario');
     const routine=state.routines.filter(entry=>inScope(entry)&&entry.memberId===user.id).sort((a,b)=>b.at.localeCompare(a.at))[0]??null;
+    const sessionView=(session:State['sessions'][number])=>{
+      const sessionRoutine=state.routines.find(entry=>entry.id===session.routineId&&entry.siteId===siteId);
+      return {
+        ...session,
+        ...(sessionRoutine?{routineTitle:sessionRoutine.title}:{}),
+        sets:session.sets.map(set=>({...set,itemName:sessionRoutine?.items.find(item=>item.id===set.itemId)?.name??'Ejercicio'})),
+      };
+    };
     const storyScope=state.stories.filter(story=>inScope(story)&&!story.deleted&&story.expiresAt>timestamp&&(!story.hidden||user.role==='Superadmin'));
     const payments=state.payments.filter(entry=>inScope(entry)&&(staff||owns(entry)));
     const invoices=state.invoices.filter(entry=>inScope(entry)&&(staff||owns(entry)));
     const activeBookings=bookings.filter(entry=>entry.status==='confirmed');
     const definitions=state.preferences[user.id]??defaults;
     res.json({
-      site:user.role==='Superadmin'?siteView(site):publicSite(site),trainers:trainers(state,siteId),plans:state.plans.filter(plan=>activePlan(plan,siteId)).map(planView),
+      site:user.role==='Superadmin'?siteView(site):publicSite(site),trainers:trainers(state,siteId,true),plans:state.plans.filter(plan=>activePlan(plan,siteId)).map(planView),
       bookings:bookings.map(booking=>bookingView(state,booking)),routine,
       routines:user.role==='Superadmin'
         ? state.routines.filter(inScope).map(entry=>({...entry,memberName:memberName(state,entry.memberId),trainerName:memberName(state,entry.trainerId),siteName:site.name,sessions:state.sessions.filter(session=>session.routineId===entry.id)}))
@@ -165,9 +204,9 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
       membership:membership?{status:membership.status,planId:membership.planId,renewal:membership.renewal}:null,
       payments:payments.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,currency,status,at,receipt})=>({id,amount,currency,status,at,receipt})),
       invoices:invoices.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,paid,currency,status,at,receipt})=>({id,amount,paid,currency,status,at,receipt})),
-      progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns),
-      members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(({id,name})=>({id,name})),
-      users:user.role==='Superadmin'?state.users.filter(inScope).map(({id,name,role,enabled})=>({id,name,role,enabled})):[],
+      progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns).sort((a,b)=>b.at.localeCompare(a.at)).map(sessionView),
+      members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(entry=>({id:entry.id,name:entry.name,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})),
+      users:user.role==='Superadmin'?state.users.filter(inScope).map(entry=>({id:entry.id,name:entry.name,role:entry.role,enabled:entry.enabled,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})):[],
       reports:user.role==='Superadmin'?state.reports.filter(report=>storyScope.some(story=>story.id===report.storyId)).map(({id,storyId,reason,status,createdAt,updatedAt})=>({id,storyId,reason,status,createdAt,updatedAt})):[],
       audit:user.role==='Superadmin'?state.audit.filter(inScope).slice(-30).reverse().map(({id,action,at})=>({id,action,at})):[],
       metrics:{
@@ -176,6 +215,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
         income:staff?payments.filter(entry=>entry.currency===site.currency&&['paid','partially_refunded'].includes(entry.status)).reduce((sum,entry)=>sum+entry.amount,0):0,
         pending:staff?invoices.filter(entry=>entry.currency===site.currency&&entry.status==='open').reduce((sum,entry)=>sum+Math.max(0,entry.amount-entry.paid),0):0,
       },
+      analysis:staff?analysisFor(state,site):undefined,
     });
   });
   router.get('/agenda',async(req,res)=>{
@@ -200,15 +240,15 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     };
     const trainersForDay=selectedUsers.filter(entry=>entry.role==='Entrenador').flatMap(entry=>{
       const ranges=rangesFor(entry);
-      return ranges.length?[{id:entry.id,name:entry.name,specialty:entry.specialty??'Entrenamiento personal',siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
+      return ranges.length?[{id:entry.id,name:entry.name,specialty:entry.specialty??'Entrenamiento personal',avatarUrl:entry.avatarPath?avatarUrl(entry.id):undefined,siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
     });
     const administratorsForDay=selectedUsers.filter(entry=>entry.role==='Administrativo').flatMap(entry=>{
       const ranges=rangesFor(entry);
-      return ranges.length?[{id:entry.id,name:entry.name,siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
+      return ranges.length?[{id:entry.id,name:entry.name,avatarUrl:entry.avatarPath?avatarUrl(entry.id):undefined,siteId:selectedSite.id,siteName:selectedSite.name,ranges}]:[];
     });
     const bookings=state.bookings.filter(booking=>booking.siteId===selectedSite.id&&booking.status!=='cancelled'&&booking.start<dayEnd&&booking.end>dayStart)
       .sort((a,b)=>a.start.localeCompare(b.start))
-      .map(booking=>({id:booking.id,memberName:memberName(state,booking.userId),trainerName:memberName(state,booking.trainerId),start:booking.start,end:booking.end,status:booking.status}));
+      .map(booking=>bookingView(state,booking));
     const opening=openingRanges(selectedSite.openingHours,plainDate.dayOfWeek);
     res.json({
       date,site:{id:selectedSite.id,name:selectedSite.name,timezone:selectedSite.timezone,openingHours:selectedSite.openingHours},
@@ -368,9 +408,9 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     res.status(204).end();
   });
 
-  const routineItem=z.strictObject({name:text(120),sets:z.number().int().min(1).max(12),reps:z.number().int().min(1).max(1000),rest:z.number().int().min(0).max(1200),instructions:text(700),alternative:z.string().trim().max(250),duration:z.number().int().min(1).max(3600).optional(),effort:z.number().int().min(1).max(10).optional()});
+  const routineItem=z.strictObject({name:text(120),sets:z.number().int().min(1).max(12),reps:z.number().int().min(1).max(1000),rest:z.number().int().min(0).max(1200),instructions:text(700),alternative:z.string().trim().max(250),fitnessMediaId:z.string().regex(/^media-[a-z0-9-]+$/).optional(),duration:z.number().int().min(1).max(3600).optional(),effort:z.number().int().min(1).max(10).optional()});
   router.post('/routines',async(req,res)=>{
-    const body=z.strictObject({memberId:id,title:text(100),level:text(60),objective:text(120),items:z.array(routineItem).min(1).max(30)}).parse(req.body);
+    const body=z.strictObject({memberId:id,title:text(100),level:text(60),objective:text(120),days:z.number().int().min(1).max(7).default(1),fitnessBundleId:z.string().regex(/^matrix-[a-z0-9-]+$/).optional(),items:z.array(routineItem).min(1).max(30)}).parse(req.body);
     const routine=await change(req,res,['Entrenador'],(state,user)=>{
       if(!state.assignments.some(link=>link.siteId===user.siteId&&link.trainerId===user.id&&link.memberId===body.memberId)||
         !state.users.some(member=>member.id===body.memberId&&member.siteId===user.siteId&&member.enabled&&member.role==='Usuario')) throw forbidden();

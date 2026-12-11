@@ -1,0 +1,88 @@
+.liquid-wave-transition {
+  position:relative;
+  min-width:0;
+}
+.liquid-wave-layer {
+  min-width:0;
+}
+.liquid-wave-layer--incoming {
+  position:relative;
+  z-index:1;
+}
+.liquid-wave-layer--outgoing {
+  position:absolute;
+  z-index:2;
+  inset:0;
+  min-height:100%;
+  pointer-events:none;
+  transform-origin:top left;
+  animation:liquid-wave-out var(--liquid-wave-duration) cubic-bezier(.76,0,.24,1) both;
+}
+.liquid-wave-transition--active .liquid-wave-layer--incoming {
+  animation:liquid-wave-in var(--liquid-wave-duration) cubic-bezier(.22,1,.36,1) both;
+}
+
+/* La diagonal revela primero la zona superior izquierda y termina abajo a la derecha. */
+@keyframes liquid-wave-in {
+  0% {opacity:.15;transform:scale(1.035);clip-path:polygon(0 0,18% 0,0 18%)}
+  48% {opacity:.9;transform:scale(1.012);clip-path:polygon(0 0,76% 0,100% 24%,100% 100%,24% 100%,0 76%)}
+  100% {opacity:1;transform:scale(1);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+}
+@keyframes liquid-wave-out {
+  0% {opacity:1;transform:scale(1);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+  52% {opacity:.86;transform:scale(1.015);clip-path:polygon(0 0,76% 0,100% 24%,100% 100%,24% 100%,0 76%)}
+  100% {opacity:0;transform:scale(1.045);clip-path:polygon(100% 100%,100% 76%,76% 100%)}
+}
+
+/* Escalonado de tarjetas: permite afinar el orden con --wave-index. */
+.liquid-wave-layer--incoming .wave-item,
+.liquid-wave-layer--incoming .dash-content>*,
+.liquid-wave-layer--incoming .public-page>*,
+.liquid-wave-layer--incoming .page-stack>* {
+  animation:liquid-wave-item-in 560ms cubic-bezier(.22,1,.36,1) both;
+  animation-delay:calc(40ms + (var(--wave-index, 0) * 58ms));
+}
+.wave-title {
+  position:relative;
+}
+.wave-title-visual {
+  display:inline;
+}
+.wave-title-word {
+  display:inline-block;
+  white-space:nowrap;
+}
+.wave-title-space {
+  white-space:pre;
+}
+.wave-title-char {
+  display:inline-block;
+  white-space:pre;
+  vertical-align:bottom;
+}
+.liquid-wave-layer--outgoing .wave-title {
+  visibility:hidden;
+}
+.liquid-wave-transition--active .wave-title-char {
+  opacity:0;
+  animation:wave-title-letter-in 480ms cubic-bezier(.22,1,.36,1) both;
+  animation-delay:var(--wave-letter-delay);
+}
+@keyframes wave-title-letter-in {
+  0% {opacity:0;transform:translateY(1.05em)}
+  100% {opacity:1;transform:translateY(0)}
+}
+@keyframes liquid-wave-item-in {
+  0% {opacity:0;transform:translate3d(-14px,10px,0) scale(.985)}
+  100% {opacity:1;transform:none}
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .liquid-wave-layer--outgoing,
+  .liquid-wave-transition--active .liquid-wave-layer--incoming,
+  .liquid-wave-layer--incoming .wave-item,
+  .liquid-wave-layer--incoming .dash-content>*,
+  .liquid-wave-layer--incoming .public-page>*,
+  .liquid-wave-layer--incoming .page-stack>*,
+  .liquid-wave-transition--active .wave-title-char {animation:none;opacity:1;transform:none}
+}

@@ -9,5 +9,6 @@
 | `icons/icon-192.png`, `icon-512.png`, `icon-maskable.png` | Marca de pulso de App-Gym trazada para la aplicación. |
 | Iconos de la interfaz | Lucide, licencia ISC. [Licencia](https://lucide.dev/license) |
 | Tabla local de composición | USDA FoodData Central, CC0. [Catálogos y composición](CATALOGOS.md) |
+| Medios Fitness de la semilla | `fitness:media` convierte las secuencias propias de sentadilla, remo y plancha en GIF explicativos; `fitness_media` conserva alt text, crédito, licencia, fecha y estado. En producción se suben al bucket privado `gym-fitness`. |
 
-Las imágenes de demostración se generaron con la herramienta integrada y se exportaron a WebP. No representan instalaciones, personal ni socios reales. Los adjuntos HTML de investigación se utilizaron como referencia de mercado. Los SQL aportados se conservaron como migraciones iniciales. Registra por cada nuevo medio el titular, los derechos autorizados, la fecha y el alcance de publicación.
+Las imágenes fuente de demostración se generaron con la herramienta integrada; las secuencias GIF se regeneran desde esos medios con `npm run fitness:media`. No representan instalaciones, personal ni socios reales. Los adjuntos HTML de investigación se utilizaron como referencia de mercado. Los SQL aportados se conservaron como migraciones iniciales. Registra por cada nuevo medio el titular, los derechos autorizados, la fecha y el alcance de publicación.

@@ -35,10 +35,26 @@ En un VPS, puedes mantener la PWA y la API bajo el mismo dominio con CloudPanel 
 
 ## Supabase de pruebas
 
-1. Crea un proyecto dedicado. En **SQL Editor**, aplica `database/supabase/001_auth_storage.sql`, `database/supabase/002_private_media.sql` y `database/supabase/003_user_statuses.sql`. Confirma las tablas `profiles` y `user_statuses`, RLS y los buckets. `gym-public` contiene medios editoriales autorizados. `gym-private`, `gym-stories` y `gym-progress` requieren acceso privado.
+1. Crea un proyecto dedicado. En **SQL Editor**, aplica `database/supabase/001_auth_storage.sql`, `database/supabase/002_private_media.sql`, `database/supabase/003_user_statuses.sql` y `database/supabase/004_fitness_library.sql`. Confirma las tablas `profiles`, `user_statuses`, `fitness_catalog_state`, `fitness_assignments` y las tablas normalizadas de catálogo, RLS y los buckets. `gym-public` contiene medios editoriales autorizados. `gym-private`, `gym-stories`, `gym-progress` y `gym-fitness` requieren acceso privado.
 2. Habilita correo y contraseña sin exigir confirmación para el alta temporal. App-Gym crea las cuentas desde el servidor con `email_confirm: true`, abre la sesión inmediatamente y no envía correo de registro. Para la recuperación de contraseña, configura **Site URL** con el origen HTTPS de la aplicación y autoriza el retorno exacto `/api/v1/auth/confirm`; usa [la plantilla de recuperación](supabase/email-recovery.html) con `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery`. Configura SMTP únicamente si quieres mantener la recuperación por correo. [Contraseña y correo](https://supabase.com/docs/guides/auth/passwords) · [URLs de regreso](https://supabase.com/docs/guides/auth/redirect-urls) · [Plantillas de correo](https://supabase.com/docs/guides/auth/auth-email-templates)
 3. Configura URL y clave publicable, además de la clave de servidor en el almacén de secretos del backend. La clave de servidor omite RLS. Su uso requiere comprobación previa del permiso y de la sede en App-Gym. Asocia cada usuario operativo mediante el UUID de Supabase y revisa que el perfil mínimo y su asignación estén presentes. `user_statuses` se actualiza al autenticarse y vence exactamente 24 horas después de su última actualización; la API purga los vencidos mediante `purge_expired_user_statuses`. Para roles privilegiados, prueba la verificación de MFA y que el servidor rechaza la sesión cuando falte el nivel de autenticación requerido. [RLS de Storage](https://supabase.com/docs/guides/storage/security/access-control) · [MFA de Supabase](https://supabase.com/docs/guides/auth/auth-mfa)
 4. Con dos socios de una sede y uno de otra, comprueba el perfil propio, la ausencia de visibilidad cruzada, el control de acceso de las historias y la expiración de una URL firmada. Cambia o revoca una asignación con la sesión abierta y repite estas comprobaciones. Usa credenciales de los socios para las comprobaciones RLS.
+
+### Biblioteca Fitness y renovación desde Supabase
+
+La fuente de verdad del catálogo es Supabase Postgres y los medios publicados se suben al bucket privado `gym-fitness`. La aplicación solo usa la semilla local para la demo y como fallback de lectura cuando el proveedor no responde; no se deben asignar planes desde ese fallback en producción.
+
+Después de aplicar `004_fitness_library.sql`, configura `SUPABASE_URL` y `SUPABASE_SECRET_KEY` únicamente en el entorno del servidor y ejecuta:
+
+```sh
+npm run fitness:sync -- --dry-run
+npm run fitness:sync
+npm run fitness:export
+```
+
+El comando es idempotente, hace `upsert` por identificador estable, carga los medios con `upsert`, conserva asignaciones y escribe la versión completa en `fitness_catalog_state` solo después de completar las tablas dependientes. Programa el segundo comando con el cron del proveedor o con el programador del servidor después de revisar las fuentes y licencias. Para una renovación semanal en Supabase Cron, invoca una Edge Function protegida que ejecute el mismo flujo; no guardes la clave secreta en el navegador ni en SQL público.
+
+La exportación editorial se puede obtener desde el panel autorizado o con `GET /api/v1/fitness/export?format=csv`. La exportación no incluye socios, peso, altura, macros personales, citas ni snapshots de asignaciones.
 
 ## Stripe en modo de pruebas
 
