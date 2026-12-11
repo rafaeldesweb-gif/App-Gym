@@ -8,7 +8,7 @@ import {test} from 'node:test';
 import Stripe from 'stripe';
 import mysql from 'mysql2/promise';
 import {loadConfig} from '../../server/config.ts';
-import {createApp} from '../../server/index.ts';
+import {createApp} from '../../server/app.ts';
 import {demoIds,primarySiteId} from '../../server/model.ts';
 import {createStore} from '../../server/store.ts';
 import {assignedMemberFromQr,memberQrValue,parseMemberQr} from '../../src/member-qr.ts';

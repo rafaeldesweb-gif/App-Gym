@@ -1,5 +1,5 @@
 import {loadConfig} from './config.ts';
-import {createApp} from './index.ts';
+import {createApp} from './app.ts';
 import {createStore} from './store.ts';
 
 void (async()=>{
