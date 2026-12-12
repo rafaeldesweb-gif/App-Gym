@@ -487,13 +487,15 @@ th {font-size:.88rem}
 .status-line .spinner {animation:spin 1s linear infinite}
 @keyframes spin {to {transform:rotate(360deg)}}
 .access-page {display:grid;grid-template-columns: minmax(0, .85fr) minmax(0, 1fr)}
-.access-main {width:100%;margin:auto;padding:2.5rem clamp(1.2rem,4vw,4rem)}
+.access-main {width:100%;min-width:0;margin:auto;padding:2.5rem clamp(1.2rem,4vw,4rem)}
+.access-inner {min-width:0}
 .access-inner>.brand {margin-bottom:1.75rem}
 .access-inner>.text-link {display:flex;width:max-content}
 .access-links {display:flex;flex-wrap:wrap;gap:.7rem 1.15rem;margin:.5rem 0}
-.demo-login {margin-top:1rem;padding:1.1rem;background:#e8f2ed;border-radius:14px}
+.demo-login {width:100%;min-width:0;margin-top:1rem;padding:1.1rem;background:#e8f2ed;border-radius:14px;container-type:inline-size}
 .demo-login h2 {font-size:1.25rem}
-.demo-roles {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:.5rem}
+.demo-roles {display:flex;width:100%;min-width:0;max-width:100%;flex-wrap:nowrap;gap:clamp(.25rem,2cqw,.5rem)}
+.demo-roles .button {flex:1 1 auto;min-width:0;padding-inline:clamp(.22rem,1.5cqw,.65rem);font-size:.8rem;font-size:clamp(.62rem,3.4cqw,.88rem);white-space:nowrap}
 .fine-print {font-size:.88rem;color:var(--muted)}
 .sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .exercise-art,.recipe-ingredients,.recipe-detail-main {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
