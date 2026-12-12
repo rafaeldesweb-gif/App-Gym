@@ -272,10 +272,10 @@ export function Access({ demo, logo, accessImage, onSession, initialMessage }: {
       <div className="access-main"><div className="access-inner"><Brand logo={logo} /><TextLink back href="/" pressFeedback>Volver al gimnasio</TextLink>
         <WaveTitle as="h1">{mode === 'signup' ? 'Crea tu cuenta' : mode === 'reset' ? 'Recupera tu cuenta' : 'Accede a tu cuenta'}</WaveTitle>
         <p>{mode === 'signup' ? 'Reserva entrenamientos y sigue tu progreso desde App-Gym.' : mode === 'reset' ? 'Introduce el correo de tu cuenta para recibir un enlace.' : 'Tus rutinas, reservas y avisos en un mismo lugar.'}</p>
-        <form className="form" key={mode} onSubmit={submit}>
+        <form className="form" key={mode} autoComplete="off" onSubmit={submit}>
           {mode === 'signup' && <label>Nombre<input name="name" autoComplete="name" required maxLength={80} /></label>}
-          <label>Correo electrónico<input name="email" type="email" autoComplete="email" spellCheck={false} required maxLength={254} aria-describedby={error ? 'access-error' : undefined} /></label>
-          {mode !== 'reset' && <label>Contraseña<PasswordInput name="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={mode === 'signup' ? 12 : undefined} maxLength={128} aria-describedby={error ? 'access-error' : undefined} /></label>}
+          <label>Correo electrónico<input name="email" type="email" autoComplete={mode === 'login' ? 'off' : 'email'} spellCheck={false} required maxLength={254} aria-describedby={error ? 'access-error' : undefined} /></label>
+          {mode !== 'reset' && <label>Contraseña<PasswordInput name="password" autoComplete="new-password" required minLength={mode === 'signup' ? 12 : undefined} maxLength={128} aria-describedby={error ? 'access-error' : undefined} /></label>}
           {mode === 'signup' && <p className="fine-print">Consulta cómo tratamos tus datos en la <a href="/privacidad">información de privacidad</a>.</p>}
           {error && <div id="access-error"><Feedback text={error} error /></div>}<Feedback text={result} />
           <button className={`button ${mode === 'login' ? 'button--lime' : 'button--primary'}`} disabled={!!busy}>{busy === mode ? 'Enviando…' : mode === 'signup' ? 'Crear cuenta' : mode === 'reset' ? 'Enviar enlace' : 'Acceder'}</button>
