@@ -574,7 +574,7 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .fitness-nutrition-guidance-card h3 { margin:.15rem 0 0; color:var(--lime); font-size:.86rem; }
 .fitness-beverage-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:.85rem; }
 .fitness-beverage-groups { display:grid; gap:1rem; }
-.fitness-nutrition-page .fitness-nutrition-toolbar > label:not(.fitness-beverage-picker) { display:none; }
+.fitness-nutrition-page .fitness-nutrition-toolbar > label:not(.fitness-beverage-picker):not(.fitness-recipe-picker) { display:none; }
 .fitness-nutrition-bundle-grid .fitness-nutrition-card__top .pill { display:none; }
 .fitness-beverage-picker { display:grid; gap:.35rem; width:min(380px,42vw); min-width:340px; margin-left:auto; color:var(--muted); font-size:.8rem; font-weight:800; }
 .fitness-beverage-group { display:grid; gap:.8rem; padding:1rem; border:1px solid #7de8ff2b; border-radius:17px; background:var(--fitness-panel); }
@@ -606,7 +606,10 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .fitness-beverage-stats small, .fitness-beverage-source { color:var(--muted); font-size:.7rem; }
 .fitness-beverage-ingredients { color:var(--ink)!important; }
 .fitness-recipe-sections { display:grid; gap:1.15rem; }
-.fitness-recipe-picker { display:grid; gap:.35rem; width:min(360px,100%); margin-left:auto; color:var(--muted); font-size:.8rem; font-weight:800; }
+.fitness-recipe-picker { display:grid; gap:.35rem; width:min(360px,100%); margin:0 0 0 auto; color:var(--muted); font-size:.8rem; font-weight:800; }
+.fitness-nutrition-toolbar:has(> .fitness-recipe-picker) { flex-wrap:nowrap; align-items:flex-end; padding-top:.35rem; }
+.fitness-nutrition-toolbar:has(> .fitness-recipe-picker) > div { flex:1 1 auto; min-width:0; }
+.fitness-nutrition-toolbar:has(> .fitness-recipe-picker) > .fitness-recipe-picker { flex:0 0 min(360px,100%); align-self:flex-end; }
 .fitness-recipe-section-picker { display:flex; gap:.5rem; flex-wrap:wrap; }
 .fitness-recipe-section-picker button { border:1px solid #7de8ff38; border-radius:999px; padding:.55rem .85rem; color:var(--muted); background:#0b211bd9; font-weight:800; cursor:pointer; }
 .fitness-recipe-section-picker button:hover, .fitness-recipe-section-picker button.is-active { border-color:var(--lime); color:#071b13; background:var(--lime); }
@@ -614,7 +617,13 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .fitness-recipe-horizontal-heading { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; margin-bottom:.55rem; }
 .fitness-recipe-horizontal-heading h2 { margin:0; color:var(--ink); font-size:1.2rem; }
 .fitness-recipe-horizontal-heading span { color:var(--muted); font-size:.78rem; }
-.fitness-recipe-horizontal-row { display:flex; gap:.8rem; overflow-x:auto; padding:.1rem .1rem .75rem; scroll-snap-type:x mandatory; scrollbar-color:var(--lime) #0b211b; }
+.fitness-recipe-horizontal-scroller { position:relative; min-width:0; }
+.fitness-recipe-horizontal-row { display:flex; gap:.8rem; overflow-x:auto; padding:.1rem 2.5rem .75rem; scroll-snap-type:x mandatory; scrollbar-width:none; -ms-overflow-style:none; }
+.fitness-recipe-horizontal-row::-webkit-scrollbar { display:none; }
+.fitness-recipe-horizontal-arrow { position:absolute; top:50%; z-index:3; display:grid; place-items:center; width:2.8rem; height:5rem; padding:0; border:1px solid #aaf8d96e; border-radius:999px; color:var(--ink); background:#071714a8; box-shadow:0 8px 20px #000f006b, inset 0 1px #ffffff24; backdrop-filter:blur(12px) saturate(145%); -webkit-backdrop-filter:blur(12px) saturate(145%); transform:translateY(-65%); cursor:pointer; }
+.fitness-recipe-horizontal-arrow:hover, .fitness-recipe-horizontal-arrow:focus-visible { border-color:var(--lime); color:var(--lime); background:#153d32d9; box-shadow:0 0 0 2px #d7ff7038, 0 10px 24px #000f0075; transform:translateY(-65%) scale(1.05); outline:none; }
+.fitness-recipe-horizontal-arrow--left { left:.3rem; }
+.fitness-recipe-horizontal-arrow--right { right:.3rem; }
 .fitness-recipe-horizontal-card { flex:0 0 min(82vw,300px); display:grid; grid-template-rows:150px 1fr; overflow:hidden; padding:0; border:1px solid #7de8ff2b; border-radius:15px; color:var(--ink); background:var(--fitness-panel); text-align:left; scroll-snap-align:start; cursor:pointer; }
 .fitness-recipe-horizontal-card:hover, .fitness-recipe-horizontal-card:focus-visible { border-color:var(--lime); transform:translateY(-2px); }
 .fitness-recipe-horizontal-card img { width:100%; height:150px; object-fit:cover; background:#0b211b; }
@@ -637,9 +646,36 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .fitness-recipe-detail__columns h3 { margin:0 0 .4rem; color:var(--lime); font-size:1rem; }
 .fitness-recipe-detail__columns ul, .fitness-recipe-detail__columns ol { display:grid; gap:.45rem; margin:0; padding-left:1.2rem; color:var(--muted); font-size:.85rem; }
 .fitness-recipe-detail__columns small { color:var(--muted); }
+.fitness-nutrition-custom-manager { display:grid; gap:1rem; margin-top:1.1rem; padding:1rem; border:1px solid #7de8ff2b; border-radius:17px; background:var(--fitness-panel); }
+.fitness-nutrition-custom-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem; padding-bottom:.8rem; border-bottom:1px solid #7de8ff24; }
+.fitness-nutrition-custom-heading h2 { margin:0; color:var(--ink); font-size:1.25rem; }
+.fitness-nutrition-custom-heading p { margin:.3rem 0 0; color:var(--muted); font-size:.82rem; }
+.fitness-nutrition-custom-groups { display:grid; gap:1rem; }
+.fitness-nutrition-custom-group { display:grid; gap:.65rem; }
+.fitness-nutrition-custom-group-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+.fitness-nutrition-custom-group-heading h3 { margin:0; color:var(--ink); font-size:1rem; }
+.fitness-nutrition-custom-empty { margin:0; color:var(--muted); font-size:.8rem; }
+.fitness-nutrition-custom-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:.8rem; }
+.fitness-nutrition-custom-card { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:.75rem; min-width:0; padding:.7rem; border:1px solid #7de8ff2b; border-radius:14px; background:#0b211bd9; }
+.fitness-nutrition-custom-photos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; gap:.35rem; }
+.fitness-nutrition-custom-photo { position:relative; display:grid; place-items:center; min-height:82px; overflow:hidden; border:1px solid #7de8ff2b; border-radius:9px; color:var(--muted); background:#071714; }
+.fitness-nutrition-custom-photo img { width:100%; height:100%; min-height:82px; object-fit:cover; }
+.fitness-nutrition-custom-photo-actions { position:absolute; right:.2rem; bottom:.2rem; left:.2rem; display:flex; justify-content:center; gap:.2rem; }
+.fitness-nutrition-custom-photo-actions .button { min-width:1.8rem; min-height:1.8rem; padding:.25rem; border-radius:8px; background:#071714d9; }
+.fitness-nutrition-custom-body { display:grid; align-content:start; gap:.45rem; min-width:0; }
+.fitness-nutrition-custom-body form { display:grid; gap:.45rem; }
+.fitness-nutrition-custom-body label { display:grid; gap:.2rem; color:var(--muted); font-size:.72rem; font-weight:800; }
+.fitness-nutrition-custom-body input, .fitness-nutrition-custom-body textarea { width:100%; min-width:0; padding:.45rem .55rem; border:1px solid #7de8ff4d; border-radius:8px; color:var(--ink); background:#071714; }
+.fitness-nutrition-custom-card-title { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.fitness-nutrition-custom-card-title strong { color:var(--lime); font-size:.8rem; }
+.fitness-nutrition-custom-body h4 { margin:0; color:var(--ink); font-size:1rem; }
+.fitness-nutrition-custom-body > p { margin:0; color:var(--muted); font-size:.8rem; line-height:1.4; }
+.fitness-nutrition-custom-actions { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.25rem; }
 @media (max-width:900px) { .fitness-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .fitness-detail-grid { grid-template-columns:minmax(0,1fr); } .fitness-assignment-form .form-grid { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:900px) { .fitness-nutrition-category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:620px) { .fitness-library-intro, .fitness-bundle-detail__header, .fitness-plan-summary, .fitness-nutrition-toolbar { flex-direction:column; align-items:stretch; } .fitness-counts { justify-content:flex-start; } .fitness-filters { grid-template-columns:minmax(0,1fr); } .fitness-macro-grid, .fitness-recipe-row, .fitness-exercise-demo, .fitness-recipe-detail__columns { grid-template-columns:minmax(0,1fr); } .fitness-exercise-demo img { grid-row:auto; max-width:260px; } .fitness-source-list li { flex-direction:column; } .fitness-source-list span { text-align:left; } .fitness-nutrition-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .fitness-nutrition-category { min-height:100px; } .fitness-nutrition-toolbar label { min-width:0; } .fitness-beverage-picker { width:100%; min-width:0; margin-left:0; } .fitness-recipe-detail { grid-template-columns:minmax(0,1fr); } .fitness-beverage-group__header { align-items:flex-start; flex-direction:column; } }
+@media (max-width:620px) { .fitness-nutrition-toolbar:has(> .fitness-recipe-picker) { flex-direction:column; align-items:stretch; } .fitness-nutrition-toolbar:has(> .fitness-recipe-picker) > .fitness-recipe-picker { width:100%; flex-basis:auto; margin:.6rem 0 0; align-self:stretch; } }
+@media (max-width:620px) { .fitness-nutrition-custom-card { grid-template-columns:minmax(0,1fr); } .fitness-nutrition-custom-photos { grid-template-columns:repeat(3,minmax(0,1fr)); } .fitness-nutrition-custom-heading, .fitness-nutrition-custom-group-heading { align-items:flex-start; flex-direction:column; } }
 
 /* App-Gym glass rail: vidrio oscuro, teal, cyan y lima. */
 :root {
@@ -886,6 +922,21 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .dashboard .bottom-nav button > * {
   position: relative;
   z-index: 1;
+}
+@media (max-width: 720px) {
+  .dashboard .bottom-nav a,
+  .dashboard .bottom-nav button {
+    align-items: center;
+    justify-items: center;
+    text-align: center;
+  }
+  .dashboard .bottom-nav a > span,
+  .dashboard .bottom-nav button > span {
+    display: block;
+    width: 100%;
+    text-align: center;
+    line-height: .95;
+  }
 }
 .dashboard .bottom-nav a:hover,
 .dashboard .bottom-nav button:hover,
@@ -1295,6 +1346,19 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .dashboard .editorial-media-card-body > label {
   display: grid;
   gap: .35rem;
+  align-content: start;
+}
+.dashboard .editorial-media-card-body > label > input,
+.dashboard .editorial-media-card-body > label > textarea,
+.dashboard .editorial-media-card-body > label > .styled-select,
+.dashboard .editorial-stack-content > label > input,
+.dashboard .editorial-stack-content > label > textarea,
+.dashboard .editorial-stack-content > label > .styled-select,
+.dashboard .site-settings-form input,
+.dashboard .site-settings-form textarea,
+.dashboard .site-settings-form .styled-select {
+  width: 100%;
+  min-width: 0;
 }
 .dashboard .editorial-media-card-heading {
   display: flex;
@@ -1644,7 +1708,8 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .public-rates article > * { position: relative; z-index: 1; }
 
 @media (max-width: 720px) {
-  .public-photo-stack { aspect-ratio: 1.18; }
+  .public-photo-frame { overflow: clip; }
+  .public-photo-stack { width: 100%; max-width: 100%; aspect-ratio: 1.18; overflow: clip; }
   .public-photo-stack-image--0 { inset: 14% 1% 6% auto; }
   .public-photo-stack-image--1 { inset: 8% 12% 12% auto; }
   .public-photo-stack-image--2 { inset: 2% 23% 18% auto; }
@@ -1817,7 +1882,8 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 @media (prefers-reduced-motion: reduce) {
   .button,
   .icon-button,
-  .public-photo-stack-action { transition: none; }
+  .public-photo-stack-action,
+  .scroll-top-button { transition: none; }
 }
 @media (max-width: 720px) {
   html,
@@ -2282,8 +2348,8 @@ body::after {
 .dashboard .editorial-custom-card-title { display: flex; align-items: start; justify-content: space-between; gap: .5rem; }
 .dashboard .editorial-custom-card-title h3 { margin: 0; }
 .dashboard .editorial-card-lock { display: block; margin-top: .2rem; color: #42665b; font-size: .68rem; font-weight: 700; }
-.dashboard .editorial-custom-card-body { display: grid; gap: .65rem; }
-.dashboard .editorial-custom-card-body > label { display: grid; gap: .3rem; color: #245446; font-weight: 760; }
+.dashboard .editorial-custom-card .editorial-media-card-body { display: grid; gap: .65rem; }
+.dashboard .editorial-custom-card .editorial-media-card-body > label { display: grid; gap: .3rem; color: #245446; font-weight: 760; }
 .dashboard .editorial-delete-card { position: absolute; left: .7rem; bottom: .7rem; z-index: 3; width: 2.1rem; min-width: 2.1rem; height: 2.1rem; min-height: 2.1rem; padding: 0; border-radius: 50%; }
 .dashboard .editorial-custom-card .editorial-media-actions { gap: .2rem; }
 .dashboard .site-settings-form > .button--primary { justify-self: center; }
@@ -2294,6 +2360,7 @@ body::after {
   color: #062219;
   text-shadow: none;
 }
+.dashboard .site-settings-form > .form-grid { align-items: start; }
 
 .public-editorial-cards {
   display: grid;
@@ -2308,15 +2375,15 @@ body::after {
 .public-editorial-card + .public-editorial-card { border-top: 1px solid rgba(36, 214, 165, .28); }
 .public-editorial-card figcaption { margin-top: .75rem; }
 
-.public-scroll-top {
+.scroll-top-button {
   position: fixed;
   right: clamp(1rem, 3vw, 2.2rem);
   bottom: clamp(1rem, 3vw, 2.2rem);
   z-index: 60;
   display: grid;
   place-items: center;
-  width: 3.25rem;
-  height: 3.25rem;
+  width: 2.55rem;
+  height: 2.55rem;
   padding: 0;
   border: 1px solid rgba(239, 255, 179, .9);
   border-radius: 50%;
@@ -2329,34 +2396,63 @@ body::after {
   transition: transform .24s ease, box-shadow .24s ease, filter .24s ease;
 }
 
-.public-scroll-top:hover,
-.public-scroll-top:focus-visible {
+.scroll-top-button:hover,
+.scroll-top-button:focus-visible {
   transform: translateY(-4px) scale(1.05);
   filter: brightness(1.08);
   box-shadow: 0 0 0 2px rgba(239, 255, 179, .55), 0 16px 34px rgba(4, 16, 13, .52), 0 0 30px rgba(215, 255, 112, .58), inset 0 1px rgba(255, 255, 255, .9);
   outline: none;
 }
 
-@media (max-width: 600px) {
-  .public-scroll-top { right: 1rem; bottom: 1rem; width: 3rem; height: 3rem; }
-}
+.scroll-top-button--dashboard { bottom: clamp(1rem, 3vw, 2.2rem); }
 
-@media (min-width: 768px) and (orientation: landscape) {
-  .public-scroll-top {
-    width: 6.5rem;
-    height: 6.5rem;
-  }
-
-  .public-scroll-top svg {
-    width: 2.4rem;
-    height: 2.4rem;
-  }
+@media (max-width: 720px) {
+  .scroll-top-button--dashboard { bottom: max(4.75rem, calc(env(safe-area-inset-bottom) + 4.15rem)); }
 }
 
 @media (max-width: 720px) {
-  .dashboard .editorial-custom-card { grid-template-columns: 64px minmax(0, 1fr); }
+  .dashboard .site-settings-form > .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+  }
+  .dashboard .editorial-custom-card-grid { grid-auto-rows: auto; }
+  .dashboard .editorial-custom-card,
   .dashboard .editorial-custom-card--single,
-  .dashboard .editorial-custom-card--stack { grid-template-columns: 64px minmax(0, 1fr); }
+  .dashboard .editorial-custom-card--stack {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+  .dashboard .editorial-custom-card-media {
+    grid-column: 1;
+    grid-row: auto;
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+    align-items: start;
+    gap: .55rem;
+  }
+  .dashboard .editorial-custom-card .editorial-media-card-body {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+    min-width: 0;
+  }
+  .dashboard .editorial-custom-slot .editorial-media-preview { height: 64px; }
+  .dashboard .editorial-custom-card .editorial-media-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+    min-height: 2.45rem;
+  }
+  .dashboard .editorial-delete-card {
+    position: static;
+    width: 2.1rem;
+    min-width: 2.1rem;
+    height: 2.1rem;
+    min-height: 2.1rem;
+  }
+  .dashboard .editorial-custom-card .editorial-media-card-body > label,
+  .dashboard .editorial-custom-card .editorial-media-card-body > label input,
+  .dashboard .editorial-custom-card .editorial-media-card-body > label textarea,
+  .dashboard .editorial-custom-card .editorial-media-card-body > label .styled-select { width: 100%; min-width: 0; }
 }
 
 /* La miniatura del vídeo conserva la proporción panorámica del MP4 y no se recorta. */

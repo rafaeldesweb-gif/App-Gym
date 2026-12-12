@@ -1,6 +1,6 @@
 export const roles = ['Usuario', 'Entrenador', 'Administrativo', 'Superadmin'] as const;
 export type Role = typeof roles[number];
-export interface EditorialCustomCard { id:string; title:string; text:string; alt:string; photos:string[]; locked?:boolean }
+export interface EditorialCustomCard { id:string; title:string; text:string; alt:string; photos:string[]; label?:string; section?:'calorias'|'recetas'|'bebidas'|'energeticos'|'complementos'; priceEur?:number; locked?:boolean }
 
 export interface User {
   id: string;

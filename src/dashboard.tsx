@@ -1,5 +1,5 @@
 import {Activity,ArrowRight,Bell,BookOpenCheck,CalendarDays,Camera,ChevronDown,ChevronUp,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
-import {type ChangeEvent,type FormEvent,useCallback,useEffect,useState} from 'react';
+import {type ChangeEvent,type FormEvent,useCallback,useEffect,useRef,useState} from 'react';
 import {useAction,type Refresh} from './actions';
 import {api,formatDate,formatMoney,messageOf,write} from './api';
 import {Bookings,BookingSummary,PendingBookingActions,bookingStatusText} from './bookings';
@@ -16,7 +16,7 @@ import {AnalysisPanel} from './analysis';
 import {FitnessLibrary,FitnessPlanSummary} from './fitness-library';
 import {FitnessNutritionLibrary} from './fitness-nutrition-library';
 import type {DashboardData,Preferences,Role,User} from './types';
-import {Brand,Empty,Feedback,Loading,Panel,StyledSelect,UserAvatar,WaveTitle} from './ui';
+import {Brand,Empty,Feedback,Loading,Panel,ScrollToTop,StyledSelect,UserAvatar,WaveTitle} from './ui';
 
 const entries={
   inicio:{name:'Inicio',icon:Home},
@@ -43,6 +43,12 @@ const links:Record<Role,Section[]>={
   Administrativo:['inicio','agenda','biblioteca','biblioteca-nutricion','socios','cuotas','avisos','ajustes'],
   Superadmin:['inicio','sede','socios','agenda','biblioteca','biblioteca-nutricion','rutinas','nutricion','cuotas','avisos','ajustes'],
 };
+const quickLinks:Record<Role,Section[]>={
+  Usuario:['inicio','reservas','rutina','nutricion'],
+  Entrenador:['inicio','agenda','rutinas','socios'],
+  Administrativo:['inicio','agenda','socios','cuotas'],
+  Superadmin:['inicio','sede','socios','agenda'],
+};
 const names:Record<Role,string>={Usuario:'Mi espacio',Entrenador:'Panel de entrenador',Administrativo:'Panel administrativo',Superadmin:'Panel de superadmin'};
 type Props={user:User;location:string;onLogout:()=>Promise<void>;onSessionExpired:()=>void;online:boolean};
 const statusLabel=(value:string)=>({active:'Activa',canceled:'Cancelada',trialing:'En prueba',past_due:'Pago pendiente',paid:'Pagado',pending:'En verificación',failed:'Fallido',refunded:'Reembolsado',partially_refunded:'Reembolso parcial',disputed:'En disputa',open:'Pendiente',void:'Anulada',uncollectible:'Incobrable',draft:'Borrador'}[value]??value);
@@ -59,6 +65,7 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
   const [moreExpanded,setMoreExpanded]=useState(false);
   const [sidebarCollapsed,setSidebarCollapsed]=useState(true);
   const [loggingOut,setLoggingOut]=useState(false);
+  const dashboardMainRef=useRef<HTMLDivElement>(null);
   const unread=data?.notices.filter(notice=>!notice.read).length??0;
   const hasUnreadNotices=Boolean(data?.notices.some(notice=>!notice.read));
   const appointmentAlert=(user.role==='Usuario'||user.role==='Entrenador')&&Boolean(data?.notices.some(notice=>!notice.read&&notice.bookingId));
@@ -99,6 +106,8 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
     return <a key={key} className={alert?'nav-link--alert':undefined} href={href} aria-current={section===key?'page':undefined} onClick={()=>{setExpanded(false);setMoreExpanded(false);}}><Icon className={alert?'nav-icon--alert':undefined} size={20} aria-hidden="true"/><span>{entries[key].name}</span>{alert&&<b className="nav-alert-count" aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
   const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entries[section].name;
+  const quick=quickLinks[user.role];
+  const moreLinks=links[user.role].filter(key=>!quick.includes(key));
   const expandSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(false);};
   const collapseSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(true);};
   async function handleLogout() {
@@ -117,7 +126,7 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
       <div className="sidebar-end"><UserAvatar name={user.name} url={avatarUrl} /><div><strong>{user.name}</strong><small>{user.role}</small></div><button className={`icon-button${loggingOut?' sidebar-logout--active':''}`} aria-label="Cerrar sesión" aria-busy={loggingOut} disabled={loggingOut} onClick={()=>void handleLogout()}><LogOut size={18}/></button></div>
     </aside>
     {expanded&&<button className="sidebar-backdrop" type="button" aria-label="Cerrar menú" onClick={()=>setExpanded(false)} />}
-    <div className="dashboard-main">
+    <div ref={dashboardMainRef} className="dashboard-main">
       <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div><a className={`icon-button notice-bell${hasUnreadNotices?' notice-bell--alert':''}${appointmentAlert?' notice-bell--appointment':''}`} href="/app/avisos" aria-label="Abrir avisos" title={appointmentAlert?'Tienes un aviso de cita pendiente':hasUnreadNotices?'Tienes avisos pendientes':'Abrir avisos'}><Bell size={20}/>{hasUnreadNotices&&<span className="sr-only">Tienes avisos pendientes{appointmentAlert?' y uno de cita':''}</span>}</a></div></header>
       <main className="dash-content" id="panel-contenido">
         <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
@@ -129,7 +138,7 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
         {data&&section==='rutina'&&<Training data={data} refresh={refresh}/>}
         {data&&section==='rutinas'&&(user.role==='Superadmin'?<SuperadminRoutines data={data}/>:<div className="page-stack"><RoutineEditor data={data} refresh={refresh} fitnessBundleId={routineFitnessBundleId}/><ExerciseCatalog/></div>)}
         {data&&section==='biblioteca'&&<FitnessLibrary data={data} user={user} refresh={refresh} bundleId={libraryBundleId} onSessionExpired={onSessionExpired}/>}
-        {data&&section==='biblioteca-nutricion'&&<FitnessNutritionLibrary/>}
+        {data&&section==='biblioteca-nutricion'&&<FitnessNutritionLibrary user={user} site={data.site} refresh={refresh}/>}
         {data&&section==='nutricion'&&(user.role==='Superadmin'?<SuperadminNutrition data={data}/>:<Nutrition data={data} refresh={refresh}/>)}
         {data&&section==='progreso'&&<ProgressView data={data} refresh={refresh}/>}
         {data&&section==='qr'&&user.role==='Usuario'&&<MemberQRCode user={user}/>}
@@ -140,11 +149,12 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
         {data&&section==='sede'&&<SiteSettings data={data} user={user} refresh={refresh}/>}
         {data&&section==='ajustes'&&<Account user={user} avatarUrl={avatarUrl} onAvatarChange={updateAvatar} onLogout={onLogout}/>}
       </main>
+      <ScrollToTop scrollContainerRef={dashboardMainRef}/>
     </div>
-    {user.role==='Usuario'&&<div className={`bottom-nav-dock${moreExpanded?' bottom-nav-dock--expanded':''}`}>
-      <nav className="bottom-nav" aria-label="Navegación rápida">{nav(['inicio','reservas','rutina','nutricion'])}<button type="button" className={`bottom-nav-more${moreExpanded?' bottom-nav-more--open':''}`} onClick={()=>setMoreExpanded(!moreExpanded)} aria-expanded={moreExpanded} aria-pressed={moreExpanded} aria-controls="panel-more-nav">{moreExpanded?<ChevronDown size={20}/>:<ChevronUp size={20}/>}<span>{moreExpanded?'Menos':'Más'}</span></button></nav>
-      {moreExpanded&&<nav id="panel-more-nav" className="bottom-nav bottom-nav--more" aria-label="Más opciones">{nav(['progreso','cuotas','avisos','qr','ajustes'])}</nav>}
-    </div>}
+    <div className={`bottom-nav-dock${moreExpanded?' bottom-nav-dock--expanded':''}`}>
+      <nav className="bottom-nav" aria-label="Navegación rápida">{nav(quick)}<button type="button" className={`bottom-nav-more${moreExpanded?' bottom-nav-more--open':''}`} onClick={()=>setMoreExpanded(!moreExpanded)} aria-expanded={moreExpanded} aria-pressed={moreExpanded} aria-controls="panel-more-nav">{moreExpanded?<ChevronDown size={20}/>:<ChevronUp size={20}/>}<span>{moreExpanded?'Menos':'Más'}</span></button></nav>
+      {moreExpanded&&<nav id="panel-more-nav" className="bottom-nav bottom-nav--more" aria-label="Más opciones">{nav(moreLinks)}</nav>}
+    </div>
   </div>;
 }
 

@@ -42,6 +42,95 @@ test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ pag
   for (const role of roles) await expect(page.getByRole('button', { name: role, exact: true })).toBeVisible();
 });
 
+test('mantiene los medios públicos en móvil aunque la sede no tenga editorial configurada', async ({ page }) => {
+  await page.route('**/api/v1/public', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    delete body.site.editorial;
+    body.demo = false;
+    await route.fulfill({ response, body: JSON.stringify(body) });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  const overviewImage = page.locator('.public-overview-media').first();
+  await expect(page.locator('.landing-story-example img')).toHaveAttribute('src', '/media/gym-coaching.webp');
+  await expect(page.locator('.public-overview-media')).toHaveCount(3);
+  await expect(overviewImage).toHaveAttribute('src', '/media/gym-training.webp');
+  await expect.poll(() => overviewImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.public-photo-stack-image').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const image = document.querySelector<HTMLElement>('.public-photo-stack-image');
+    return document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
+      && Boolean(image && image.getBoundingClientRect().right <= document.documentElement.clientWidth + 1);
+  })).toBe(true);
+});
+
+test('permite volver arriba desde la portada y desde el panel móvil', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'auto' }));
+  const scrollTop = page.getByRole('button', { name: 'Volver arriba' });
+  await expect(scrollTop).toBeVisible();
+  await scrollTop.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  await login(page, 'Usuario');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/biblioteca-nutricion');
+  await expect(page.getByRole('heading', { name: 'Nutrición Fitness' }).first()).toBeVisible();
+  const dashboardMain = page.locator('.dashboard-main');
+  await dashboardMain.evaluate(element => {
+    element.scrollTop = element.scrollHeight;
+    element.dispatchEvent(new Event('scroll'));
+  });
+  await expect(scrollTop).toBeVisible();
+  await scrollTop.click();
+  await expect.poll(() => dashboardMain.evaluate(element => element.scrollTop)).toBe(0);
+});
+
+test('coloca el selector y las flechas en las filas de recetas', async ({ page }) => {
+  await login(page, 'Usuario');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/biblioteca-nutricion');
+  await expect(page.getByRole('heading', { name: 'Nutrición Fitness' }).first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Recetas' }).click();
+  await expect(page.locator('.fitness-recipe-picker')).toHaveCount(0);
+  const firstRow = page.locator('.fitness-recipe-horizontal-row').first();
+  await expect(firstRow).toBeVisible();
+  const next = page.getByRole('button', { name: 'Mostrar más recetas de Desayunos' });
+  await expect(next).toBeVisible();
+  await next.click();
+  await expect.poll(() => firstRow.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+});
+
+test('Superadmin puede crear editar y eliminar fichas nutricionales', async ({ page, browserName }) => {
+  await login(page, 'Superadmin');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/app/biblioteca-nutricion');
+  await expect(page.getByRole('heading', { name: 'Fichas personalizadas' })).toBeVisible();
+  const complementos = page.locator('.fitness-nutrition-custom-group').filter({ has: page.getByRole('heading', { name: 'Complementos', exact: true }) });
+  const cardsBefore = await complementos.locator('.fitness-nutrition-custom-card').count();
+  await complementos.getByRole('button', { name: 'Crear ficha' }).click();
+  const card = complementos.locator('.fitness-nutrition-custom-card').nth(cardsBefore);
+  await expect(card).toBeVisible();
+  if (browserName !== 'webkit') {
+    for (let slot = 0; slot < 3; slot++) {
+      await card.locator('input[type="file"]').nth(slot).setInputFiles('public/media/gym-training.webp');
+      await expect(page.getByText('Imagen actualizada.')).toBeVisible();
+      await expect(card.locator('img')).toHaveCount(slot + 1);
+    }
+  }
+  await card.getByRole('button', { name: 'Editar' }).click();
+  await card.getByLabel('Etiqueta').fill('Oferta');
+  await card.getByLabel('Título').fill('Ficha de complemento de prueba');
+  await card.getByLabel('Precio (EUR)').fill('19.90');
+  await card.getByRole('button', { name: 'Guardar' }).click();
+  await expect(card.getByRole('heading', { name: 'Ficha de complemento de prueba' })).toBeVisible();
+  await expect(card.getByText('19,90 €')).toBeVisible();
+  await card.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(card).toHaveCount(0);
+});
+
 test('el dashboard cubre el alto completo en escritorio', async ({page})=>{
   await page.setViewportSize({width:1280,height:800});
   await login(page,'Usuario');
@@ -168,6 +257,36 @@ test('aplica el efecto glass a la navegación inferior', async ({page})=>{
   await expect(page.getByRole('navigation',{name:'Más opciones'})).toBeVisible();
   await expect(page.locator('.sidebar--open')).toHaveCount(0);
   await expect(page.locator('.dashboard--more-open')).toBeVisible();
+});
+
+test('muestra la navegación inferior para todos los roles', async ({page})=>{
+  await page.setViewportSize({width:401,height:755});
+  for (const role of roles) {
+    await page.context().clearCookies();
+    await login(page,role);
+    await page.goto('/app');
+    await expect(page.locator('.bottom-nav-dock')).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'Navegación rápida'}).getByRole('button',{name:'Más',exact:true})).toBeVisible();
+  }
+});
+
+test('ordena las fichas editoriales en una columna en móvil', async ({page})=>{
+  await login(page,'Superadmin');
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/app/sede');
+  await page.getByText('Medios editoriales autorizados',{exact:true}).click();
+  const card=page.locator('.editorial-custom-card--stack').first();
+  await expect(card).toBeVisible();
+  const layout=await card.evaluate(element=>{
+    const media=element.querySelector<HTMLElement>('.editorial-custom-card-media')?.getBoundingClientRect();
+    const body=element.querySelector<HTMLElement>('.editorial-media-card-body')?.getBoundingClientRect();
+    const style=getComputedStyle(element);
+    const inputWidths=[...element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not(.sr-only), textarea')].map(input=>input.getBoundingClientRect().width);
+    return { columns:style.gridTemplateColumns.split(' ').length, mediaBottom:media?.bottom??0, bodyTop:body?.top??0, inputWidths, bodyWidth:body?.width??0 };
+  });
+  expect(layout.columns).toBe(1);
+  expect(layout.mediaBottom).toBeLessThanOrEqual(layout.bodyTop+1);
+  expect(layout.inputWidths.every(width=>width<=layout.bodyWidth+1)).toBe(true);
 });
 
 test('muestra preferencias circulares y centra su guardado', async ({page})=>{

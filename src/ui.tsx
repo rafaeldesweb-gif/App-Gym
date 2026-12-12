@@ -1,6 +1,6 @@
 import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Activity, ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, ArrowUp, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
 export function Brand({ href = '/', inverse = false, logo }: { href?: string; inverse?: boolean; logo?: string }) {
   return (
@@ -18,6 +18,42 @@ export function UserAvatar({ name, url, className = '' }: { name: string; url?: 
 
 export function Loading({ label = 'Cargando…' }: { label?: string }) {
   return <p className="status-line" role="status"><LoaderCircle className="spinner" size={19} aria-hidden="true" />{label}</p>;
+}
+
+export function ScrollToTop({ scrollContainerRef }: { scrollContainerRef?: { current: HTMLElement | null } } = {}) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    let observedContainer: HTMLElement | null = null;
+    const updateVisibility = () => {
+      const scrollContainer = scrollContainerRef?.current ?? null;
+      if (scrollContainer !== observedContainer) {
+        observedContainer?.removeEventListener('scroll', updateVisibility);
+        scrollContainer?.addEventListener('scroll', updateVisibility, { passive: true });
+        observedContainer = scrollContainer;
+      }
+      const scrollPosition = scrollContainer
+        ? scrollContainer.scrollTop
+        : Math.max(window.scrollY, document.scrollingElement?.scrollTop ?? 0, document.body.scrollTop);
+      const header = document.querySelector<HTMLElement>(scrollContainer ? '.dash-top' : '.public-header');
+      const headerHeight = header ? Math.max(80, Math.ceil(header.getBoundingClientRect().height)) : 100;
+      const next = scrollPosition > (scrollContainer ? 0 : headerHeight);
+      setVisible(current => current === next ? current : next);
+    };
+    updateVisibility();
+    window.addEventListener('scroll', updateVisibility, { passive: true });
+    const interval = window.setInterval(updateVisibility, 120);
+    return () => {
+      window.removeEventListener('scroll', updateVisibility);
+      observedContainer?.removeEventListener('scroll', updateVisibility);
+      window.clearInterval(interval);
+    };
+  }, [scrollContainerRef]);
+  if (!visible) return null;
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollContainerRef?.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  return <button className={`scroll-top-button${scrollContainerRef ? ' scroll-top-button--dashboard' : ''}`} type="button" onClick={scrollToTop} aria-label="Volver arriba" title="Volver arriba"><ArrowUp size={15} strokeWidth={2.25} aria-hidden="true" /></button>;
 }
 
 export function Feedback({ text, error = false, floating = false }: { text?: string; error?: boolean; floating?: boolean }) {

@@ -7,7 +7,7 @@ import { Dashboard } from './dashboard';
 import { LiquidWaveTransition } from './components/LiquidWaveTransition';
 import { Access, Landing, Privacy } from './public';
 import type { PublicData, User } from './types';
-import { Brand, Feedback, Loading, WaveTitle } from './ui';
+import { Brand, Feedback, Loading, ScrollToTop, WaveTitle } from './ui';
 import './styles.css';
 import './styles/palette.css';
 import './styles/diagonal-wave.css';
@@ -144,7 +144,7 @@ function App() {
     else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Tu panel</WaveTitle><Feedback text={online ? 'Accede a tu cuenta para continuar.' : 'Conéctate a internet para acceder a tu panel.'} /></main>;
   } else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Página no disponible</WaveTitle><a className="button button--primary" href="/">Volver al inicio</a></main>;
 
-  return <>{!online && <div className="offline-banner" role="status"><WifiOff size={16} aria-hidden="true" /> Sin conexión. Las acciones de tu cuenta requieren internet.</div>}<LiquidWaveTransition viewKey={location}>{content}</LiquidWaveTransition></>;
+  return <>{!online && <div className="offline-banner" role="status"><WifiOff size={16} aria-hidden="true" /> Sin conexión. Las acciones de tu cuenta requieren internet.</div>}<LiquidWaveTransition viewKey={location}>{content}</LiquidWaveTransition>{!(privateRoute && user)&&<ScrollToTop />}</>;
 }
 
 const root = document.getElementById('root');

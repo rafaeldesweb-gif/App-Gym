@@ -1,9 +1,25 @@
-import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Clock3, Dumbbell, MapPin, Menu, UsersRound, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, CalendarDays, Clock3, Dumbbell, MapPin, Menu, UsersRound, X } from 'lucide-react';
 import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { formatMoney, messageOf, write } from './api';
 import { HomeStories } from './community';
 import { type EditorialCustomCard, type PublicData, type Role, type User, roles } from './types';
 import { Brand, Feedback, PasswordInput, ScrambleTitle, TextLink, WaveTitle } from './ui';
+
+const publicEditorialFallbacks = {
+  hero: '/media/gym-hero.webp',
+  training: '/media/gym-training.webp',
+  personalTraining: '/media/gym-coaching.webp',
+  weekPlan: '/media/gym-hero.webp',
+  space: '/media/gym-training.webp',
+  spaceSecondary: '/media/gym-coaching.webp',
+  spaceTertiary: '/media/gym-hero.webp',
+  coaching: '/media/gym-coaching.webp',
+  coachingSecondary: '/media/gym-training.webp',
+  coachingTertiary: '/media/gym-hero.webp',
+  pricing: '/media/gym-training.webp',
+  pricingSecondary: '/media/gym-coaching.webp',
+  pricingTertiary: '/media/gym-hero.webp',
+} as const;
 
 function Hours({ hours }: { hours?: PublicData['site']['openingHours'] }) {
   if (!hours) return <p>Horario por confirmar.</p>;
@@ -83,26 +99,25 @@ function CustomEditorialCards({cards}:{cards?:EditorialCustomCard[]}) {
 export function Landing({ data, user }: { data?: PublicData; user: User | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [videoOpen,setVideoOpen]=useState(false);
-  const [showScrollTop,setShowScrollTop]=useState(false);
   const heroRef=useRef<HTMLElement>(null);
   const pointerFrame=useRef<number|undefined>(undefined);
   const access = user ? '/app' : '/acceso';
   const siteName = data?.site?.name ?? 'App-Gym';
   const editorial=data?.site?.editorial;
   const logo=editorial?.logo;
-  const hero=editorial?.hero??(data?.demo?'/media/gym-hero.webp':undefined);
-  const training=editorial?.training??(data?.demo?'/media/gym-training.webp':undefined);
-  const personalTraining=editorial?.personalTraining??(data?.demo?'/media/gym-coaching.webp':undefined);
-  const weekPlan=editorial?.weekPlan??(data?.demo?'/media/gym-hero.webp':undefined);
-  const space=editorial?.space??training;
-  const spaceSecondary=editorial?.spaceSecondary??personalTraining;
-  const spaceTertiary=editorial?.spaceTertiary??weekPlan;
-  const coaching=editorial?.coaching??(data?.demo?'/media/gym-coaching.webp':undefined);
-  const coachingSecondary=editorial?.coachingSecondary??training;
-  const coachingTertiary=editorial?.coachingTertiary??weekPlan;
-  const pricing=editorial?.pricing??(data?.demo?'/media/gym-training.webp':undefined);
-  const pricingSecondary=editorial?.pricingSecondary??personalTraining;
-  const pricingTertiary=editorial?.pricingTertiary??weekPlan;
+  const hero=editorial?.hero??publicEditorialFallbacks.hero;
+  const training=editorial?.training??publicEditorialFallbacks.training;
+  const personalTraining=editorial?.personalTraining??publicEditorialFallbacks.personalTraining;
+  const weekPlan=editorial?.weekPlan??publicEditorialFallbacks.weekPlan;
+  const space=editorial?.space??publicEditorialFallbacks.space;
+  const spaceSecondary=editorial?.spaceSecondary??publicEditorialFallbacks.spaceSecondary;
+  const spaceTertiary=editorial?.spaceTertiary??publicEditorialFallbacks.spaceTertiary;
+  const coaching=editorial?.coaching??publicEditorialFallbacks.coaching;
+  const coachingSecondary=editorial?.coachingSecondary??publicEditorialFallbacks.coachingSecondary;
+  const coachingTertiary=editorial?.coachingTertiary??publicEditorialFallbacks.coachingTertiary;
+  const pricing=editorial?.pricing??publicEditorialFallbacks.pricing;
+  const pricingSecondary=editorial?.pricingSecondary??publicEditorialFallbacks.pricingSecondary;
+  const pricingTertiary=editorial?.pricingTertiary??publicEditorialFallbacks.pricingTertiary;
   const video=editorial?.video??(data?.demo?'/media/gym-demo.mp4':undefined);
   const captions=editorial?.captions??(data?.demo?'/media/gym-demo.es.vtt':undefined);
   const videoPoster=training??personalTraining??weekPlan;
@@ -140,13 +155,6 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
     }
   }
   useEffect(()=>()=>{if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);},[]);
-  useEffect(()=>{
-    function updateScrollTop(){ setShowScrollTop(window.scrollY > 180); }
-    updateScrollTop();
-    window.addEventListener('scroll',updateScrollTop,{passive:true});
-    return ()=>window.removeEventListener('scroll',updateScrollTop);
-  },[]);
-  function scrollToTop(){ window.scrollTo({top:0,behavior:'smooth'}); }
   return (
     <div className="public-page">
       <a className="skip-link" href="#contenido" tabIndex={0}>Saltar al contenido</a>
@@ -195,7 +203,6 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
           <section className="visit public-block" id="ubicacion"><div className="public-copy"><ScrambleTitle as="h2">Ven a conocernos.</ScrambleTitle><p>Consulta la dirección y el horario de {siteName} antes de tu visita.</p></div><div><div className="visit-item"><MapPin size={21} aria-hidden="true" /><div><h3>Dirección</h3><p>{data?.site?.address || 'Dirección por confirmar.'}</p></div></div><div className="visit-item"><Clock3 size={21} aria-hidden="true" /><div><h3>Horario</h3><Hours hours={data?.site?.openingHours} /></div></div></div></section>
         </div>
       </main>
-      {showScrollTop && <button className="public-scroll-top" type="button" onClick={scrollToTop} aria-label="Volver arriba" title="Volver arriba"><ArrowUp size={21} aria-hidden="true" /></button>}
       <Footer demo={data?.demo} logo={logo} />
     </div>
   );
