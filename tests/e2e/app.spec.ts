@@ -259,6 +259,19 @@ test('aplica el efecto glass a la navegación inferior', async ({page})=>{
   await expect(page.locator('.dashboard--more-open')).toBeVisible();
 });
 
+test('permite desplazar el menú lateral móvil hasta cerrar sesión', async ({page})=>{
+  await login(page,'Usuario');
+  await page.setViewportSize({width:390,height:622});
+  await page.goto('/app');
+  await page.getByRole('button',{name:'Abrir menú',exact:true}).click();
+  const sidebar=page.locator('.sidebar--open');
+  await expect(sidebar).toBeVisible();
+  await expect.poll(() => sidebar.evaluate(element => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+  await sidebar.evaluate(element => element.scrollTo({top:element.scrollHeight,behavior:'auto'}));
+  await expect.poll(() => sidebar.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(sidebar.getByRole('button',{name:'Cerrar sesión',exact:true})).toBeVisible();
+});
+
 test('muestra la navegación inferior para todos los roles', async ({page})=>{
   await page.setViewportSize({width:401,height:755});
   for (const role of roles) {

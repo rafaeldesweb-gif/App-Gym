@@ -688,7 +688,11 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
   top: 0;
   height: 100dvh;
   isolation: isolate;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   background:
     radial-gradient(circle at 18% 0%, #24d6a52b, transparent 15rem),
     linear-gradient(155deg, #123b2fe8 0%, #0c211ce8 54%, #06120fe8 100%);
