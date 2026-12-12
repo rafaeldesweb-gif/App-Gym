@@ -3,7 +3,10 @@ import { resolve } from 'node:path';
 export function loadConfig(env=process.env) {
   const development = env.npm_lifecycle_event === 'dev:api' || env.NODE_ENV === 'development';
   const production = env.NODE_ENV === 'production';
-  const demo = !production && (env.APP_DEMO === '1' || (development && env.APP_DEMO !== '0'));
+  // APP_DEMO=1 is an explicit isolated deployment mode. It is allowed on
+  // production hosts because it uses the local SQLite store instead of the
+  // configured MySQL/Supabase services; without the flag production remains real.
+  const demo = env.APP_DEMO === '1' || (development && env.APP_DEMO !== '0');
   const port = Number(env.PORT ?? '3000');
   const supabaseSecret = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT inválido');
@@ -25,7 +28,7 @@ export function loadConfig(env=process.env) {
     host:env.HOST ?? (production ? '0.0.0.0' : '127.0.0.1'),
     secureCookie:appOrigin.protocol==='https:', indexPublic:production && env.INDEX_PUBLIC==='1',
     trustProxy:env.TRUST_PROXY==='1',
-    mysqlUrl:env.MYSQL_URL || undefined, dataPath:resolve(env.DATA_PATH || '.data/app-gym.sqlite'),
+    mysqlUrl:env.MYSQL_URL || undefined, dataPath:env.DATA_PATH === ':memory:' ? ':memory:' : resolve(env.DATA_PATH || '.data/app-gym.sqlite'),
     mediaSigningKey:env.MEDIA_SIGNING_KEY, mediaPath:resolve(env.MEDIA_PATH || '.data/media'),
     supabaseUrl:env.SUPABASE_URL, supabasePublicKey:env.SUPABASE_PUBLISHABLE_KEY, supabaseSecret,
     supabaseJwksUrl:env.SUPABASE_JWKS_URL || undefined,

@@ -24,6 +24,15 @@ test('configura Supabase con la clave secreta del servidor',()=>{
   assert.equal(config.supabaseJwksUrl,'https://example.supabase.co/auth/v1/.well-known/jwks.json');
 });
 
+test('permite una demo aislada en un host HTTPS de producción',async()=>{
+  const config=loadConfig({APP_DEMO:'1',NODE_ENV:'production',APP_ORIGIN:'https://demo.example',DATA_PATH:':memory:'});
+  assert.equal(config.demo,true);
+  assert.equal(config.dataPath,':memory:');
+  const store=await createStore(config);
+  assert.equal((await store.read()).demo,true);
+  await store.close();
+});
+
 test('el QR personal identifica una cuenta App-Gym sin aceptar códigos ajenos',()=>{
   const code=memberQrValue(demoIds.Usuario);
   assert.equal(parseMemberQr(code),demoIds.Usuario);
