@@ -1,10 +1,11 @@
-import {Activity,ArrowRight,Bell,BookOpenCheck,CalendarDays,Camera,ChevronDown,ChevronUp,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
+import {Activity,ArrowRight,Bell,BookOpenCheck,CalendarDays,Camera,ChevronDown,ChevronUp,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,ScanLine,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
 import {type ChangeEvent,type FormEvent,useCallback,useEffect,useRef,useState} from 'react';
 import {useAction,type Refresh} from './actions';
 import {api,formatDate,formatMoney,messageOf,write} from './api';
 import {Bookings,BookingSummary,PendingBookingActions,bookingStatusText} from './bookings';
 import {Notices,Stories} from './community';
 import {MemberQRCode} from './member-qr-code';
+import {AccessControl} from './access-control';
 import {Nutrition} from './nutrition';
 import {ExerciseCatalog} from './exercise-catalog';
 import {intervalLabel} from './public';
@@ -29,6 +30,7 @@ const entries={
   historias:{name:'Historias',icon:Camera},
   cuotas:{name:'Cuotas',icon:CreditCard},
   qr:{name:'QR',icon:QrCode},
+  acceso:{name:'Control de acceso',icon:ScanLine},
   socios:{name:'Socios',icon:UsersRound},
   avisos:{name:'Avisos',icon:Bell},
   sede:{name:'Sede y permisos',icon:Shield},
@@ -44,15 +46,15 @@ function entryName(key:Section,role:Role) {
 }
 const links:Record<Role,Section[]>={
   Usuario:['inicio','reservas','rutina','biblioteca','biblioteca-nutricion','nutricion','progreso','cuotas','avisos','qr','ajustes'],
-  Entrenador:['inicio','agenda','biblioteca','biblioteca-nutricion','rutinas','socios','avisos','ajustes'],
-  Administrativo:['inicio','agenda','biblioteca','biblioteca-nutricion','socios','cuotas','avisos','ajustes'],
-  Superadmin:['inicio','sede','socios','agenda','biblioteca','biblioteca-nutricion','rutinas','nutricion','cuotas','avisos','ajustes'],
+  Entrenador:['inicio','agenda','biblioteca','biblioteca-nutricion','rutinas','socios','avisos','qr','ajustes'],
+  Administrativo:['inicio','agenda','biblioteca','biblioteca-nutricion','socios','cuotas','acceso','avisos','qr','ajustes'],
+  Superadmin:['inicio','sede','socios','agenda','biblioteca','biblioteca-nutricion','rutinas','nutricion','cuotas','acceso','avisos','qr','ajustes'],
 };
 const quickLinks:Record<Role,Section[]>={
   Usuario:['inicio','reservas','rutina','nutricion'],
   Entrenador:['inicio','agenda','rutinas','socios'],
-  Administrativo:['inicio','agenda','socios','cuotas'],
-  Superadmin:['inicio','sede','socios','agenda'],
+  Administrativo:['inicio','agenda','socios','acceso'],
+  Superadmin:['inicio','sede','socios','acceso'],
 };
 const names:Record<Role,string>={Usuario:'Mi espacio',Entrenador:'Panel de entrenador',Administrativo:'Panel administrativo',Superadmin:'Panel de superadmin'};
 type Props={user:User;location:string;onLogout:()=>Promise<void>;onSessionExpired:()=>void;online:boolean};
@@ -108,7 +110,7 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
     const Icon=entries[key].icon;
     const href=key==='inicio'?'/app':`/app/${key}`;
     const alert=key==='avisos'&&unread>0;
-    return <a key={key} className={alert?'nav-link--alert':undefined} href={href} aria-current={section===key?'page':undefined} onClick={()=>{setExpanded(false);setMoreExpanded(false);}}><Icon className={alert?'nav-icon--alert':undefined} size={20} aria-hidden="true"/><span>{entryName(key,user.role)}</span>{alert&&<b className="nav-alert-count" aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
+    return <a key={key} className={alert?'nav-link--alert':undefined} href={href} aria-label={entryName(key,user.role)} aria-current={section===key?'page':undefined} onClick={()=>{setExpanded(false);setMoreExpanded(false);}}><Icon className={alert?'nav-icon--alert':undefined} size={20} aria-hidden="true"/><span>{entryName(key,user.role)}</span>{alert&&<b className="nav-alert-count" aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
   const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entryName(section,user.role);
   const quick=quickLinks[user.role];
@@ -146,6 +148,8 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
         {data&&section==='nutricion'&&(user.role==='Superadmin'?<SuperadminNutrition data={data}/>:<Nutrition data={data} refresh={refresh}/>)}
         {data&&section==='progreso'&&<ProgressView data={data} refresh={refresh}/>}
         {data&&section==='qr'&&user.role==='Usuario'&&<MemberQRCode user={user}/>}
+        {data&&section==='qr'&&user.role!=='Usuario'&&<MemberQRCode user={user}/>}
+        {data&&section==='acceso'&&(user.role==='Administrativo'||user.role==='Superadmin')&&<AccessControl user={user} />}
         {data&&section==='historias'&&<Stories data={data} user={user} refresh={refresh}/>}
         {data&&section==='avisos'&&<Notices data={data} user={user} refresh={refresh}/>}
         {data&&section==='cuotas'&&<Billing data={data} user={user} location={location} refresh={refresh}/>}

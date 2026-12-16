@@ -67,7 +67,6 @@ function App() {
   const [sessionMessage, setSessionMessage] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
   const hasNavigated = useRef(false);
-  const initialPrivatePath = useRef(privateRoute ? path : '');
 
   useEffect(() => {
     // Conservamos este tratamiento para enlaces antiguos o de recuperación
@@ -82,7 +81,6 @@ function App() {
     void api<PublicData>('/public', { signal: controller.signal }).then(setPublicData).catch(() => undefined);
     void api<Session>('/session', { signal: controller.signal }).then(current => {
       setUser(current.user);
-      if (current.user && initialPrivatePath.current && initialPrivatePath.current !== '/app') go('/app', true);
     }).catch(() => undefined).finally(() => { if (!controller.signal.aborted) setReady(true); });
     const connected = () => setOnline(true);
     const disconnected = () => setOnline(false);

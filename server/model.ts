@@ -34,6 +34,10 @@ export type Payment = {id:string; userId:string; siteId:string; amount:number; c
 export type Invoice = {id:string; userId:string; siteId:string; amount:number; paid:number; currency:string; status:string; at:string; receipt?:string};
 export type Audit = {id:string; actorId:string; siteId:string; action:string; targetId:string; at:string};
 export type AppActivity = {id:string; userId:string; siteId:string; event:'entrada'|'salida'; at:string};
+export type AccessCredential = {id:string; userId:string; siteId:string; label:string; active:boolean; createdAt:string; revokedAt?:string};
+export type AccessEventKind = 'member_entry'|'member_exit'|'staff_entry'|'staff_exit';
+export type AccessEvent = {id:string; userId:string; siteId:string; kind:AccessEventKind; method:'qr'|'manual'; credentialId?:string; deviceId?:string; at:string; actorId?:string; note?:string; idempotencyKey?:string};
+export type AttendanceRecord = {id:string; userId:string; siteId:string; entryAt:string; exitAt?:string; entryMethod:'qr'|'manual'; exitMethod?:'qr'|'manual'; correctedBy?:string; correctionReason?:string; updatedAt:string};
 export type StoryReport = {id:string; storyId:string; userId:string; reason:string; status:'open'|'dismissed'|'resolved'; createdAt:string; updatedAt:string};
 export type Job = {id:string; key:string; kind:string; payload:Record<string,string>; due:number; attempts:number; lease:number; claim:string|null; status:'ready'|'done'|'dead'};
 export type WebPush = {endpoint:string; keys:{auth:string; p256dh:string}};
@@ -46,7 +50,7 @@ export type State = {
   recipes:Recipe[]; recipePreferences:Record<string,{saved:boolean; rating:number}>;
   meals:Meal[]; notices:Notice[]; messages:Message[]; stories:Story[]; reports:StoryReport[];
   plans:Plan[]; memberships:Membership[]; payments:Payment[]; invoices:Invoice[];
-  audit:Audit[]; appActivity:AppActivity[]; jobs:Job[]; stripeEvents:Record<string,{type:string;at:string;created?:string;processed?:string}>;
+  audit:Audit[]; appActivity:AppActivity[]; accessCredentials:AccessCredential[]; accessEvents:AccessEvent[]; attendance:AttendanceRecord[]; jobs:Job[]; stripeEvents:Record<string,{type:string;at:string;created?:string;processed?:string}>;
   stripeCustomers:{userId:string; siteId:string; id:string}[];
   privacy:{id:string; userId:string; type:string; detail:string; at:string; status:string}[];
   webPush:{userId:string; subscription:WebPush}[];
@@ -129,7 +133,7 @@ export function seedState(demo:boolean):State {
     demo, sites:[], users:[], staffSchedules:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
     fitness:seedFitnessState(), fitnessAssignments:[],
     preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],messages:[],stories:[],reports:[],
-    plans:[],memberships:[],payments:[],invoices:[],audit:[],appActivity:[],jobs:[],stripeEvents:{},stripeCustomers:[],
+    plans:[],memberships:[],payments:[],invoices:[],audit:[],appActivity:[],accessCredentials:[],accessEvents:[],attendance:[],jobs:[],stripeEvents:{},stripeCustomers:[],
     privacy:[],webPush:[],blackouts:[],
   };
   if (!demo) return state;
@@ -145,6 +149,14 @@ export function seedState(demo:boolean):State {
     [member2,'Nora Díaz','Usuario'],
   ];
   state.users = roster.map(([id,name,role,specialty],index)=>({id,name,role,specialty,siteId,enabled:true,email:`demo-${id.slice(-2)}@example.invalid`,createdAt:new Date(Date.now()-(roster.length-index)*day).toISOString()}));
+  for (const [index, person] of state.users.entries()) {
+    const entry = new Date(Date.now() - (index + 1) * day); entry.setUTCHours(8, 0, 0, 0);
+    const exit = new Date(entry); exit.setUTCHours(17, 0, 0, 0);
+    const staff = person.role !== 'Usuario';
+    state.accessEvents.push({id:randomUUID(),userId:person.id,siteId,kind:staff?'staff_entry':'member_entry',method:'qr',at:entry.toISOString()});
+    state.accessEvents.push({id:randomUUID(),userId:person.id,siteId,kind:staff?'staff_exit':'member_exit',method:'qr',at:exit.toISOString()});
+    if (staff) state.attendance.push({id:randomUUID(),userId:person.id,siteId,entryAt:entry.toISOString(),exitAt:exit.toISOString(),entryMethod:'qr',exitMethod:'qr',updatedAt:exit.toISOString()});
+  }
   state.staffSchedules.push(...demoStaffSchedules(siteId));
   for (const memberId of [demoIds.Usuario,member2]) state.assignments.push({trainerId:demoIds.Entrenador,memberId,siteId});
   const next = new Date();

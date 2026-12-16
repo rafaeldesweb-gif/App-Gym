@@ -18,6 +18,7 @@ export function loadConfig(env=process.env) {
     throw new Error('Configura MySQL y Supabase o usa APP_DEMO=1 para la demostración local');
   }
   if (!demo&&(!env.MEDIA_SIGNING_KEY||env.MEDIA_SIGNING_KEY.length<43)) throw new Error('MEDIA_SIGNING_KEY requiere al menos 43 caracteres aleatorios');
+  if (!demo&&(!env.ACCESS_QR_SIGNING_KEY||env.ACCESS_QR_SIGNING_KEY.length<43)) throw new Error('ACCESS_QR_SIGNING_KEY requiere al menos 43 caracteres aleatorios');
   if (production && appOrigin.protocol !== 'https:') throw new Error('APP_ORIGIN debe usar HTTPS en producción');
   if (stripeSecret && !/^(sk|rk)_(test|live)_/.test(stripeSecret)) throw new Error('Clave Stripe inválida');
   if (stripeSecret?.includes('_live_') && (!production || env.STRIPE_ALLOW_LIVE !== '1')) throw new Error('Los cobros reales requieren habilitación explícita');
@@ -30,7 +31,7 @@ export function loadConfig(env=process.env) {
     secureCookie:appOrigin.protocol==='https:', indexPublic:production && env.INDEX_PUBLIC==='1',
     trustProxy:env.TRUST_PROXY==='1',
     mysqlUrl:env.MYSQL_URL || undefined, dataPath:env.DATA_PATH === ':memory:' ? ':memory:' : resolve(env.DATA_PATH || '.data/app-gym.sqlite'),
-    mediaSigningKey:env.MEDIA_SIGNING_KEY, mediaPath:resolve(env.MEDIA_PATH || '.data/media'),
+    mediaSigningKey:env.MEDIA_SIGNING_KEY, accessQrSigningKey:env.ACCESS_QR_SIGNING_KEY || 'demo-only-access-qr-signing-key-change-me', mediaPath:resolve(env.MEDIA_PATH || '.data/media'),
     supabaseUrl:env.SUPABASE_URL, supabasePublicKey:env.SUPABASE_PUBLISHABLE_KEY, supabaseSecret,
     supabaseJwksUrl:env.SUPABASE_JWKS_URL || undefined,
     stripeSecret, stripeWebhookSecret:env.STRIPE_WEBHOOK_SECRET,

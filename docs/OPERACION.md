@@ -6,10 +6,12 @@ La documentación consultada el 8 de diciembre de 2026 indica que Single Web, Pr
 
 1. Separa el dominio de preproducción, la base, el proyecto Supabase y el entorno de pruebas de Stripe de los de producción.
 2. Crea una **Web App** de Express o selecciona **Other** si hPanel detecta Vite como frontend estático. Selecciona Node 24. Usa `npm run build` para compilar la aplicación y `npm start` para levantar Express. El mismo proceso sirve la PWA y `/api/v1`. Usa Git o un ZIP sin `.env`, `.data`, artefactos de pruebas ni `node_modules`.
-3. Configura las variables de [.env.example](../.env.example) en hPanel, selecciona el origen HTTPS canónico en `APP_ORIGIN` y mantén `APP_DEMO=0`. Mantén secretos, copias, herramientas de migración y archivos privados fuera de la raíz pública. Para historias de vídeo, comprueba los binarios `ffmpeg` y `ffprobe`, sus rutas y los límites de recursos del plan con un vídeo de prueba.
+3. Configura las variables de [.env.example](../.env.example) en hPanel, incluyendo una `ACCESS_QR_SIGNING_KEY` aleatoria de al menos 43 caracteres para las credenciales QR, selecciona el origen HTTPS canónico en `APP_ORIGIN` y mantén `APP_DEMO=0`. Mantén secretos, copias, herramientas de migración y archivos privados fuera de la raíz pública. Para historias de vídeo, comprueba los binarios `ffmpeg` y `ffprobe`, sus rutas y los límites de recursos del plan con un vídeo de prueba.
 4. Comprueba en el dominio la portada, el certificado, `/api/v1/health`, el manifiesto y una sesión de prueba. Confirma los encabezados de caché de las respuestas privadas a través del proxy. Apunta Stripe a la ruta de webhook HTTPS y verifica que el proxy preserva el cuerpo y el encabezado `Stripe-Signature`. La plataforma limita las peticiones HTTP a 120 segundos. [Límites de Node.js](https://www.hostinger.com/support/hostinger-node-js-limits-for-web-and-cloud-plans/)
 
 ### Base operativa mediante phpMyAdmin
+
+La migración `database/mysql/004_access_control.sql` añade credenciales QR, eventos de acceso y jornadas del personal. Debe aplicarse después de las tres migraciones base y requiere configurar `ACCESS_QR_SIGNING_KEY` en el backend.
 
 1. En hPanel, crea una base vacía y un usuario de migración para la prueba. En **Administrar sitio → Bases de datos → phpMyAdmin → SQL**, registra el resultado de:
 

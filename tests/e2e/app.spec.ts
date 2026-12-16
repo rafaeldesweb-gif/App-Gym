@@ -708,6 +708,20 @@ test('el socio encuentra su QR personal y el entrenador puede abrir el escáner'
   }
 });
 
+test('el administrativo puede consultar ingresos y salidas por rol', async ({ page }) => {
+  await login(page, 'Administrativo');
+  await page.goto('/app/acceso');
+  await expect(page.getByRole('heading', { name: 'Ingresos y salidas registradas', exact: true })).toBeVisible();
+  await expect(page.getByText('Lector QR', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Registro manual', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.access-chart')).toBeVisible();
+  await expect(page.getByText('Buscar por fecha', { exact: true })).toBeVisible();
+  await expect(page.locator('.access-date-search form')).toBeHidden();
+  await page.getByText('Buscar por fecha', { exact: true }).click();
+  await expect(page.locator('.access-date-search form')).toBeVisible();
+  await expect(page.locator('.access-date-search input[type="date"]')).toHaveCount(2);
+});
+
 test('muestra las historias entre el banner y el resumen del inicio de Usuario', async ({page})=>{
   await login(page,'Usuario');
   await expect(page.locator('.overview-stories .story-orbit')).toHaveCount(2);

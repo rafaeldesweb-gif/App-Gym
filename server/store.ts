@@ -39,6 +39,9 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   // Se normaliza al leer para que sigan siendo compatibles sin perder datos.
   if (!Array.isArray(state.staffSchedules)) state.staffSchedules = [];
   if (!Array.isArray(state.appActivity)) state.appActivity = [];
+  if (!Array.isArray(state.accessCredentials)) state.accessCredentials = [];
+  if (!Array.isArray(state.accessEvents)) state.accessEvents = [];
+  if (!Array.isArray(state.attendance)) state.attendance = [];
   if (!Array.isArray(state.messages)) state.messages = [];
   state.messages = state.messages.map(message => ({ ...message, delivered: message.delivered ?? message.read }));
   if (!state.fitness?.library) state.fitness = seedFitnessState();

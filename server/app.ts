@@ -20,6 +20,7 @@ import {mediaService} from './media.ts';
 import {messagingRoutes} from './messaging.ts';
 import type {Store} from './store.ts';
 import {fitnessRoutes} from './fitness-library.ts';
+import {accessRoutes} from './access.ts';
 
 function htmlText(value:string) {
   const special:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
@@ -93,7 +94,7 @@ export function createApp(config:Config,store:Store,stripe?:Stripe) {
     const state=await store.read();
     res.json({status:'ok',setup:state.sites.length>0,demo:config.demo});
   });
-  app.use('/api/v1',auth.router,domainRoutes(store,auth,media.sign),messagingRoutes(config,store,auth),media.router,billing.router,pushRoutes(config,store,auth),catalogRoutes(config,auth),fitnessRoutes(config,store,auth));
+  app.use('/api/v1',auth.router,domainRoutes(store,auth,media.sign),accessRoutes(config,store,auth),messagingRoutes(config,store,auth),media.router,billing.router,pushRoutes(config,store,auth),catalogRoutes(config,auth),fitnessRoutes(config,store,auth));
   app.use('/api',(_req,res)=>{res.status(404).json({message:'Ruta no disponible'});});
   app.get('/robots.txt',(_req,res)=>{
     res.type('text').send(config.indexPublic?`User-agent: *\nDisallow: /api/\nSitemap: ${config.origin}/sitemap.xml\n`:'User-agent: *\nDisallow: /\n');

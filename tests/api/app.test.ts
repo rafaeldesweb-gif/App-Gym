@@ -17,7 +17,7 @@ test('configura Supabase con la clave secreta del servidor',()=>{
   const config=loadConfig({
     APP_DEMO:'0',APP_ORIGIN:'https://gym.example',MYSQL_URL:'mysql://user:password@db.example/app_gym',
     SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',
-    SUPABASE_SECRET_KEY:'sb_secret_test',SUPABASE_JWKS_URL:'https://example.supabase.co/auth/v1/.well-known/jwks.json',
+    SUPABASE_SECRET_KEY:'sb_secret_test',SUPABASE_JWKS_URL:'https://example.supabase.co/auth/v1/.well-known/jwks.json',ACCESS_QR_SIGNING_KEY:'x'.repeat(43),
     MEDIA_SIGNING_KEY:'x'.repeat(43),
   });
   assert.equal(config.supabaseSecret,'sb_secret_test');
@@ -50,6 +50,46 @@ test('el QR personal identifica una cuenta App-Gym sin aceptar códigos ajenos',
   assert.equal(assignedMemberFromQr(code,members)?.name,'Lucía Martín');
   assert.equal(assignedMemberFromQr(memberQrValue(demoIds.Entrenador),members),null);
   assert.equal(assignedMemberFromQr('app-gym:user:not-a-uuid',members),undefined);
+});
+
+test('el control de acceso usa credenciales QR separadas, registra socios y ficha personal',async t=>{
+  const {request,login}=await serverFixture(t);
+  const admin=await login('Administrativo');
+  const trainer=await login('Entrenador');
+  const member=await login('Usuario');
+  const credential=await (await request('/access/credential','GET',null,member)).json() as {value:string;id:string};
+  assert.match(credential.value,/^app-gym:access:v1:/);
+  const memberEntry=await request('/access/scan','POST',{value:credential.value,kind:'member_entry',idempotencyKey:'member-entry-test-1'},admin);
+  assert.equal(memberEntry.status,201);
+  assert.equal((await memberEntry.json()).person.role,'Usuario');
+  const duplicate=await request('/access/scan','POST',{value:credential.value,kind:'member_entry',idempotencyKey:'member-entry-test-1'},admin);
+  assert.equal(duplicate.status,200);
+  const staffCredential=await (await request('/access/credential','GET',null,trainer)).json() as {value:string};
+  const staffEntry=await request('/access/scan','POST',{value:staffCredential.value,kind:'staff_entry',idempotencyKey:'staff-entry-test-1'},admin);
+  assert.equal(staffEntry.status,201);
+  const staffExit=await request('/access/scan','POST',{value:staffCredential.value,kind:'staff_exit',idempotencyKey:'staff-exit-test-1'},admin);
+  assert.equal(staffExit.status,201);
+  const report=await (await request('/access/report','GET',null,admin)).json() as {events:{kind:string}[];attendance:{id:string;userId:string;entryAt:string;exitAt?:string}[]};
+  assert.ok(report.events.some(item=>item.kind==='member_entry'));
+  assert.ok(report.events.some(item=>item.kind==='staff_exit'));
+  assert.ok(report.attendance.some(item=>item.userId===demoIds.Entrenador&&item.exitAt));
+  const attendance=report.attendance.find(item=>item.userId===demoIds.Entrenador)!;
+  const corrected=await request(`/access/attendance/${attendance.id}`,'PATCH',{entryAt:new Date(Date.now()-3_600_000).toISOString(),exitAt:new Date().toISOString(),reason:'Corrección de prueba'},admin);
+  assert.equal(corrected.status,200);
+  assert.equal((await corrected.json()).correctionReason,'Corrección de prueba');
+  const rotated=await (await request('/access/credential/rotate','POST',{},member)).json() as {value:string};
+  assert.notEqual(rotated.value,credential.value);
+  assert.equal((await request('/access/scan','POST',{value:credential.value,kind:'member_entry'},admin)).status,404);
+});
+
+test('el control de acceso rechaza credenciales inválidas y limita el informe por sede',async t=>{
+  const {request,login}=await serverFixture(t);
+  const admin=await login('Administrativo');
+  assert.equal((await request('/access/scan','POST',{value:'app-gym:access:v1:00000000-0000-4000-8000-000000000001.'+'x'.repeat(43),kind:'member_entry'},admin)).status,404);
+  const superadmin=await login('Superadmin');
+  assert.equal((await request('/access/report','GET',null,superadmin)).status,200);
+  const member=await login('Usuario');
+  assert.equal((await request('/access/report','GET',null,member)).status,403);
 });
 
 async function serverFixture(t, stripe?) {

@@ -1654,6 +1654,53 @@
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}},
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
       }
+    },
+    "/access/credential": {
+      "get": {
+        "summary": "Consultar la credencial QR de la cuenta",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {"200": {"description": "Credencial activa", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccessCredential"}}}}, "401": {"$ref": "#/components/responses/Status401"}}
+      }
+    },
+    "/access/credential/rotate": {
+      "post": {
+        "summary": "Regenerar la credencial QR propia",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {"201": {"description": "Credencial regenerada", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccessCredential"}}}}, "401": {"$ref": "#/components/responses/Status401"}, "403": {"$ref": "#/components/responses/Status403"}}
+      }
+    },
+    "/access/scan": {
+      "post": {
+        "summary": "Registrar una lectura QR de acceso o fichaje",
+        "security": [{"session": []}, {"demo": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["value", "kind"], "properties": {"value": {"type": "string", "maxLength": 512}, "kind": {"$ref": "#/components/schemas/AccessKind"}, "deviceId": {"type": "string", "maxLength": 80}, "idempotencyKey": {"type": "string", "maxLength": 128}}}}}},
+        "responses": {"201": {"description": "Registro creado"}, "200": {"description": "Lectura duplicada"}, "401": {"$ref": "#/components/responses/Status401"}, "403": {"$ref": "#/components/responses/Status403"}, "404": {"$ref": "#/components/responses/Status404"}, "409": {"$ref": "#/components/responses/Status409"}, "422": {"$ref": "#/components/responses/Status422"}}
+      }
+    },
+    "/access/manual": {
+      "post": {
+        "summary": "Registrar manualmente un acceso o fichaje",
+        "security": [{"session": []}, {"demo": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["userId", "kind", "note"], "properties": {"userId": {"type": "string", "format": "uuid"}, "kind": {"$ref": "#/components/schemas/AccessKind"}, "note": {"type": "string", "maxLength": 240}}}}}},
+        "responses": {"201": {"description": "Registro creado"}, "401": {"$ref": "#/components/responses/Status401"}, "403": {"$ref": "#/components/responses/Status403"}, "409": {"$ref": "#/components/responses/Status409"}, "422": {"$ref": "#/components/responses/Status422"}}
+      }
+    },
+    "/access/report": {
+      "get": {
+        "summary": "Consultar accesos y jornadas de la sede",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date"}}, {"name": "userId", "in": "query", "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {"200": {"description": "Informe de acceso"}, "401": {"$ref": "#/components/responses/Status401"}, "403": {"$ref": "#/components/responses/Status403"}, "422": {"$ref": "#/components/responses/Status422"}}
+      }
+    },
+    "/access/attendance/{id}": {
+      "patch": {
+        "summary": "Corregir una jornada del personal",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["entryAt", "reason"], "properties": {"entryAt": {"type": "string", "format": "date-time"}, "exitAt": {"type": ["string", "null"], "format": "date-time"}, "reason": {"type": "string", "maxLength": 240}}}}}},
+        "responses": {"200": {"description": "Jornada corregida"}, "401": {"$ref": "#/components/responses/Status401"}, "403": {"$ref": "#/components/responses/Status403"}, "404": {"$ref": "#/components/responses/Status404"}, "422": {"$ref": "#/components/responses/Status422"}}
+      }
     }
   },
   "components": {

@@ -386,6 +386,41 @@ textarea {resize:vertical}
 .member-qr-preview video {width:100%;max-height:min(65dvh,420px);object-fit:cover}
 .member-qr {display:grid;place-items:center;width:min(260px,100%);margin:0 auto 1rem;padding:1rem;border:1px solid var(--line);border-radius:14px;background:#fff}
 .member-qr svg {width:100%;height:auto}
+.access-control-page {max-width:980px}
+.access-report-filters {display:flex;align-items:end;gap:.75rem;flex-wrap:wrap;margin:1rem 0}
+.access-report-filters label {display:grid;gap:.35rem}
+.access-report-filters input {display:block}
+.access-current-day {display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:1rem 0;color:var(--muted)}
+.access-current-day strong {color:var(--ink);text-transform:capitalize}
+.access-date-search {border-top:1px solid var(--line);padding-top:.75rem}
+.access-date-search summary {display:flex;align-items:center;gap:.45rem;cursor:pointer;color:var(--teal);font-weight:730}
+.access-date-search form {display:flex;align-items:end;gap:.75rem;flex-wrap:wrap;padding-top:.8rem}
+.access-date-search form label {display:grid;gap:.35rem}
+.access-chart-wrap {margin:1rem 0;padding:.75rem;border:1px solid var(--line);border-radius:14px;background:#fbfdfc;overflow:hidden}
+.access-chart {display:block;width:100%;height:auto;min-height:190px}
+.access-chart-grid {stroke:var(--line);stroke-width:1;opacity:.8}
+.access-chart-entry {fill:var(--teal)}
+.access-chart-exit {fill:var(--lime)}
+.access-chart-label {fill:var(--muted);font-size:11px}
+.access-chart-legend {display:flex;justify-content:flex-end;gap:1rem;flex-wrap:wrap;color:var(--muted);font-size:.8rem}
+.access-chart-legend span {display:flex;align-items:center;gap:.35rem}
+.access-chart-key {width:.65rem;height:.65rem;border-radius:2px;display:inline-block}
+.access-chart-key--entry {background:var(--teal)}
+.access-chart-key--exit {background:var(--lime)}
+.access-event-list>li {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.7rem}
+.access-event-icon {display:grid;place-items:center;color:var(--teal)}
+.access-event-icon svg {stroke-width:2.3}
+.access-event-list time {font-size:.86rem;color:var(--muted);text-align:right}
+.access-operator-note {text-align:center}
+@media (max-width:720px) {
+  .access-current-day {align-items:stretch}
+  .access-current-day .button {width:100%}
+  .access-date-search form {display:grid;grid-template-columns:1fr}
+  .access-date-search form .button {width:100%}
+  .access-chart-wrap {padding:.45rem}
+  .access-event-list>li {grid-template-columns:auto 1fr}
+  .access-event-list time {grid-column:2;text-align:left}
+}
 .story-source-content {display:grid;gap:.8rem}
 .story-source-content h2,.story-source-content p {margin:0}
 .story-source-content p {color:var(--muted)}
