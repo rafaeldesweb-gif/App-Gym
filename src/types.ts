@@ -177,6 +177,28 @@ export interface Notice {
   bookingId?: string;
 }
 
+export interface MessageContact {
+  id: string;
+  name: string;
+  role: Role;
+  avatarUrl?: string;
+  unread: number;
+}
+
+export interface MessageItem {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  senderName: string;
+  senderAvatarUrl?: string;
+  kind: 'text' | 'image' | 'audio';
+  text: string;
+  at: string;
+  read: boolean;
+  mediaUrl?: string;
+  contentType?: string;
+}
+
 export interface Story {
   id: string;
   at: string;
@@ -237,6 +259,7 @@ export interface DashboardData {
   audit?: {id:string;action:string;at:string}[];
   progress: Progress[];
   sessions: TrainingSession[];
+  messagesUnread: number;
   trainers: Trainer[];
   plans: Plan[];
   members: { id: string; name: string; avatarUrl?: string; role?: Role }[];

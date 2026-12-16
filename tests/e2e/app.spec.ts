@@ -207,6 +207,210 @@ test('cambia el botón de demostración al reproducir', async ({page})=>{
   await expect(page.getByRole('button',{name:'Reproducir demostración',exact:true}).first()).toBeVisible();
 });
 
+test('mantiene el contraste de los botones outline al pasar el puntero', async ({page})=>{
+  await login(page,'Entrenador');
+  await page.goto('/app/agenda');
+  const scan=page.getByRole('button',{name:'Escanear código QR',exact:true});
+  await expect(scan).toBeVisible();
+  await scan.hover();
+  expect(await scan.evaluate(element=>{const style=getComputedStyle(element);return [style.backgroundImage,style.color];})).toEqual(['linear-gradient(145deg, rgb(44, 104, 83), rgb(18, 49, 38))','rgb(240, 255, 242)']);
+});
+
+test('despliega los socios asignados ordenados', async ({page})=>{
+  await login(page,'Entrenador');
+  await page.goto('/app/socios');
+  const toggle=page.getByRole('button',{name:'Mostrar socios asignados',exact:true});
+  const list=page.locator('#assigned-members-list');
+  await expect(toggle).toBeVisible();
+  await expect(list).toBeHidden();
+  await toggle.click();
+  await expect(page.getByRole('button',{name:'Ocultar socios asignados',exact:true})).toBeVisible();
+  await expect(list).toBeVisible();
+  const names=await list.locator('.list-main strong').allTextContents();
+  expect(names.length).toBeGreaterThan(0);
+  expect(names).toEqual([...names].sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})||a.localeCompare(b)));
+  await page.getByRole('button',{name:'Ocultar socios asignados',exact:true}).click();
+  await expect(list).toBeHidden();
+});
+
+test('despliega los socios activos para el Administrador', async ({page})=>{
+  await login(page,'Administrativo');
+  await page.goto('/app/socios');
+  const toggle=page.getByRole('button',{name:'Mostrar socios asignados',exact:true});
+  const list=page.locator('#assigned-members-list');
+  await expect(page.getByRole('heading',{name:'Socios activos de la sede',exact:true})).toBeVisible();
+  await expect(toggle).toBeVisible();
+  await expect(list).toBeHidden();
+  await toggle.click();
+  await expect(list).toBeVisible();
+  const names=await list.locator('.list-main strong').allTextContents();
+  expect(names.length).toBeGreaterThan(0);
+  expect(names).toEqual([...names].sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})||a.localeCompare(b)));
+});
+
+test('despliega los socios activos para Superadmin', async ({page})=>{
+  await login(page,'Superadmin');
+  await page.goto('/app/socios');
+  const toggle=page.getByRole('button',{name:'Mostrar socios asignados',exact:true});
+  const list=page.locator('#assigned-members-list');
+  await expect(page.getByRole('heading',{name:'Socios activos de la sede',exact:true})).toBeVisible();
+  await expect(toggle).toBeVisible();
+  await expect(list).toBeHidden();
+  await toggle.click();
+  await expect(list).toBeVisible();
+  const names=await list.locator('.list-main strong').allTextContents();
+  expect(names).toEqual([...names].sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})||a.localeCompare(b)));
+});
+
+test('despliega entrenadores y administrativos para Superadmin', async ({page})=>{
+  await login(page,'Superadmin');
+  await page.goto('/app/socios');
+  const trainerToggle=page.getByRole('button',{name:'Mostrar entrenadores',exact:true});
+  const administratorToggle=page.getByRole('button',{name:'Mostrar administrativos',exact:true});
+  const trainerList=page.locator('#superadmin-trainers-list');
+  const administratorList=page.locator('#superadmin-administrators-list');
+  await expect(trainerToggle).toBeVisible();
+  await expect(administratorToggle).toBeVisible();
+  await expect(trainerList).toBeHidden();
+  await expect(administratorList).toBeHidden();
+  await trainerToggle.click();
+  await administratorToggle.click();
+  await expect(trainerList).toBeVisible();
+  await expect(administratorList).toBeVisible();
+  for(const list of [trainerList,administratorList]) {
+    const names=await list.locator('.list-main strong').allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).toEqual([...names].sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})||a.localeCompare(b)));
+  }
+});
+
+test('permite enviar mensajes de texto desde Avisos', async ({page})=>{
+  await login(page,'Administrativo');
+  await page.goto('/app/avisos');
+  await expect(page.getByRole('heading',{name:'Mensajes',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Roles de la sede',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Usuarios',exact:true})).toBeVisible();
+  const contact=page.getByRole('button',{name:/Álex Serra/}).first();
+  await expect(contact).toBeVisible();
+  await contact.click();
+  await expect(contact).toHaveClass(/messages-contact--selected/);
+  expect(await contact.evaluate(element=>{
+    const strong=element.querySelector('strong');
+    const small=element.querySelector('small');
+    return [getComputedStyle(element).color,strong&&getComputedStyle(strong).color,small&&getComputedStyle(small).color];
+  })).toEqual(['rgb(6, 34, 25)','rgb(6, 34, 25)','rgb(40, 82, 71)']);
+  await page.locator('#message-text').fill('Mensaje de prueba desde administración.');
+  await page.getByRole('button',{name:'Enviar',exact:true}).click();
+  await expect(page.getByText('Mensaje de prueba desde administración.',{exact:true})).toBeVisible();
+});
+
+test('Superadmin abre la conversación y ve los mensajes entrantes a la izquierda', async ({page,browser})=>{
+  const incomingText='Mensaje entrante para Superadmin.';
+  await login(page,'Usuario');
+  await page.goto('/app/avisos');
+  await page.getByRole('button',{name:/Álex Serra/}).click();
+  await page.locator('#message-text').fill(incomingText);
+  await page.getByRole('button',{name:'Enviar',exact:true}).click();
+  await expect(page.getByText('Mensaje enviado.',{exact:true})).toBeVisible();
+  const superadminContext=await browser.newContext();
+  const superadminPage=await superadminContext.newPage();
+  try {
+    await login(superadminPage,'Superadmin');
+    await superadminPage.goto('/app/avisos');
+    const userContact=superadminPage.getByRole('button',{name:/Lucía Martín/});
+    await expect(userContact.locator('.messages-unread')).toBeVisible();
+    await userContact.click();
+    const bubble=superadminPage.locator('.message-bubble').filter({hasText:incomingText});
+    await expect(bubble).toBeVisible();
+    await expect(bubble).not.toHaveClass(/message-bubble--mine/);
+  } finally {
+    await superadminContext.close();
+  }
+});
+
+test('activa la alerta global y la alerta del contacto al recibir un mensaje', async ({page,browser})=>{
+  await login(page,'Administrativo');
+  const userContext=await browser.newContext();
+  const userPage=await userContext.newPage();
+  try {
+    await login(userPage,'Usuario');
+    const beforeGlobal=Number(await userPage.locator('a[href="/app/avisos"] .nav-alert-count').textContent()??'0');
+    const beforeContacts=await (await userPage.request.get(`${base}/messages/contacts`)).json();
+    const beforeContact=beforeContacts.contacts.find((contact:{name:string})=>contact.name==='Elena Ruiz')?.unread??0;
+    await page.goto('/app/avisos');
+    await page.getByRole('button',{name:/Lucía Martín/}).click();
+    await page.locator('#message-text').fill('Mensaje para comprobar las alertas.');
+    await page.getByRole('button',{name:'Enviar',exact:true}).click();
+    await expect(page.getByText('Mensaje enviado.',{exact:true})).toBeVisible();
+    await userPage.goto('/app');
+    await expect(userPage.locator('a[href="/app/avisos"] .nav-alert-count')).toHaveText(String(beforeGlobal+1));
+    await userPage.goto('/app/avisos');
+    await expect(userPage.locator('.messages-contact').filter({hasText:'Elena Ruiz'}).locator('.messages-unread')).toHaveText(String(beforeContact+1));
+  } finally {
+    await userContext.close();
+  }
+});
+
+test('permite enviar el audio directamente desde la grabación', async ({page})=>{
+  await page.addInitScript(() => {
+    const track={stop(){}};
+    const stream={getTracks:()=>[track]};
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>stream}});
+    class MockMediaRecorder {
+      static isTypeSupported(type:string) { return type==='audio/ogg;codecs=opus'; }
+      state='inactive';
+      mimeType='audio/ogg';
+      ondataavailable:((event:{data:Blob})=>void)|null=null;
+      onstop:(()=>void)|null=null;
+      constructor(_stream:unknown,_options?:{mimeType?:string}) {}
+      start() { this.state='recording'; }
+      stop() {
+        this.state='inactive';
+        this.ondataavailable?.({data:new Blob([new Uint8Array([0x4f,0x67,0x67,0x53,0x01])],{type:'audio/ogg'})});
+        this.onstop?.();
+      }
+    }
+    Object.defineProperty(window,'MediaRecorder',{configurable:true,value:MockMediaRecorder});
+  });
+  await login(page,'Usuario');
+  await page.goto('/app/avisos');
+  await page.getByRole('button',{name:/Elena Ruiz/}).click();
+  await page.getByRole('button',{name:'Grabar audio',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Detener grabación',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Enviar',exact:true}).click();
+  await expect(page.getByText('Mensaje enviado.',{exact:true})).toBeVisible();
+  await expect(page.locator('.message-bubble audio')).toHaveCount(1);
+});
+
+test('permite seleccionar varios usuarios como destinatarios', async ({page})=>{
+  await login(page,'Administrativo');
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/app/avisos');
+  await expect(page.locator('.messages-help')).toBeHidden();
+  await expect(page.locator('.messages-contact-list')).toHaveCSS('display','flex');
+  await expect(page.locator('.messages-contact-list')).toHaveCSS('overflow-x','auto');
+  await expect(page.locator('.messages-contact-group').first()).toHaveCSS('display','contents');
+  await expect(page.locator('.messages-contact').filter({hasText:'Marcos Vega'}).locator('small')).toHaveText('Entrenador');
+  await expect(page.locator('.messages-contact').filter({hasText:'Lucía Martín'}).locator('small')).toHaveCount(0);
+  await expect(page.locator('.messages-contact').filter({hasText:'Lucía Martín'})).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await page.getByRole('button',{name:/Lucía Martín/}).click();
+  await expect(page.locator('.messages-contact--recipient').filter({hasText:'Lucía Martín'})).toBeVisible();
+  await page.getByRole('button',{name:/Nora Díaz/}).click();
+  await expect(page.getByText('2 destinatarios seleccionados',{exact:true})).toBeVisible();
+  await expect(page.locator('.messages-selected-recipients')).toHaveCSS('display','grid');
+  await expect(page.locator('.messages-recipient-chips')).toHaveCSS('overflow-x','auto');
+  await expect(page.getByRole('button',{name:'Quitar a Lucía Martín',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Quitar a Nora Díaz',exact:true})).toBeVisible();
+});
+
+test('Superadmin puede seleccionar todos los roles', async ({page})=>{
+  await login(page,'Superadmin');
+  await page.goto('/app/avisos');
+  await page.getByRole('button',{name:'Seleccionar todos',exact:true}).click();
+  await expect(page.getByText(/destinatarios seleccionados$/).first()).toBeVisible();
+  await expect(page.getByRole('button',{name:'Quitar todos',exact:true})).toBeVisible();
+});
+
 test('previsualiza el avatar desde ajustes antes de guardarlo', async ({page})=>{
   await login(page,'Usuario');
   await page.goto('/app/ajustes');

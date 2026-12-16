@@ -28,9 +28,9 @@ function Hours({ hours }: { hours?: PublicData['site']['openingHours'] }) {
   return <dl className="hours-list">{Object.entries(hours).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
-function EditorialMedia({src,alt,className,loading='lazy',controls=false}:{src:string;alt:string;className:string;loading?:'lazy'|'eager';controls?:boolean}) {
+function EditorialMedia({src,alt,className,loading='lazy',controls=false,fetchPriority}:{src:string;alt:string;className:string;loading?:'lazy'|'eager';controls?:boolean;fetchPriority?:'high'|'low'|'auto'}) {
   if(src.includes('type=video')) return <video className={className} src={src} muted loop playsInline autoPlay={!controls} controls={controls} aria-label={alt} />;
-  return <img className={className} src={src} alt={alt} loading={loading} />;
+  return <img className={className} src={src} alt={alt} loading={loading} decoding="async" fetchPriority={fetchPriority} />;
 }
 
 function PhotoStack({sources,alt,onAction,actionLabel}:{sources:Array<string|undefined>;alt:string;onAction?:()=>void;actionLabel?:string}) {
@@ -169,7 +169,7 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
       </header>
       <main id="contenido">
         <section ref={heroRef} className="hero" aria-labelledby="hero-title" onPointerMove={moveHeroSpotlight} onPointerLeave={resetHeroSpotlight}>
-          {hero && <EditorialMedia className="hero-image" src={hero} alt="" loading="eager" />}
+          {hero && <EditorialMedia className="hero-image" src={hero} alt="" loading="eager" fetchPriority="high" />}
           <span className="hero-spotlight" aria-hidden="true" />
           <div className="hero-inner wrap">
             <div className="hero-content">

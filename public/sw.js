@@ -1,4 +1,4 @@
-const cacheName = 'app-gym-public-v1';
+const cacheName = 'app-gym-public-v2';
 const shell = '/';
 const publicAsset = /^\/(?:assets\/[\w.-]+\.(?:js|css|woff2)|icons\/[\w.-]+\.png|media\/[\w.-]+\.(?:webp|vtt)|manifest\.webmanifest)$/;
 

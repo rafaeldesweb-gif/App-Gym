@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WifiOff } from 'lucide-react';
 import { api, messageOf, write } from './api';
-import {ResetPassword,TwoFactor} from './account-auth';
-import { Dashboard } from './dashboard';
 import { LiquidWaveTransition } from './components/LiquidWaveTransition';
 import { Access, Landing, Privacy } from './public';
 import type { PublicData, User } from './types';
@@ -15,6 +13,14 @@ import './styles/app-layout.css';
 import './styles/visual-variant.css';
 
 type Session = { user: User | null };
+
+const Dashboard = lazy(async () => ({ default: (await import('./dashboard')).Dashboard }));
+const ResetPassword = lazy(async () => ({ default: (await import('./account-auth')).ResetPassword }));
+const TwoFactor = lazy(async () => ({ default: (await import('./account-auth')).TwoFactor }));
+
+function RouteLoading({ label = 'Cargando…' }: { label?: string }) {
+  return <main className="standalone-state"><Brand /><Loading label={label} /></main>;
+}
 
 function useLocation() {
   const [location, setLocation] = useState(() => window.location.pathname + window.location.search);
@@ -125,8 +131,8 @@ function App() {
   let content;
   if (path === '/') content = <Landing data={publicData} user={user} />;
   else if (path === '/privacidad') content = <Privacy />;
-  else if (user?.mfaRequired&&(privateRoute||path==='/acceso')) content=<TwoFactor done={async()=>{if(new URLSearchParams(location.split('?')[1]).has('recuperar')) {setUser((await api<Session>('/session')).user);return true;}return onSession();}} logout={logout}/>;
-  else if (path==='/acceso'&&user&&new URLSearchParams(location.split('?')[1]).has('recuperar')) content=<ResetPassword done={onSession}/>;
+  else if (user?.mfaRequired&&(privateRoute||path==='/acceso')) content=<Suspense fallback={<RouteLoading label="Cargando verificación…" />}><TwoFactor done={async()=>{if(new URLSearchParams(location.split('?')[1]).has('recuperar')) {setUser((await api<Session>('/session')).user);return true;}return onSession();}} logout={logout}/></Suspense>;
+  else if (path==='/acceso'&&user&&new URLSearchParams(location.split('?')[1]).has('recuperar')) content=<Suspense fallback={<RouteLoading label="Cargando recuperación…" />}><ResetPassword done={onSession}/></Suspense>;
   else if (path === '/acceso') {
     const confirmation = new URLSearchParams(location.split('?')[1]).get('confirmacion');
     const confirmationMessage = confirmation === 'centro'
@@ -140,7 +146,7 @@ function App() {
   }
   else if (privateRoute) {
     if (!ready) content = <main className="standalone-state"><Brand /><Loading label="Abriendo tu panel…" /></main>;
-    else if (user) content = <Dashboard key={user.id} user={user} location={location} onLogout={logout} onSessionExpired={expire} online={online} />;
+    else if (user) content = <Suspense fallback={<RouteLoading label="Abriendo tu panel…" />}><Dashboard key={user.id} user={user} location={location} onLogout={logout} onSessionExpired={expire} online={online} /></Suspense>;
     else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Tu panel</WaveTitle><Feedback text={online ? 'Accede a tu cuenta para continuar.' : 'Conéctate a internet para acceder a tu panel.'} /></main>;
   } else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Página no disponible</WaveTitle><a className="button button--primary" href="/">Volver al inicio</a></main>;
 

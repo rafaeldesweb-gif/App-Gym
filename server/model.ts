@@ -26,6 +26,7 @@ export type Ingredient = {name:string; amount:number; unit:string; fdcId?:number
 export type Recipe = {id:string; siteId:string; title:string; description:string; servings:number; prep:number; cook:number; kcal:number; protein:number; carbs:number; fat:number; image:string; allergens:string[]; ingredients:Ingredient[]; steps:string[]; stepsMedia?:string[]; utensils?:string[]; substitutions?:string[]; routineIds?:string[]; source?:string};
 export type Meal = {id:string; userId:string; day:string; label:string; time:string; recipeId:string};
 export type Notice = {id:string; userId:string; title:string; body:string; at:string; read:boolean; key:string; bookingId?:string};
+export type Message = {id:string; siteId:string; senderId:string; recipientId:string; kind:'text'|'image'|'audio'; text:string; at:string; read:boolean; objectPath?:string; contentType?:string; fileName?:string};
 export type Story = {id:string; userId:string; siteId:string; caption:string; at:string; expiresAt:string; kind:'image'|'video'; objectPath:string; contentType:string; hidden:boolean; deleted:boolean};
 export type Plan = {id:string; siteId:string; name:string; amount:number; currency:string; interval:'month'|'year'|'once'; stripePrice?:string; published:boolean; validFrom?:string; validUntil?:string};
 export type Membership = {userId:string; siteId:string; status:string; planId:string; renewal:string|null; providerId?:string};
@@ -43,7 +44,7 @@ export type State = {
   sessions:TrainingSession[]; progress:Progress[]; preferences:Record<string,Preferences>;
   consent:{userId:string; allowed:boolean; version:string; at:string}[];
   recipes:Recipe[]; recipePreferences:Record<string,{saved:boolean; rating:number}>;
-  meals:Meal[]; notices:Notice[]; stories:Story[]; reports:StoryReport[];
+  meals:Meal[]; notices:Notice[]; messages:Message[]; stories:Story[]; reports:StoryReport[];
   plans:Plan[]; memberships:Membership[]; payments:Payment[]; invoices:Invoice[];
   audit:Audit[]; appActivity:AppActivity[]; jobs:Job[]; stripeEvents:Record<string,{type:string;at:string;created?:string;processed?:string}>;
   stripeCustomers:{userId:string; siteId:string; id:string}[];
@@ -127,7 +128,7 @@ export function seedState(demo:boolean):State {
   const state:State = {
     demo, sites:[], users:[], staffSchedules:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
     fitness:seedFitnessState(), fitnessAssignments:[],
-    preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],stories:[],reports:[],
+    preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],messages:[],stories:[],reports:[],
     plans:[],memberships:[],payments:[],invoices:[],audit:[],appActivity:[],jobs:[],stripeEvents:{},stripeCustomers:[],
     privacy:[],webPush:[],blackouts:[],
   };

@@ -205,6 +205,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
       payments:payments.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,currency,status,at,receipt})=>({id,amount,currency,status,at,receipt})),
       invoices:invoices.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,paid,currency,status,at,receipt})=>({id,amount,paid,currency,status,at,receipt})),
       progress:definitions.progress?state.progress.filter(owns):[],sessions:state.sessions.filter(owns).sort((a,b)=>b.at.localeCompare(a.at)).map(sessionView),
+      messagesUnread:state.messages.filter(message=>message.siteId===siteId&&message.recipientId===user.id&&!message.read).length,
       members:(staff?members:isTrainer?members.filter(entry=>state.assignments.some(link=>link.siteId===siteId&&link.trainerId===user.id&&link.memberId===entry.id)):[]).map(entry=>({id:entry.id,name:entry.name,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})),
       users:user.role==='Superadmin'?state.users.filter(inScope).map(entry=>({id:entry.id,name:entry.name,role:entry.role,enabled:entry.enabled,...(entry.avatarPath?{avatarUrl:avatarUrl(entry.id)}:{})})):[],
       reports:user.role==='Superadmin'?state.reports.filter(report=>storyScope.some(story=>story.id===report.storyId)).map(({id,storyId,reason,status,createdAt,updatedAt})=>({id,storyId,reason,status,createdAt,updatedAt})):[],

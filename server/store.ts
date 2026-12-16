@@ -39,6 +39,7 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   // Se normaliza al leer para que sigan siendo compatibles sin perder datos.
   if (!Array.isArray(state.staffSchedules)) state.staffSchedules = [];
   if (!Array.isArray(state.appActivity)) state.appActivity = [];
+  if (!Array.isArray(state.messages)) state.messages = [];
   if (!state.fitness?.library) state.fitness = seedFitnessState();
   if (!Array.isArray(state.fitnessAssignments)) state.fitnessAssignments = [];
   for (const site of state.sites) ensureEditorialBaseCards(site);

@@ -22,7 +22,7 @@ const entries={
   inicio:{name:'Inicio',icon:Home},
   reservas:{name:'Reservas',icon:CalendarDays},
   agenda:{name:'Agenda',icon:CalendarDays},
-  rutina:{name:'Rutina',icon:Dumbbell},
+  rutina:{name:'Mis Rutinas',icon:Dumbbell},
   rutinas:{name:'Rutinas',icon:Dumbbell},
   nutricion:{name:'Nutrición',icon:Utensils},
   progreso:{name:'Progreso',icon:Activity},
@@ -37,6 +37,11 @@ const entries={
   'biblioteca-nutricion':{name:'Nutrición Fitness',icon:Utensils},
 };
 type Section=keyof typeof entries;
+function entryName(key:Section,role:Role) {
+  if(role==='Usuario'&&key==='nutricion') return 'Mi Nutrición';
+  if(role==='Usuario'&&key==='progreso') return 'Mis Progresos';
+  return entries[key].name;
+}
 const links:Record<Role,Section[]>={
   Usuario:['inicio','reservas','rutina','biblioteca','biblioteca-nutricion','nutricion','progreso','cuotas','avisos','qr','ajustes'],
   Entrenador:['inicio','agenda','biblioteca','biblioteca-nutricion','rutinas','socios','avisos','ajustes'],
@@ -66,7 +71,7 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
   const [sidebarCollapsed,setSidebarCollapsed]=useState(true);
   const [loggingOut,setLoggingOut]=useState(false);
   const dashboardMainRef=useRef<HTMLDivElement>(null);
-  const unread=data?.notices.filter(notice=>!notice.read).length??0;
+  const unread=(data?.notices.filter(notice=>!notice.read).length??0)+(data?.messagesUnread??0);
   const hasUnreadNotices=Boolean(data?.notices.some(notice=>!notice.read));
   const appointmentAlert=(user.role==='Usuario'||user.role==='Entrenador')&&Boolean(data?.notices.some(notice=>!notice.read&&notice.bookingId));
   const updateAvatar=useCallback((url?:string)=>{
@@ -103,9 +108,9 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
     const Icon=entries[key].icon;
     const href=key==='inicio'?'/app':`/app/${key}`;
     const alert=key==='avisos'&&unread>0;
-    return <a key={key} className={alert?'nav-link--alert':undefined} href={href} aria-current={section===key?'page':undefined} onClick={()=>{setExpanded(false);setMoreExpanded(false);}}><Icon className={alert?'nav-icon--alert':undefined} size={20} aria-hidden="true"/><span>{entries[key].name}</span>{alert&&<b className="nav-alert-count" aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
+    return <a key={key} className={alert?'nav-link--alert':undefined} href={href} aria-current={section===key?'page':undefined} onClick={()=>{setExpanded(false);setMoreExpanded(false);}}><Icon className={alert?'nav-icon--alert':undefined} size={20} aria-hidden="true"/><span>{entryName(key,user.role)}</span>{alert&&<b className="nav-alert-count" aria-label={`${unread} sin leer`}>{unread}</b>}</a>;
   });
-  const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entries[section].name;
+  const title=section==='inicio'?(`Hola, ${user.name.split(' ')[0]}.`):entryName(section,user.role);
   const quick=quickLinks[user.role];
   const moreLinks=links[user.role].filter(key=>!quick.includes(key));
   const expandSidebar=()=>{if(window.matchMedia('(min-width: 721px)').matches) setSidebarCollapsed(false);};
@@ -239,15 +244,32 @@ function Billing({data,user,location,refresh}:{data:DashboardData;user:User;loca
   </div>;
 }
 
+type RoleDirectoryEntry={id:string;name:string;avatarUrl?:string};
+
+function RoleDirectoryDropdown({id,title,items,open,onToggle,empty}:{id:string;title:string;items:RoleDirectoryEntry[];open:boolean;onToggle:()=>void;empty:string}) {
+  return <Panel title={title} action={items.length>0&&<button type="button" className={`icon-button assigned-members-toggle${open?' assigned-members-toggle--open':''}`} aria-label={open?`Ocultar ${title.toLowerCase()}`:`Mostrar ${title.toLowerCase()}`} aria-expanded={open} aria-controls={id} onClick={onToggle}><ChevronDown size={22} aria-hidden="true"/></button>}>
+    {items.length?<div id={id} hidden={!open}><ul className="data-list">{items.map(item=><li key={item.id}><div className="list-main"><UserAvatar name={item.name} url={item.avatarUrl} /><strong>{item.name}</strong></div></li>)}</ul></div>:<Empty>{empty}</Empty>}
+  </Panel>;
+}
+
 function Members({data,user,refresh}:{data:DashboardData;user:User;refresh:Refresh}) {
   const {busy,error,message,run}=useAction(refresh);
   const staff=user.role==='Administrativo'||user.role==='Superadmin';
+  const collapsibleMembers=user.role==='Usuario'||user.role==='Entrenador'||user.role==='Administrativo'||user.role==='Superadmin';
+  const [membersOpen,setMembersOpen]=useState(false);
+  const [trainersOpen,setTrainersOpen]=useState(false);
+  const [administratorsOpen,setAdministratorsOpen]=useState(false);
+  const orderedMembers=[...data.members].sort((a,b)=>a.name.localeCompare(b.name,'es',{sensitivity:'base'})||a.id.localeCompare(b.id));
+  const orderedTrainers=[...data.trainers].sort((a,b)=>a.name.localeCompare(b.name,'es',{sensitivity:'base'})||a.id.localeCompare(b.id));
+  const orderedAdministrators=(data.users??[]).filter(item=>item.role==='Administrativo'&&item.enabled).sort((a,b)=>a.name.localeCompare(b.name,'es',{sensitivity:'base'})||a.id.localeCompare(b.id));
   function assign(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values=Object.fromEntries(new FormData(event.currentTarget));
     void run('assign',()=>write('/assignments',values),'Asignación guardada.');
   }
-  return <div className="page-stack"><Panel title={staff?'Socios activos de la sede':'Mis socios asignados'}>{data.members.length?<ul className="data-list">{data.members.map(member=><li key={member.id}><div className="list-main"><UserAvatar name={member.name} url={member.avatarUrl} /><strong>{member.name}</strong></div></li>)}</ul>:<Empty>No hay socios para mostrar.</Empty>}</Panel>
+  return <div className="page-stack"><Panel title={staff?'Socios activos de la sede':'Mis socios asignados'} action={collapsibleMembers&&data.members.length>0&&<button type="button" className={`icon-button assigned-members-toggle${membersOpen?' assigned-members-toggle--open':''}`} aria-label={membersOpen?'Ocultar socios asignados':'Mostrar socios asignados'} aria-expanded={membersOpen} aria-controls="assigned-members-list" onClick={()=>setMembersOpen(open=>!open)}><ChevronDown size={22} aria-hidden="true"/></button>}>{data.members.length?(collapsibleMembers?<div id="assigned-members-list" hidden={!membersOpen}><ul className="data-list">{orderedMembers.map(member=><li key={member.id}><div className="list-main"><UserAvatar name={member.name} url={member.avatarUrl} /><strong>{member.name}</strong></div></li>)}</ul></div>:<ul className="data-list">{orderedMembers.map(member=><li key={member.id}><div className="list-main"><UserAvatar name={member.name} url={member.avatarUrl} /><strong>{member.name}</strong></div></li>)}</ul>):<Empty>No hay socios para mostrar.</Empty>}</Panel>
+    {user.role==='Superadmin'&&<RoleDirectoryDropdown id="superadmin-trainers-list" title="Entrenadores" items={orderedTrainers} open={trainersOpen} onToggle={()=>setTrainersOpen(open=>!open)} empty="No hay entrenadores para mostrar."/>}
+    {user.role==='Superadmin'&&<RoleDirectoryDropdown id="superadmin-administrators-list" title="Administrativos" items={orderedAdministrators} open={administratorsOpen} onToggle={()=>setAdministratorsOpen(open=>!open)} empty="No hay administrativos para mostrar."/>}
     {staff&&data.trainers.length>0&&data.members.length>0&&<Panel title="Vincular socio y entrenador"><form className="form" onSubmit={assign}><label>Socio<StyledSelect name="memberId">{data.members.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</StyledSelect></label><label>Entrenador<StyledSelect name="trainerId">{data.trainers.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</StyledSelect></label><Feedback text={message}/><Feedback text={error} error/><button className="button button--primary" disabled={!!busy}>Guardar asignación</button></form></Panel>}</div>;
 }
 
@@ -336,7 +358,7 @@ function Account({user,avatarUrl,onAvatarChange,onLogout}:{user:User;avatarUrl?:
       </section>
     </div></Panel>
     <Panel title="Avisos y datos de progreso" className="preferences-panel">{flags?<form className="form preferences-form" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);const next={meals:form.has('meals'),email:form.has('email'),push:form.has('push'),progress:form.has('progress')};void run('preferences',async()=>{if(!flags.push&&next.push){const {publicKey}=await api<{publicKey:string|null}>('/push/key');if(!publicKey) throw new Error('Las notificaciones push aún no están disponibles.');}setFlags(await write<Preferences>('/preferences',next,'PATCH'));if(!flags.push&&next.push){try {await push();}catch(issue){setFlags(await write<Preferences>('/preferences',{push:false},'PATCH'));throw issue;}}},'Preferencias guardadas.');}}>
-      {([['meals','Recibir avisos de comidas'],['email','Recibir avisos por correo'],['push','Activar notificaciones push'],['progress','Consiento el registro de peso, cintura y altura para consultar mi progreso. Puedo retirar este consentimiento y borrar las mediciones.']] as const).filter(([key])=>key!=='progress'||user.role==='Usuario').map(([key,label])=><label key={`${key}:${flags[key]}`} className="check"><input className="preference-radio" type="checkbox" name={key} defaultChecked={flags[key]}/>{label}</label>)}
+      {([['meals','Permitir recibir avisos de Nutrición'],['email','Permitir recibir avisos de Fitness'],['progress','Consiento el registro de peso, cintura y altura para consultar mi progreso. Puedo retirar este consentimiento y borrar las mediciones.']] as const).filter(([key])=>key!=='progress'||(['Usuario','Administrativo','Entrenador'] as Role[]).includes(user.role)).map(([key,label])=><label key={`${key}:${flags[key]}`} className="check"><input className="preference-radio" type="checkbox" name={key} defaultChecked={flags[key]}/>{label}</label>)}
       <button className="button button--primary" disabled={!!busy}>Guardar preferencias</button></form>:<Loading/>}</Panel>
   </div>;
 }

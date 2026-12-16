@@ -77,6 +77,58 @@ test('acepta el origen que coincide con el host público de la petición',async 
   assert.equal(response.status,200);
 });
 
+test('mensajería privada admite texto, imagen y audio entre roles autorizados',async t=>{
+  const {request,login}=await serverFixture(t);
+  const admin=await login('Administrativo');
+  const trainer=await login('Entrenador');
+  const user=await login('Usuario');
+  const superadmin=await login('Superadmin');
+  const adminContacts=await (await request('/messages/contacts','GET',null,admin)).json();
+  assert.ok(adminContacts.contacts.some((contact:{id:string})=>contact.id===demoIds.Usuario));
+  assert.ok(adminContacts.contacts.some((contact:{id:string})=>contact.id===demoIds.Entrenador));
+  assert.deepEqual(adminContacts.contacts.slice(0,2).map((contact:{role:string})=>contact.role),['Superadmin','Entrenador']);
+  assert.ok(adminContacts.contacts.findIndex((contact:{role:string})=>contact.role==='Usuario')>0);
+  const broadcast=await request('/messages','POST',{recipientIds:[demoIds.Usuario,'140c5c6e-0673-4f5c-bf4b-6920d3a8b506'],text:'Aviso para los usuarios.'},admin);
+  assert.equal(broadcast.status,201);
+  assert.equal((await broadcast.json()).messages.length,2);
+  const superContacts=await (await request('/messages/contacts','GET',null,superadmin)).json();
+  const allRoles=await request('/messages','POST',{recipientIds:superContacts.contacts.map((contact:{id:string})=>contact.id),text:'Aviso para todos los roles.'},superadmin);
+  assert.equal(allRoles.status,201);
+  assert.equal((await allRoles.json()).messages.length,superContacts.contacts.length);
+  assert.equal((await request('/messages','POST',{recipientId:demoIds.Usuario,text:'Te escribo desde administración.'},admin)).status,201);
+  for (const [recipientId,recipientSession] of [[demoIds.Administrativo,admin],[demoIds.Entrenador,trainer],[demoIds.Superadmin,superadmin]] as const) {
+    assert.equal((await request('/messages','POST',{recipientId,text:`Respuesta del usuario para ${recipientId}.`},user)).status,201);
+    const recipientContacts=await (await request('/messages/contacts','GET',null,recipientSession)).json();
+    assert.equal(recipientContacts.contacts.find((contact:{id:string})=>contact.id===demoIds.Usuario).unread,1);
+    assert.ok((await (await request('/dashboard','GET',null,recipientSession)).json()).messagesUnread>=1);
+  }
+  const unreadContacts=await (await request('/messages/contacts','GET',null,user)).json();
+  assert.equal(unreadContacts.contacts.find((contact:{id:string})=>contact.id===demoIds.Administrativo).unread,2);
+  assert.equal((await (await request('/dashboard','GET',null,user)).json()).messagesUnread,3);
+  const conversation=await (await request(`/messages?with=${demoIds.Administrativo}`,'GET',null,user)).json();
+  assert.ok(conversation.messages.some((message:{text:string})=>message.text==='Te escribo desde administración.'));
+  assert.equal((await (await request('/dashboard','GET',null,user)).json()).messagesUnread,1);
+  const imageForm=new FormData();
+  imageForm.set('recipientId',demoIds.Usuario);
+  imageForm.set('media',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'entrenamiento.webp');
+  const imageResponse=await request('/messages/media','POST',imageForm,trainer);
+  assert.equal(imageResponse.status,201);
+  const imageMessage=await imageResponse.json();
+  assert.equal(imageMessage.kind,'image');
+  assert.equal((await request(imageMessage.mediaUrl.replace('/api/v1',''),'GET',null,user)).status,200);
+  const audioForm=new FormData();
+  audioForm.set('recipientId',demoIds.Usuario);
+  audioForm.set('media',new Blob([Buffer.concat([Buffer.from('OggS'),Buffer.from('audio')])],{type:'audio/ogg'}),'nota.ogg');
+  const audioResponse=await request('/messages/media','POST',audioForm,superadmin);
+  assert.equal(audioResponse.status,201);
+  const audioMessage=await audioResponse.json();
+  assert.equal(audioMessage.kind,'audio');
+  const audioDownload=await request(audioMessage.mediaUrl.replace('/api/v1',''),'GET',null,user);
+  assert.equal(audioDownload.status,200);
+  assert.match(audioDownload.headers.get('content-type')??'',/^audio\/ogg/);
+  assert.equal((await request('/messages','POST',{recipientId:demoIds.Usuario,text:'No permitido'},user)).status,403);
+});
+
 test('reserva atómica, agenda, controles de cuenta, CSRF y hora de verano',async t=>{
   const {request,login,store}=await serverFixture(t);
   const socio=await login('Usuario');

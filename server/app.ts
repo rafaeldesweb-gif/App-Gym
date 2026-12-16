@@ -17,6 +17,7 @@ import {domainRoutes} from './domain.ts';
 import {ApiError} from './http.ts';
 import {drainJobs,pushRoutes} from './jobs.ts';
 import {mediaService} from './media.ts';
+import {messagingRoutes} from './messaging.ts';
 import type {Store} from './store.ts';
 import {fitnessRoutes} from './fitness-library.ts';
 
@@ -77,7 +78,7 @@ export function createApp(config:Config,store:Store,stripe?:Stripe) {
     const state=await store.read();
     res.json({status:'ok',setup:state.sites.length>0,demo:config.demo});
   });
-  app.use('/api/v1',auth.router,domainRoutes(store,auth,media.sign),media.router,billing.router,pushRoutes(config,store,auth),catalogRoutes(config,auth),fitnessRoutes(config,store,auth));
+  app.use('/api/v1',auth.router,domainRoutes(store,auth,media.sign),messagingRoutes(config,store,auth),media.router,billing.router,pushRoutes(config,store,auth),catalogRoutes(config,auth),fitnessRoutes(config,store,auth));
   app.use('/api',(_req,res)=>{res.status(404).json({message:'Ruta no disponible'});});
   app.get('/robots.txt',(_req,res)=>{
     res.type('text').send(config.indexPublic?`User-agent: *\nDisallow: /api/\nSitemap: ${config.origin}/sitemap.xml\n`:'User-agent: *\nDisallow: /\n');
@@ -91,6 +92,7 @@ export function createApp(config:Config,store:Store,stripe?:Stripe) {
     const relative=file.slice(dist.length).replaceAll('\\','/');
     if(!config.indexPublic) res.setHeader('X-Robots-Tag','noindex, nofollow');
     if(relative.startsWith('/assets/')) res.setHeader('Cache-Control','public, max-age=31536000, immutable');
+    else if(relative.startsWith('/media/')||relative.startsWith('/icons/')) res.setHeader('Cache-Control','public, max-age=86400, stale-while-revalidate=604800');
     else if(relative==='/sw.js'||relative.includes('manifest')) res.setHeader('Cache-Control','no-cache');
   }}));
   app.get('/{*path}',async(req,res)=>{
@@ -108,6 +110,8 @@ export function createApp(config:Config,store:Store,stripe?:Stripe) {
     if(publiclyIndexed) html=html.replace('</head>',`  <link rel="canonical" href="${htmlText(config.origin+req.path)}" />\n  </head>`);
     if(req.path==='/') {
       const site=(await store.read()).sites[0];
+      const hero=site?.editorial?.hero;
+      if(hero) html=html.replace(/(<link id="hero-preload"[^>]+href=")[^"]+("[^>]*>)/,`$1${htmlText(hero)}$2`);
       if(site) html=html.replace(/<noscript>.*?<\/noscript>/,()=>`<noscript><main><h1>${htmlText(site.name)}</h1><p>${htmlText(site.address)}</p><p>${htmlText(site.openingHours)}</p><a href="/acceso">Mi cuenta</a> · <a href="/privacidad">Privacidad</a></main></noscript>`);
     }
     res.status(available?200:404).type('html').send(html);

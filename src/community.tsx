@@ -1,15 +1,15 @@
-import { Bell, Camera, Check, ChevronLeft, ChevronRight, CircleAlert, CirclePlay, Flag, Image, Plus, Trash2, X } from 'lucide-react';
+import { Bell, Camera, Check, ChevronLeft, ChevronRight, CircleAlert, CirclePlay, Flag, Image, MessageCircle, Mic, Paperclip, Pause, Play, Plus, Send, Square, Trash2, X } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { ApiError, api, formatDate, messageOf, write } from './api';
 import { BookingSummary, PendingBookingActions } from './bookings';
-import type { DashboardData, Story, User } from './types';
-import { Empty, Feedback, Loading, Panel } from './ui';
+import type { DashboardData, MessageContact, MessageItem, Story, User } from './types';
+import { Empty, Feedback, Loading, Panel, UserAvatar } from './ui';
 
 export function Notices({ data, user, refresh }: { data: DashboardData; user: User; refresh: Refresh }) {
   const { busy, error, message, run } = useAction(refresh);
   const hasUnread=data.notices.some(notice=>!notice.read);
-  return <Panel title="Bandeja de avisos" action={<span className={`notice-card-icon${hasUnread?' notice-card-icon--appointment':''}`}><Bell size={22} aria-hidden="true" />{hasUnread&&<span className="sr-only">Aviso pendiente</span>}</span>}>
+  return <div className="page-stack"><Panel title="Bandeja de avisos" action={<span className={`notice-card-icon${hasUnread?' notice-card-icon--appointment':''}`}><Bell size={22} aria-hidden="true" />{hasUnread&&<span className="sr-only">Aviso pendiente</span>}</span>}>
     <Feedback text={message} /><Feedback text={error} error />
     {data.notices.length ? <ul className="data-list notice-list">{data.notices.map(notice => {
       const booking=notice.bookingId?data.bookings.find(item=>item.id===notice.bookingId):undefined;
@@ -26,6 +26,231 @@ export function Notices({ data, user, refresh }: { data: DashboardData; user: Us
         {notice.read ? <span className="pill pill--neutral">Leído</span> : <button className="button button--outline button--small" type="button" disabled={!!busy} onClick={() => void run(notice.id, () => write(`/notices/${notice.id}/read`), 'Aviso marcado como leído.')}><Check size={17} aria-hidden="true" />Marcar como leído</button>}
       </li>;
     })}</ul> : <Empty>Tu bandeja está vacía.</Empty>}
+  </Panel><Messages user={user} timezone={data.site.timezone} refresh={refresh} />
+  </div>;
+}
+
+const maxRecordingMs = 120_000;
+const waveformHeights = [32,48,68,42,76,58,88,52,72,94,64,82,44,70,98,58,76,46,84,62,92,50,73,39,67,86,54,78,47,63,90,56];
+
+function recordingTime(milliseconds: number) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`;
+}
+
+function Messages({ user, timezone, refresh }: { user: User; timezone: string; refresh: Refresh }) {
+  const { busy, error, message, run } = useAction();
+  const [contacts, setContacts] = useState<MessageContact[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
+  const [conversation, setConversation] = useState<MessageItem[]>([]);
+  const [draft, setDraft] = useState('');
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recordingPaused, setRecordingPaused] = useState(false);
+  const [recordingElapsed, setRecordingElapsed] = useState(0);
+  const [loadingContacts, setLoadingContacts] = useState(true);
+  const [loadingConversation, setLoadingConversation] = useState(false);
+  const [localError, setLocalError] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const recordingStopResolve = useRef<((file: File | null) => void) | null>(null);
+  const recordingStartedAt = useRef(0);
+  const recordingPausedAt = useRef(0);
+
+  const loadContacts = useCallback(async () => {
+    const result = await api<{ contacts: MessageContact[] }>('/messages/contacts');
+    setContacts(result.contacts);
+    setSelectedId(current => current && result.contacts.some(contact => contact.id === current) ? current : result.contacts[0]?.id ?? '');
+  }, []);
+
+  const loadConversation = useCallback(async (contactId: string) => {
+    if (!contactId) { setConversation([]); return; }
+    setLoadingConversation(true);
+    try {
+      const result = await api<{ messages: MessageItem[] }>(`/messages?with=${encodeURIComponent(contactId)}`);
+      setConversation(result.messages);
+      await loadContacts();
+      await refresh();
+    } finally { setLoadingConversation(false); }
+  }, [loadContacts, refresh]);
+
+  useEffect(() => {
+    void loadContacts().catch(issue => setLocalError(messageOf(issue))).finally(() => setLoadingContacts(false));
+  }, [loadContacts]);
+
+  useEffect(() => {
+    if (selectedRecipients.length) { setConversation([]); return; }
+    void loadConversation(selectedId).catch(issue => setLocalError(messageOf(issue)));
+  }, [loadConversation, selectedId, selectedRecipients.length]);
+
+  useEffect(() => () => {
+    recorder.current?.stop();
+    stream.current?.getTracks().forEach(track => track.stop());
+  }, []);
+
+  useEffect(() => {
+    if (!recording) return undefined;
+    const timer = window.setInterval(() => {
+      if (recordingPaused) return;
+      const elapsed = Math.min(maxRecordingMs, Date.now() - recordingStartedAt.current);
+      setRecordingElapsed(elapsed);
+      if (elapsed >= maxRecordingMs && recorder.current?.state === 'recording') recorder.current.stop();
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [recording, recordingPaused]);
+
+  const selected = contacts.find(contact => contact.id === selectedId);
+  const staffContacts = contacts.filter(contact => contact.role !== 'Usuario');
+  const userContacts = contacts.filter(contact => contact.role === 'Usuario');
+  const selectedRecipientContacts = contacts.filter(contact => selectedRecipients.includes(contact.id));
+  const broadcast = user.role !== 'Usuario' && selectedRecipients.length > 0;
+
+  function contactButton(contact: MessageContact) {
+    const canSelectForBroadcast=user.role!=='Usuario'&&user.role!=='Superadmin'&&contact.role==='Usuario';
+    const recipientSelected=broadcast&&selectedRecipients.includes(contact.id);
+    const selectedForConversation=!broadcast&&contact.id===selectedId;
+    return <button key={contact.id} type="button" className={`messages-contact${recipientSelected||selectedForConversation ? ' messages-contact--selected' : ''}${recipientSelected ? ' messages-contact--recipient' : ''}`} aria-pressed={recipientSelected||selectedForConversation} onClick={() => {
+      if (canSelectForBroadcast) {
+        setSelectedRecipients(current=>current.includes(contact.id)?current.filter(id=>id!==contact.id):[...current,contact.id]);
+      } else {
+        setSelectedRecipients([]);
+        setSelectedId(contact.id);
+      }
+    }}><UserAvatar name={contact.name} url={contact.avatarUrl} /><span><strong>{contact.name}</strong>{contact.role!=='Usuario'&&<small>{contact.role}</small>}</span>{contact.unread > 0 && <b className="messages-unread" aria-label={`${contact.unread} mensajes sin leer`}>{contact.unread}</b>}{recipientSelected&&<X size={14} aria-hidden="true" />}</button>;
+  }
+
+  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/') && !file.type.startsWith('audio/')) {
+      setLocalError('Selecciona una imagen o un audio.');
+      return;
+    }
+    setLocalError('');
+    setAttachment(file);
+  }
+
+  function stopRecordingAndGetFile() {
+    const current = recorder.current;
+    if (!current) return Promise.resolve(attachment);
+    return new Promise<File | null>(resolve => {
+      recordingStopResolve.current = resolve;
+      if (current.state === 'inactive') {
+        recordingStopResolve.current = null;
+        resolve(attachment);
+      } else current.stop();
+    });
+  }
+
+  async function toggleRecording() {
+    if (recorder.current) { await stopRecordingAndGetFile(); return; }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('La grabación de audio no está disponible en este dispositivo.');
+      const source = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = ['audio/ogg;codecs=opus','audio/ogg','audio/webm;codecs=opus','audio/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
+      const current = new MediaRecorder(source, mimeType ? { mimeType } : undefined);
+      const chunks: BlobPart[] = [];
+      current.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      current.onstop = () => {
+        const type = (current.mimeType || mimeType || 'audio/ogg').split(';')[0];
+        const extension = type === 'audio/ogg' ? 'ogg' : 'webm';
+        const file = new File([new Blob(chunks, { type })], `grabacion-${Date.now()}.${extension}`, { type });
+        setAttachment(file);
+        source.getTracks().forEach(track => track.stop());
+        stream.current = null;
+        recorder.current = null;
+        setRecording(false);
+        setRecordingPaused(false);
+        recordingPausedAt.current = 0;
+        recordingStopResolve.current?.(file);
+        recordingStopResolve.current = null;
+      };
+      current.start();
+      stream.current = source;
+      recorder.current = current;
+      recordingStartedAt.current = Date.now();
+      recordingPausedAt.current = 0;
+      setRecordingElapsed(0);
+      setRecordingPaused(false);
+      setRecording(true);
+      setLocalError('');
+    } catch (issue) { setLocalError(messageOf(issue)); }
+  }
+
+  function toggleRecordingPause() {
+    const current = recorder.current;
+    if (!current) return;
+    if (current.state === 'recording') {
+      current.pause();
+      recordingPausedAt.current = Date.now();
+      setRecordingPaused(true);
+    } else if (current.state === 'paused') {
+      current.resume();
+      recordingStartedAt.current += Date.now() - recordingPausedAt.current;
+      recordingPausedAt.current = 0;
+      setRecordingPaused(false);
+    }
+  }
+
+  function cancelRecording() {
+    const current = recorder.current;
+    if (current) {
+      current.onstop = null;
+      if (current.state !== 'inactive') current.stop();
+    }
+    stream.current?.getTracks().forEach(track => track.stop());
+    recorder.current = null;
+    stream.current = null;
+    recordingStopResolve.current?.(null);
+    recordingStopResolve.current = null;
+    recordingPausedAt.current = 0;
+    setRecording(false);
+    setRecordingPaused(false);
+    setRecordingElapsed(0);
+    setAttachment(null);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const file = recorder.current ? await stopRecordingAndGetFile() : attachment;
+    const recipientIds=broadcast?selectedRecipients:selectedId?[selectedId]:[];
+    if (!recipientIds.length || (!file && !draft.trim())) return;
+    const textValue = draft.trim();
+    const ok = await run('send', async () => {
+      if (file) {
+        const body = new FormData();
+        if (broadcast) body.set('recipientIds', JSON.stringify(recipientIds)); else body.set('recipientId', recipientIds[0]);
+        body.set('caption', textValue);
+        body.set('media', file);
+        await api('/messages/media', { method: 'POST', body });
+      } else await write('/messages', broadcast ? { recipientIds, text: textValue } : { recipientId: recipientIds[0], text: textValue });
+      setDraft('');
+      setAttachment(null);
+      setSelectedRecipients([]);
+      if (fileInput.current) fileInput.current.value = '';
+      await loadConversation(selectedId);
+      await loadContacts();
+    }, 'Mensaje enviado.');
+    if (!ok) return;
+  }
+
+  return <Panel title="Mensajes" action={<MessageCircle size={22} aria-hidden="true" />}>
+    <p className="muted messages-help">Envía texto, imágenes o audios a los contactos autorizados de tu sede. Las conversaciones se conservan y no se pueden borrar.</p>
+    <Feedback text={localError} error /><Feedback text={error} error /><Feedback text={message} />
+    {loadingContacts ? <Loading label="Cargando contactos…" /> : !contacts.length ? <Empty>No hay contactos autorizados para iniciar una conversación.</Empty> : <div className="messages-layout">
+      <aside className="messages-contacts" aria-label="Contactos de mensajes">
+        <div className="messages-contacts-heading"><h3>Contactos</h3>{user.role==='Superadmin'&&<button type="button" className="messages-select-all" onClick={() => setSelectedRecipients(current=>current.length===contacts.length?[]:contacts.map(contact=>contact.id))}>{selectedRecipients.length===contacts.length?'Quitar todos':'Seleccionar todos'}</button>}</div>
+        <div className="messages-contact-list"><div className="messages-contact-group messages-contact-group--staff"><h4>Roles de la sede</h4>{staffContacts.map(contactButton)}</div>{userContacts.length > 0 && <div className="messages-contact-group messages-contact-group--users"><h4>Usuarios</h4>{userContacts.map(contactButton)}</div>}</div>
+      </aside>
+      <section className="messages-conversation" aria-label={broadcast ? `Nuevo mensaje para ${selectedRecipients.length} destinatarios` : selected ? `Conversación con ${selected.name}` : 'Conversación'}>
+        {(selected||broadcast) ? <>{broadcast && <div className="messages-selected-recipients" aria-label="Destinatarios seleccionados"><strong>Para:</strong><div className="messages-recipient-chips">{selectedRecipientContacts.map(contact=><button key={contact.id} type="button" className="messages-recipient-chip" aria-label={`Quitar a ${contact.name}`} onClick={() => setSelectedRecipients(current=>current.filter(id=>id!==contact.id))}><UserAvatar name={contact.name} url={contact.avatarUrl} /><span>{contact.name}</span><X size={14} aria-hidden="true" /></button>)}</div></div>}{broadcast ? <header className="messages-conversation-heading messages-broadcast-heading"><MessageCircle size={22} aria-hidden="true" /><div><h3>Nuevo mensaje</h3><span>{selectedRecipients.length} destinatarios seleccionados</span></div></header> : <header className="messages-conversation-heading"><UserAvatar name={selected!.name} url={selected!.avatarUrl} /><div><h3>{selected!.name}</h3><span>{selected!.role}</span></div></header>}
+          <div className="messages-thread" aria-live="polite">{broadcast ? <p className="messages-broadcast-info">El mismo mensaje se enviará a todos los destinatarios seleccionados.</p> : loadingConversation ? <Loading label="Cargando conversación…" /> : conversation.length ? conversation.map(item => <article key={item.id} className={`message-bubble${item.senderId === user.id ? ' message-bubble--mine' : ''}`}><div className="message-bubble-author">{item.senderId === user.id ? 'Tú' : item.senderName}</div>{item.kind === 'image' && item.mediaUrl && <img src={item.mediaUrl} alt={item.text || `Imagen enviada por ${item.senderName}`} />}{item.kind === 'audio' && item.mediaUrl && <audio controls preload="metadata" src={item.mediaUrl} />}{item.text && <p>{item.text}</p>}<time dateTime={item.at}>{formatDate(item.at, timezone, true)}</time></article>) : <Empty>Aún no hay mensajes. Inicia la conversación.</Empty>}</div>
+      <form className="messages-composer" onSubmit={submit}><label className="sr-only" htmlFor="message-text">Mensaje</label><textarea id="message-text" value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} rows={2} placeholder={attachment ? 'Descripción opcional del archivo' : 'Escribe un mensaje…'} />{recording && <div className="audio-recording-progress" aria-label="Progreso de la grabación"><div className="audio-recording-main"><button className="audio-recording-action" type="button" aria-label="Cancelar grabación" onClick={cancelRecording}><Trash2 size={18} aria-hidden="true" /></button><span className="audio-recording-dot" aria-hidden="true" /><time>{recordingTime(recordingElapsed)}</time><div className={`audio-waveform${recordingPaused ? ' audio-waveform--paused' : ''}`} aria-hidden="true">{waveformHeights.map((height,index)=><span key={index} style={{height:`${height}%`}} />)}</div><button className="audio-recording-action" type="button" aria-label={recordingPaused ? 'Reanudar grabación' : 'Pausar grabación'} onClick={toggleRecordingPause}>{recordingPaused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}</button><span className="audio-recording-speed" aria-label="Velocidad de grabación 1x">1x</span></div><div className="audio-recording-track" role="progressbar" aria-label="Tiempo grabado" aria-valuemin={0} aria-valuemax={maxRecordingMs / 1000} aria-valuenow={Math.floor(recordingElapsed / 1000)}><span style={{width:`${Math.min(100,recordingElapsed / maxRecordingMs * 100)}%`}} /></div></div>}<div className="messages-composer-actions"><input ref={fileInput} className="messages-file-input" type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/wav" onChange={chooseFile} /><button className="button button--outline button--small" type="button" onClick={() => fileInput.current?.click()} disabled={!!busy || recording}><Paperclip size={16} aria-hidden="true" />Adjuntar</button><button className={`button button--outline button--small${recording ? ' message-recording' : ''}`} type="button" onClick={() => void toggleRecording()} disabled={!!busy}>{recording ? <><Square size={16} aria-hidden="true" />Detener grabación</> : <><Mic size={16} aria-hidden="true" />Grabar audio</>}</button>{attachment && <span className="messages-attachment" title={attachment.name}>{attachment.name}</span>}<button className="button button--primary button--small" type="submit" disabled={!!busy || (!draft.trim() && !attachment && !recording)}><Send size={16} aria-hidden="true" />{busy ? 'Enviando…' : 'Enviar'}</button></div></form>
+        </> : <Empty>Selecciona un contacto para ver la conversación.</Empty>}
+      </section>
+    </div>}
   </Panel>;
 }
 

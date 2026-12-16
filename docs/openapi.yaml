@@ -986,6 +986,68 @@
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}]
       }
     },
+    "/messages/contacts": {
+      "get": {
+        "summary": "Contactos autorizados para mensajería",
+        "security": [{"session": []}, {"demo": []}],
+        "responses": {
+          "200": {"description": "Contactos de la sede", "content": {"application/json": {"schema": {"type": "object", "properties": {"contacts": {"type": "array", "items": {"$ref": "#/components/schemas/MessageContact"}}}, "required": ["contacts"]}}}},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"}
+        }
+      }
+    },
+    "/messages": {
+      "get": {
+        "summary": "Consultar una conversación privada",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [{"name": "with", "in": "query", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {"description": "Conversación", "content": {"application/json": {"schema": {"type": "object", "properties": {"contact": {"$ref": "#/components/schemas/MessageContact"}, "messages": {"type": "array", "items": {"$ref": "#/components/schemas/Message"}}}, "required": ["contact", "messages"]}}}},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "404": {"$ref": "#/components/responses/Status404"}
+        }
+      },
+      "post": {
+        "summary": "Enviar un mensaje de texto",
+        "security": [{"session": []}, {"demo": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"oneOf": [{"type": "object", "properties": {"recipientId": {"type": "string", "format": "uuid"}, "text": {"type": "string", "maxLength": 2000}}, "required": ["recipientId", "text"]}, {"type": "object", "properties": {"recipientIds": {"type": "array", "minItems": 2, "maxItems": 50, "items": {"type": "string", "format": "uuid"}}, "text": {"type": "string", "maxLength": 2000}}, "required": ["recipientIds", "text"]}]}}}},
+        "responses": {
+          "201": {"description": "Mensaje enviado", "content": {"application/json": {"schema": {"oneOf": [{"$ref": "#/components/schemas/Message"}, {"type": "object", "properties": {"messages": {"type": "array", "items": {"$ref": "#/components/schemas/Message"}}}, "required": ["messages"]}]}}}},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "422": {"$ref": "#/components/responses/Status422"}
+        }
+      }
+    },
+    "/messages/media": {
+      "post": {
+        "summary": "Enviar una imagen o un audio",
+        "security": [{"session": []}, {"demo": []}],
+        "requestBody": {"required": true, "content": {"multipart/form-data": {"schema": {"type": "object", "properties": {"recipientId": {"type": "string", "format": "uuid"}, "recipientIds": {"type": "string", "description": "JSON con una lista de hasta 50 UUID; solo para personal autorizado."}, "caption": {"type": "string", "maxLength": 2000}, "media": {"type": "string", "format": "binary"}}, "required": ["media"]}}}},
+        "responses": {
+          "201": {"description": "Adjunto enviado", "content": {"application/json": {"schema": {"oneOf": [{"$ref": "#/components/schemas/Message"}, {"type": "object", "properties": {"messages": {"type": "array", "items": {"$ref": "#/components/schemas/Message"}}}, "required": ["messages"]}]}}}},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "403": {"$ref": "#/components/responses/Status403"},
+          "422": {"$ref": "#/components/responses/Status422"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
+    "/messages/media/{id}": {
+      "get": {
+        "summary": "Descargar un adjunto privado de mensaje",
+        "security": [{"session": []}, {"demo": []}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {"description": "Archivo privado"},
+          "401": {"$ref": "#/components/responses/Status401"},
+          "404": {"$ref": "#/components/responses/Status404"},
+          "503": {"$ref": "#/components/responses/Status503"}
+        }
+      }
+    },
     "/preferences": {
       "get": {
         "summary": "Consultar preferencias",
@@ -1694,6 +1756,33 @@
         },
         "required": ["id", "title", "body", "at", "read"]
       },
+      "MessageContact": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string"},
+          "role": {"enum": ["Usuario", "Entrenador", "Administrativo", "Superadmin"]},
+          "avatarUrl": {"type": "string"},
+          "unread": {"type": "integer", "minimum": 0}
+        },
+        "required": ["id", "name", "role", "unread"]
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "senderId": {"type": "string", "format": "uuid"},
+          "recipientId": {"type": "string", "format": "uuid"},
+          "senderName": {"type": "string"},
+          "kind": {"enum": ["text", "image", "audio"]},
+          "text": {"type": "string"},
+          "at": {"type": "string", "format": "date-time"},
+          "read": {"type": "boolean"},
+          "mediaUrl": {"type": "string"},
+          "contentType": {"type": "string"}
+        },
+        "required": ["id", "senderId", "recipientId", "senderName", "kind", "text", "at", "read"]
+      },
       "RoutineItem": {
         "type": "object",
         "properties": {
@@ -1795,6 +1884,7 @@
           "invoices": {"type": "array", "items": {"$ref": "#/components/schemas/Payment"}},
           "progress": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
           "sessions": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "messagesUnread": {"type": "integer", "minimum": 0},
           "members": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
           "users": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
           "audit": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
@@ -1826,6 +1916,7 @@
           "invoices",
           "progress",
           "sessions",
+          "messagesUnread",
           "members",
           "users",
           "audit",
