@@ -971,21 +971,105 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 .dashboard .message-bubble-author { color: #285247; }
 .dashboard .message-bubble time { color: #4a7568; }
 .dashboard .message-bubble--mine { color: #062219; }
+.dashboard .message-status { color: #4a7568; }
+.dashboard .message-status--read { color: #24d6a5; }
 
 @media (max-width: 720px) {
+  .dashboard .messages-panel {
+    padding: .75rem;
+  }
+
+  .dashboard .messages-panel .panel-heading {
+    gap: .2rem;
+    align-items: flex-start;
+    min-height: 1.8rem;
+  }
+
+  .dashboard .messages-panel .panel-heading .wave-title {
+    font-size: 1.144rem;
+    line-height: 1.08;
+  }
+
+  .dashboard .messages-panel .panel-heading > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .dashboard .messages-panel .panel-heading > .messages-member-search {
+    flex: 0 1 calc(75% - 3.825rem);
+    max-width: calc(75% - 3.825rem);
+    align-self: flex-start;
+    margin-left: auto;
+    padding: .1rem .3rem;
+    border-radius: 6px;
+  }
+
+  .dashboard .messages-panel .panel-heading > .messages-member-search input {
+    height: 1.3rem;
+    font-size: .6rem;
+  }
+
+  .dashboard .messages-contacts {
+    padding-bottom: .3rem;
+  }
+
+  .dashboard .messages-contacts-heading {
+    gap: .25rem;
+  }
+
+  .dashboard .messages-contacts h3 {
+    font-size: .9rem;
+    line-height: 1;
+  }
+
+  .dashboard .messages-contact-list {
+    align-items: flex-start;
+    gap: .05rem;
+    margin-top: .08rem;
+  }
+
+  .dashboard .messages-contact {
+    min-width: 4.1rem;
+    width: 4.1rem;
+    min-height: 3.35rem;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .1rem;
+    padding: .2rem .15rem;
+    border-radius: 8px;
+  }
+
+  .dashboard .messages-contact .avatar {
+    width: 20px;
+    height: 20px;
+    font-size: .6rem;
+  }
+
+  .dashboard .messages-contact strong {
+    font-size: .55rem;
+    line-height: 1;
+  }
+
+  .dashboard .messages-contact small {
+    font-size: .5rem;
+    line-height: .95;
+  }
+
   .dashboard .messages-contact,
-  .dashboard .messages-contact:hover,
-  .dashboard .messages-contact--selected {
+  .dashboard .messages-contact:hover {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
   }
-  .dashboard .messages-contact--selected {
-    border-bottom-color: #24d6a5;
-    color: #edf9f0;
+  .dashboard .messages-contact--selected,
+  .dashboard .messages-contact--selected:hover {
+    color: #062219;
+    border-color: #24d6a5;
+    background: linear-gradient(135deg, #edf9f0, #c9f3dd);
+    box-shadow: 0 0 0 1px #24d6a533, 0 8px 18px #000f0038;
   }
-  .dashboard .messages-contact--selected strong { color: #edf9f0; }
-  .dashboard .messages-contact--selected small { color: #b8d7ca; }
+  .dashboard .messages-contact--selected strong { color: #062219; }
+  .dashboard .messages-contact--selected small { color: #285247; }
 
   .dashboard .messages-contact--recipient,
   .dashboard .messages-contact--recipient:hover {
@@ -2092,6 +2176,95 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
 
 .access-inner > .access-links {
   justify-content: center;
+}
+
+@media (max-width: 720px) {
+  .access-page {
+    min-height: 100dvh;
+  }
+
+  .access-page--login {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .access-page--login .access-main {
+    height: 100dvh;
+    padding: .35rem .5rem;
+    overflow: hidden;
+  }
+
+  .access-inner--login {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .access-inner--login > .brand {
+    flex: none;
+  }
+
+  .access-inner--login > .brand {
+    margin-bottom: .55rem;
+  }
+
+  .access-inner--login > .wave-title {
+    margin: .35rem 0 .45rem;
+    font-size: clamp(2rem, 8vw, 2.4rem);
+  }
+
+  .access-inner--login > p {
+    margin-bottom: .55rem;
+    font-size: .84rem;
+  }
+
+  .access-inner--login > .form {
+    gap: .55rem;
+  }
+
+  .access-inner--login > .form > label {
+    gap: .2rem;
+    font-size: .82rem;
+  }
+
+  .access-inner--login > .form > label > input:not([type="checkbox"], [type="radio"]),
+  .access-inner--login > .form > label > .password-field input {
+    min-height: 36px;
+    padding: .45rem .55rem;
+  }
+
+  .access-inner--login > .form > .button--lime {
+    min-height: 36px;
+    padding: .45rem .8rem;
+  }
+
+  .access-inner--login > .access-links {
+    gap: .45rem;
+    margin: .35rem 0;
+  }
+
+  .access-inner--login > .demo-login {
+    margin-top: .55rem;
+    padding: .7rem;
+  }
+
+  .access-inner--login > .demo-login h2 {
+    font-size: 1.05rem;
+  }
+
+  .access-inner--login > .demo-login p {
+    margin-bottom: .55rem;
+    font-size: .76rem;
+  }
+
+  .access-inner--login > .demo-login .demo-roles {
+    gap: .25rem;
+  }
+
+  .access-inner--login > .demo-login .demo-roles .button {
+    min-height: 32px;
+    padding-inline: .2rem;
+    font-size: .56rem;
+  }
 }
 
 .access-inner > .text-link:hover,

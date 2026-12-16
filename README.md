@@ -15,6 +15,8 @@ En Windows, detén App-Gym con **Ctrl+C** en la terminal donde se inició antes 
 
 Abre [http://127.0.0.1:5173](http://127.0.0.1:5173) y entra en **Mi cuenta**. El selector de la demo permite cambiar de rol sin configurar proveedores. En desarrollo Vite envía `/api/v1` al servidor Express de forma transparente. La demo persiste en SQLite bajo `.data`. Mantén en ese entorno únicamente datos ficticios.
 
+Para probar la demo desde otro dispositivo conectado a la misma red, ejecuta `npm run dev:lan`. Vite y Express escucharán en la red local; abre en el móvil o tableta `http://IP_DEL_ORDENADOR:5173`, sustituyendo `IP_DEL_ORDENADOR` por la IPv4 privada del equipo. Este modo es solo para desarrollo local y no publica la aplicación en Internet.
+
 Para comprobar la compilación servida desde Express, en PowerShell:
 
 ```powershell

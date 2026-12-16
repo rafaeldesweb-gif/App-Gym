@@ -194,6 +194,7 @@ export interface MessageItem {
   kind: 'text' | 'image' | 'audio';
   text: string;
   at: string;
+  delivered: boolean;
   read: boolean;
   mediaUrl?: string;
   contentType?: string;

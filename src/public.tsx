@@ -266,9 +266,9 @@ export function Access({ demo, logo, accessImage, onSession, initialMessage }: {
   }
 
   return (
-    <main className="access-page" id="contenido">
+    <main className={`access-page access-page--${mode}`} id="contenido">
       <aside className="access-image" aria-hidden="true">{(accessImage || demo) && <img src={accessImage ?? '/media/gym-coaching.webp'} width="1536" height="1024" alt="" />}</aside>
-      <div className="access-main"><div className="access-inner"><Brand logo={logo} /><TextLink back href="/" pressFeedback>Volver al gimnasio</TextLink>
+      <div className="access-main"><div className={`access-inner access-inner--${mode}`}><Brand logo={logo} /><TextLink back href="/" pressFeedback>Volver al gimnasio</TextLink>
         <WaveTitle as="h1">{mode === 'signup' ? 'Crea tu cuenta' : mode === 'reset' ? 'Recupera tu cuenta' : 'Accede a tu cuenta'}</WaveTitle>
         <p>{mode === 'signup' ? 'Reserva entrenamientos y sigue tu progreso desde App-Gym.' : mode === 'reset' ? 'Introduce el correo de tu cuenta para recibir un enlace.' : 'Tus rutinas, reservas y avisos en un mismo lugar.'}</p>
         <form className="form" key={mode} autoComplete="off" onSubmit={submit}>

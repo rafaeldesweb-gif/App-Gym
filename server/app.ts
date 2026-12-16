@@ -34,6 +34,20 @@ function originMatchesHost(origin:string|undefined,host:string|undefined) {
     return false;
   }
 }
+function isPrivateLanOrigin(origin:string|undefined) {
+  if(!origin) return false;
+  try {
+    const parsed=new URL(origin);
+    if(parsed.protocol!=='http:') return false;
+    const hostname=parsed.hostname.toLowerCase().replace(/^\[|\]$/g,'');
+    if(['localhost','127.0.0.1','0.0.0.0','::1'].includes(hostname)) return true;
+    const parts=hostname.split('.').map(Number);
+    if(parts.length!==4||parts.some(part=>!Number.isInteger(part)||part<0||part>255)) return false;
+    return parts[0]===10||parts[0]===192&&parts[1]===168||parts[0]===172&&parts[1]>=16&&parts[1]<=31||parts[0]===169&&parts[1]===254;
+  } catch {
+    return false;
+  }
+}
 export function createApp(config:Config,store:Store,stripe?:Stripe) {
   const app=express();
   if(config.trustProxy) app.set('trust proxy',1);
@@ -66,7 +80,8 @@ export function createApp(config:Config,store:Store,stripe?:Stripe) {
       const origin=req.get('origin');
       const site=req.get('sec-fetch-site');
       const sameHost=originMatchesHost(origin,req.get('host'));
-      if(origin&&!allowed.has(origin)&&!sameHost||site&&site!=='same-origin'&&site!=='none') {
+      const lanOrigin=config.lanDevelopment&&isPrivateLanOrigin(origin);
+      if((origin&&!allowed.has(origin)&&!sameHost&&!lanOrigin)||site&&site!=='same-origin'&&site!=='none') {
         return next(new ApiError(403,'El origen de la solicitud no está autorizado','ORIGIN'));
       }
       if(!origin&&site!=='same-origin'&&req.headers.cookie) return next(new ApiError(403,'Falta el origen de la solicitud','ORIGIN'));

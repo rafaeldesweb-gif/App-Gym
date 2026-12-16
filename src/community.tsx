@@ -1,33 +1,12 @@
-import { Bell, Camera, Check, ChevronLeft, ChevronRight, CircleAlert, CirclePlay, Flag, Image, MessageCircle, Mic, Paperclip, Pause, Play, Plus, Send, Square, Trash2, X } from 'lucide-react';
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, Check, ChevronLeft, ChevronRight, CircleAlert, CirclePlay, Flag, Image, MessageCircle, Mic, Paperclip, Pause, Play, Plus, Search, Send, Square, Trash2, X } from 'lucide-react';
+import { Fragment, type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { ApiError, api, formatDate, messageOf, write } from './api';
-import { BookingSummary, PendingBookingActions } from './bookings';
 import type { DashboardData, MessageContact, MessageItem, Story, User } from './types';
 import { Empty, Feedback, Loading, Panel, UserAvatar } from './ui';
 
 export function Notices({ data, user, refresh }: { data: DashboardData; user: User; refresh: Refresh }) {
-  const { busy, error, message, run } = useAction(refresh);
-  const hasUnread=data.notices.some(notice=>!notice.read);
-  return <div className="page-stack"><Panel title="Bandeja de avisos" action={<span className={`notice-card-icon${hasUnread?' notice-card-icon--appointment':''}`}><Bell size={22} aria-hidden="true" />{hasUnread&&<span className="sr-only">Aviso pendiente</span>}</span>}>
-    <Feedback text={message} /><Feedback text={error} error />
-    {data.notices.length ? <ul className="data-list notice-list">{data.notices.map(notice => {
-      const booking=notice.bookingId?data.bookings.find(item=>item.id===notice.bookingId):undefined;
-      const canRespond=user.role==='Entrenador'&&notice.title==='Nueva solicitud de cita'&&booking?.status==='pending_trainer';
-      return <li key={notice.id}>
-        <div className="list-main"><span className={`list-icon${notice.read ? '' : ' list-icon--unread'}`}><Bell size={18} aria-hidden="true" /></span><div><strong>{notice.title}</strong><span>{formatDate(notice.at, data.site.timezone, true)}</span><p>{notice.body}</p>{canRespond&&booking&&<BookingSummary booking={booking} zone={data.site.timezone} showMember />}</div></div>
-        {canRespond&&booking&&<PendingBookingActions
-          booking={booking}
-          user={user}
-          busy={!!busy}
-          onConfirm={()=>void run(`confirm:${booking.id}`,()=>write(`/bookings/${booking.id}/confirmation`,undefined,'PATCH'),'Cita confirmada.')}
-          onCancel={()=>void run(`reject:${booking.id}`,()=>write(`/bookings/${booking.id}`,undefined,'DELETE'),'Solicitud de cita rechazada.')}
-        />}
-        {notice.read ? <span className="pill pill--neutral">Leído</span> : <button className="button button--outline button--small" type="button" disabled={!!busy} onClick={() => void run(notice.id, () => write(`/notices/${notice.id}/read`), 'Aviso marcado como leído.')}><Check size={17} aria-hidden="true" />Marcar como leído</button>}
-      </li>;
-    })}</ul> : <Empty>Tu bandeja está vacía.</Empty>}
-  </Panel><Messages user={user} timezone={data.site.timezone} refresh={refresh} />
-  </div>;
+  return <Messages user={user} timezone={data.site.timezone} refresh={refresh} />;
 }
 
 const maxRecordingMs = 120_000;
@@ -38,11 +17,21 @@ function recordingTime(milliseconds: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2,'0')}:${String(seconds % 60).padStart(2,'0')}`;
 }
 
+function messagesChanged(current: MessageItem[], next: MessageItem[]) {
+  if (current.length !== next.length) return true;
+  return current.some((message, index) => {
+    const other = next[index];
+    return !other || message.id !== other.id || message.delivered !== other.delivered || message.read !== other.read || message.text !== other.text || message.mediaUrl !== other.mediaUrl;
+  });
+}
+
 function Messages({ user, timezone, refresh }: { user: User; timezone: string; refresh: Refresh }) {
-  const { busy, error, message, run } = useAction();
+  const { busy, error, run } = useAction();
   const [contacts, setContacts] = useState<MessageContact[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [selectedRecipients, setSelectedRecipients] = useState<string[]>([]);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberSearchOpen, setMemberSearchOpen] = useState(false);
   const [conversation, setConversation] = useState<MessageItem[]>([]);
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState<File | null>(null);
@@ -52,7 +41,9 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [expandedImage, setExpandedImage] = useState<{ src: string; alt: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const imageDialog = useRef<HTMLDialogElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const recordingStopResolve = useRef<((file: File | null) => void) | null>(null);
@@ -65,15 +56,17 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
     setSelectedId(current => current && result.contacts.some(contact => contact.id === current) ? current : result.contacts[0]?.id ?? '');
   }, []);
 
-  const loadConversation = useCallback(async (contactId: string) => {
+  const loadConversation = useCallback(async (contactId: string, silent = false) => {
     if (!contactId) { setConversation([]); return; }
-    setLoadingConversation(true);
+    if (!silent) setLoadingConversation(true);
     try {
       const result = await api<{ messages: MessageItem[] }>(`/messages?with=${encodeURIComponent(contactId)}`);
-      setConversation(result.messages);
-      await loadContacts();
-      await refresh();
-    } finally { setLoadingConversation(false); }
+      setConversation(current => messagesChanged(current, result.messages) ? result.messages : current);
+      if (!silent) {
+        await loadContacts();
+        await refresh();
+      }
+    } finally { if (!silent) setLoadingConversation(false); }
   }, [loadContacts, refresh]);
 
   useEffect(() => {
@@ -84,6 +77,18 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
     if (selectedRecipients.length) { setConversation([]); return; }
     void loadConversation(selectedId).catch(issue => setLocalError(messageOf(issue)));
   }, [loadConversation, selectedId, selectedRecipients.length]);
+
+  useEffect(() => {
+    if (!selectedId || selectedRecipients.length) return undefined;
+    const timer = window.setInterval(() => void loadConversation(selectedId, true).catch(issue => setLocalError(messageOf(issue))), 2000);
+    return () => window.clearInterval(timer);
+  }, [loadConversation, selectedId, selectedRecipients.length]);
+
+  useEffect(() => {
+    const dialog = imageDialog.current;
+    if (expandedImage && dialog && !dialog.open) dialog.showModal();
+    if (!expandedImage && dialog?.open) dialog.close();
+  }, [expandedImage]);
 
   useEffect(() => () => {
     recorder.current?.stop();
@@ -104,20 +109,34 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
   const selected = contacts.find(contact => contact.id === selectedId);
   const staffContacts = contacts.filter(contact => contact.role !== 'Usuario');
   const userContacts = contacts.filter(contact => contact.role === 'Usuario');
+  const normalizedMemberSearch = memberSearch.trim().toLocaleLowerCase('es');
+  const filteredUserContacts = userContacts.filter(contact => !normalizedMemberSearch || contact.name.toLocaleLowerCase('es').includes(normalizedMemberSearch));
   const selectedRecipientContacts = contacts.filter(contact => selectedRecipients.includes(contact.id));
   const broadcast = user.role !== 'Usuario' && selectedRecipients.length > 0;
 
-  function contactButton(contact: MessageContact) {
+  function chooseContact(contact: MessageContact) {
     const canSelectForBroadcast=user.role!=='Usuario'&&user.role!=='Superadmin'&&contact.role==='Usuario';
+    if (canSelectForBroadcast) {
+      setSelectedRecipients(current=>current.includes(contact.id)?current.filter(id=>id!==contact.id):[...current,contact.id]);
+    } else {
+      setSelectedRecipients([]);
+      setSelectedId(contact.id);
+    }
+    setMemberSearch('');
+    setMemberSearchOpen(false);
+  }
+
+  function chooseAllContacts() {
+    setSelectedRecipients(contacts.map(contact => contact.id));
+    setMemberSearch('');
+    setMemberSearchOpen(false);
+  }
+
+  function contactButton(contact: MessageContact) {
     const recipientSelected=broadcast&&selectedRecipients.includes(contact.id);
     const selectedForConversation=!broadcast&&contact.id===selectedId;
     return <button key={contact.id} type="button" className={`messages-contact${recipientSelected||selectedForConversation ? ' messages-contact--selected' : ''}${recipientSelected ? ' messages-contact--recipient' : ''}`} aria-pressed={recipientSelected||selectedForConversation} onClick={() => {
-      if (canSelectForBroadcast) {
-        setSelectedRecipients(current=>current.includes(contact.id)?current.filter(id=>id!==contact.id):[...current,contact.id]);
-      } else {
-        setSelectedRecipients([]);
-        setSelectedId(contact.id);
-      }
+      chooseContact(contact);
     }}><UserAvatar name={contact.name} url={contact.avatarUrl} /><span><strong>{contact.name}</strong>{contact.role!=='Usuario'&&<small>{contact.role}</small>}</span>{contact.unread > 0 && <b className="messages-unread" aria-label={`${contact.unread} mensajes sin leer`}>{contact.unread}</b>}{recipientSelected&&<X size={14} aria-hidden="true" />}</button>;
   }
 
@@ -232,26 +251,37 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
       if (fileInput.current) fileInput.current.value = '';
       await loadConversation(selectedId);
       await loadContacts();
-    }, 'Mensaje enviado.');
+    }, '');
     if (!ok) return;
   }
 
-  return <Panel title="Mensajes" action={<MessageCircle size={22} aria-hidden="true" />}>
+  function renderConversationMessage(item: MessageItem, index: number) {
+    const day=formatDate(item.at, timezone);
+    const previousDay=index>0?formatDate(conversation[index-1].at,timezone):'';
+    const showDay=day!==previousDay;
+    return <Fragment key={item.id}>{showDay && <div className="message-day-separator" role="separator"><span>{day}</span></div>}<article className={`message-bubble message-bubble--${item.kind}${item.senderId === user.id ? ' message-bubble--mine' : ''}`}><div className="message-bubble-author">{item.senderId === user.id ? 'Tú' : item.senderName}</div>{item.kind === 'image' && item.mediaUrl && <button className="message-image-button" type="button" aria-label="Ampliar imagen" onClick={() => setExpandedImage({src:item.mediaUrl!,alt:item.text || `Imagen enviada por ${item.senderName}`})}><img src={item.mediaUrl} alt={item.text || `Imagen enviada por ${item.senderName}`} /></button>}{item.kind === 'audio' && item.mediaUrl && <audio controls preload="metadata" src={item.mediaUrl} />}{item.text && <p>{item.text}</p>}<div className="message-bubble-meta"><time dateTime={item.at}>{formatDate(item.at, timezone, true)}</time>{item.senderId === user.id && <span className={`message-status${item.read ? ' message-status--read' : ''}`} aria-label={item.read ? 'Mensaje leído' : item.delivered ? 'Mensaje recibido' : 'Mensaje enviado'} title={item.read ? 'Leído' : item.delivered ? 'Recibido' : 'Enviado'}><Check size={14} aria-hidden="true" />{item.delivered && <Check size={14} aria-hidden="true" />}</span>}</div></article></Fragment>;
+  }
+
+  const memberSearchControl = <div className="messages-member-search"><Search size={14} aria-hidden="true" /><input type="search" aria-label="Buscar socios" aria-controls="messages-member-search-results" aria-expanded={memberSearchOpen} aria-autocomplete="list" placeholder="Buscar socio" value={memberSearch} onChange={event => { setMemberSearch(event.currentTarget.value); setMemberSearchOpen(true); }} onFocus={() => setMemberSearchOpen(true)} onBlur={() => window.setTimeout(() => setMemberSearchOpen(false), 120)} />{memberSearchOpen && (filteredUserContacts.length > 0 || user.role==='Superadmin' && !normalizedMemberSearch) && <div id="messages-member-search-results" className="messages-member-search-menu" role="listbox" aria-label="Socios encontrados">{user.role==='Superadmin' && !normalizedMemberSearch && <button type="button" role="option" aria-selected={selectedRecipients.length===contacts.length} onMouseDown={event => event.preventDefault()} onClick={chooseAllContacts}><span className="messages-member-search-option-label">Todos los contactos de la sede</span></button>}{filteredUserContacts.map(contact => <button key={contact.id} type="button" role="option" aria-selected={selectedRecipients.includes(contact.id)} onMouseDown={event => event.preventDefault()} onClick={() => chooseContact(contact)}><UserAvatar name={contact.name} url={contact.avatarUrl} /><span><strong>{contact.name}</strong><small>Usuario</small></span></button>)}</div>}</div>;
+
+  return <><Panel className="messages-panel" title="Mensajes" action={<><MessageCircle size={22} aria-hidden="true" />{memberSearchControl}</>}>
     <p className="muted messages-help">Envía texto, imágenes o audios a los contactos autorizados de tu sede. Las conversaciones se conservan y no se pueden borrar.</p>
-    <Feedback text={localError} error /><Feedback text={error} error /><Feedback text={message} />
+    <Feedback text={localError} error /><Feedback text={error} error />
     {loadingContacts ? <Loading label="Cargando contactos…" /> : !contacts.length ? <Empty>No hay contactos autorizados para iniciar una conversación.</Empty> : <div className="messages-layout">
       <aside className="messages-contacts" aria-label="Contactos de mensajes">
-        <div className="messages-contacts-heading"><h3>Contactos</h3>{user.role==='Superadmin'&&<button type="button" className="messages-select-all" onClick={() => setSelectedRecipients(current=>current.length===contacts.length?[]:contacts.map(contact=>contact.id))}>{selectedRecipients.length===contacts.length?'Quitar todos':'Seleccionar todos'}</button>}</div>
-        <div className="messages-contact-list"><div className="messages-contact-group messages-contact-group--staff"><h4>Roles de la sede</h4>{staffContacts.map(contactButton)}</div>{userContacts.length > 0 && <div className="messages-contact-group messages-contact-group--users"><h4>Usuarios</h4>{userContacts.map(contactButton)}</div>}</div>
+        <div className="messages-contacts-heading"><h3>Contactos</h3></div>
+        <div className="messages-contact-list"><div className="messages-contact-group messages-contact-group--staff"><h4>Roles de la sede</h4>{staffContacts.map(contactButton)}</div>{filteredUserContacts.length > 0 && <div className="messages-contact-group messages-contact-group--users"><h4>Usuarios</h4>{filteredUserContacts.map(contactButton)}</div>}</div>
       </aside>
       <section className="messages-conversation" aria-label={broadcast ? `Nuevo mensaje para ${selectedRecipients.length} destinatarios` : selected ? `Conversación con ${selected.name}` : 'Conversación'}>
         {(selected||broadcast) ? <>{broadcast && <div className="messages-selected-recipients" aria-label="Destinatarios seleccionados"><strong>Para:</strong><div className="messages-recipient-chips">{selectedRecipientContacts.map(contact=><button key={contact.id} type="button" className="messages-recipient-chip" aria-label={`Quitar a ${contact.name}`} onClick={() => setSelectedRecipients(current=>current.filter(id=>id!==contact.id))}><UserAvatar name={contact.name} url={contact.avatarUrl} /><span>{contact.name}</span><X size={14} aria-hidden="true" /></button>)}</div></div>}{broadcast ? <header className="messages-conversation-heading messages-broadcast-heading"><MessageCircle size={22} aria-hidden="true" /><div><h3>Nuevo mensaje</h3><span>{selectedRecipients.length} destinatarios seleccionados</span></div></header> : <header className="messages-conversation-heading"><UserAvatar name={selected!.name} url={selected!.avatarUrl} /><div><h3>{selected!.name}</h3><span>{selected!.role}</span></div></header>}
-          <div className="messages-thread" aria-live="polite">{broadcast ? <p className="messages-broadcast-info">El mismo mensaje se enviará a todos los destinatarios seleccionados.</p> : loadingConversation ? <Loading label="Cargando conversación…" /> : conversation.length ? conversation.map(item => <article key={item.id} className={`message-bubble${item.senderId === user.id ? ' message-bubble--mine' : ''}`}><div className="message-bubble-author">{item.senderId === user.id ? 'Tú' : item.senderName}</div>{item.kind === 'image' && item.mediaUrl && <img src={item.mediaUrl} alt={item.text || `Imagen enviada por ${item.senderName}`} />}{item.kind === 'audio' && item.mediaUrl && <audio controls preload="metadata" src={item.mediaUrl} />}{item.text && <p>{item.text}</p>}<time dateTime={item.at}>{formatDate(item.at, timezone, true)}</time></article>) : <Empty>Aún no hay mensajes. Inicia la conversación.</Empty>}</div>
-      <form className="messages-composer" onSubmit={submit}><label className="sr-only" htmlFor="message-text">Mensaje</label><textarea id="message-text" value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} rows={2} placeholder={attachment ? 'Descripción opcional del archivo' : 'Escribe un mensaje…'} />{recording && <div className="audio-recording-progress" aria-label="Progreso de la grabación"><div className="audio-recording-main"><button className="audio-recording-action" type="button" aria-label="Cancelar grabación" onClick={cancelRecording}><Trash2 size={18} aria-hidden="true" /></button><span className="audio-recording-dot" aria-hidden="true" /><time>{recordingTime(recordingElapsed)}</time><div className={`audio-waveform${recordingPaused ? ' audio-waveform--paused' : ''}`} aria-hidden="true">{waveformHeights.map((height,index)=><span key={index} style={{height:`${height}%`}} />)}</div><button className="audio-recording-action" type="button" aria-label={recordingPaused ? 'Reanudar grabación' : 'Pausar grabación'} onClick={toggleRecordingPause}>{recordingPaused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}</button><span className="audio-recording-speed" aria-label="Velocidad de grabación 1x">1x</span></div><div className="audio-recording-track" role="progressbar" aria-label="Tiempo grabado" aria-valuemin={0} aria-valuemax={maxRecordingMs / 1000} aria-valuenow={Math.floor(recordingElapsed / 1000)}><span style={{width:`${Math.min(100,recordingElapsed / maxRecordingMs * 100)}%`}} /></div></div>}<div className="messages-composer-actions"><input ref={fileInput} className="messages-file-input" type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/wav" onChange={chooseFile} /><button className="button button--outline button--small" type="button" onClick={() => fileInput.current?.click()} disabled={!!busy || recording}><Paperclip size={16} aria-hidden="true" />Adjuntar</button><button className={`button button--outline button--small${recording ? ' message-recording' : ''}`} type="button" onClick={() => void toggleRecording()} disabled={!!busy}>{recording ? <><Square size={16} aria-hidden="true" />Detener grabación</> : <><Mic size={16} aria-hidden="true" />Grabar audio</>}</button>{attachment && <span className="messages-attachment" title={attachment.name}>{attachment.name}</span>}<button className="button button--primary button--small" type="submit" disabled={!!busy || (!draft.trim() && !attachment && !recording)}><Send size={16} aria-hidden="true" />{busy ? 'Enviando…' : 'Enviar'}</button></div></form>
+          <div className="messages-thread" aria-live="polite">{broadcast ? <p className="messages-broadcast-info">El mismo mensaje se enviará a todos los destinatarios seleccionados.</p> : loadingConversation ? <Loading label="Cargando conversación…" /> : conversation.length ? conversation.map(renderConversationMessage) : <Empty>Aún no hay mensajes. Inicia la conversación.</Empty>}</div>
+      <form className="messages-composer" onSubmit={submit}><label className="sr-only" htmlFor="message-text">Mensaje</label><textarea id="message-text" value={draft} onChange={event => setDraft(event.target.value)} maxLength={2000} rows={2} placeholder={attachment ? 'Descripción opcional del archivo' : 'Escribe un mensaje…'} />{recording && <div className="audio-recording-progress" aria-label="Progreso de la grabación"><div className="audio-recording-main"><button className="audio-recording-action" type="button" aria-label="Cancelar grabación" onClick={cancelRecording}><Trash2 size={18} aria-hidden="true" /></button><span className="audio-recording-dot" aria-hidden="true" /><time>{recordingTime(recordingElapsed)}</time><div className={`audio-waveform${recordingPaused ? ' audio-waveform--paused' : ''}`} aria-hidden="true">{waveformHeights.map((height,index)=><span key={index} style={{height:`${height}%`}} />)}</div><button className="audio-recording-action" type="button" aria-label={recordingPaused ? 'Reanudar grabación' : 'Pausar grabación'} onClick={toggleRecordingPause}>{recordingPaused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}</button><span className="audio-recording-speed" aria-label="Velocidad de grabación 1x">1x</span></div><div className="audio-recording-track" role="progressbar" aria-label="Tiempo grabado" aria-valuemin={0} aria-valuemax={maxRecordingMs / 1000} aria-valuenow={Math.floor(recordingElapsed / 1000)}><span style={{width:`${Math.min(100,recordingElapsed / maxRecordingMs * 100)}%`}} /></div></div>}<div className="messages-composer-actions"><input ref={fileInput} className="messages-file-input" type="file" accept="image/jpeg,image/png,image/webp,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/wav" onChange={chooseFile} /><button className="button button--outline button--small" type="button" onClick={() => fileInput.current?.click()} disabled={!!busy || recording}><Paperclip size={16} aria-hidden="true" />Adjuntar</button>{!attachment && <button className={`button button--outline button--small${recording ? ' message-recording' : ''}`} type="button" onClick={() => void toggleRecording()} disabled={!!busy}>{recording ? <><Square size={16} aria-hidden="true" />Detener grabación</> : <><Mic size={16} aria-hidden="true" />Grabar audio</>}</button>}{attachment && <span className="messages-attachment" title={attachment.name}>{attachment.name}</span>}<button className="button button--primary button--small" type="submit" disabled={!!busy || (!draft.trim() && !attachment && !recording)}><Send size={16} aria-hidden="true" />{busy ? 'Enviando…' : 'Enviar'}</button></div></form>
         </> : <Empty>Selecciona un contacto para ver la conversación.</Empty>}
       </section>
     </div>}
-  </Panel>;
+  </Panel><dialog ref={imageDialog} className="message-image-dialog" aria-label="Imagen ampliada" onClose={() => setExpandedImage(null)}>
+    {expandedImage && <div className="message-image-dialog-content"><button className="icon-button message-image-dialog-close" type="button" aria-label="Cerrar imagen" onClick={() => imageDialog.current?.close()}><X size={22} aria-hidden="true" /></button><img className="message-image-dialog-image" src={expandedImage.src} alt={expandedImage.alt} /></div>}
+  </dialog></>;
 }
 
 type StoryGroup = { id: string; author: string; stories: Story[] };

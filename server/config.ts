@@ -1,7 +1,8 @@
 import { resolve } from 'node:path';
 
 export function loadConfig(env=process.env) {
-  const development = env.npm_lifecycle_event === 'dev:api' || env.NODE_ENV === 'development';
+  const lanDevelopment = env.npm_lifecycle_event === 'dev:lan' || env.npm_lifecycle_event === 'dev:api:lan';
+  const development = env.npm_lifecycle_event === 'dev:api' || lanDevelopment || env.NODE_ENV === 'development';
   const production = env.NODE_ENV === 'production';
   // APP_DEMO=1 is an explicit isolated deployment mode. It is allowed on
   // production hosts because it uses the local SQLite store instead of the
@@ -25,7 +26,7 @@ export function loadConfig(env=process.env) {
   return {
     port,demo,development,production, origin:appOrigin.origin,
     additionalOrigins:[...(development?['http://127.0.0.1:5173','http://localhost:5173']:[]),...(demo&&['127.0.0.1','localhost'].includes(appOrigin.hostname)?[`http://localhost:${port}`,`http://127.0.0.1:${port}`]:[])],
-    host:env.HOST ?? (production ? '0.0.0.0' : '127.0.0.1'),
+    host:env.HOST ?? (production || lanDevelopment ? '0.0.0.0' : '127.0.0.1'), lanDevelopment,
     secureCookie:appOrigin.protocol==='https:', indexPublic:production && env.INDEX_PUBLIC==='1',
     trustProxy:env.TRUST_PROXY==='1',
     mysqlUrl:env.MYSQL_URL || undefined, dataPath:env.DATA_PATH === ':memory:' ? ':memory:' : resolve(env.DATA_PATH || '.data/app-gym.sqlite'),

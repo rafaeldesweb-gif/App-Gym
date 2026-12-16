@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "concurrently -k -n API,PWA \"npm run dev:api\" \"vite\"",
     "dev:api": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch --experimental-strip-types server/index.ts",
+    "dev:lan": "concurrently -k -n API,PWA \"npm run dev:api:lan\" \"vite --host 0.0.0.0\"",
+    "dev:api:lan": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch --experimental-strip-types server/index.ts",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env build/server/index.js",
     "worker": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env build/server/worker.js",

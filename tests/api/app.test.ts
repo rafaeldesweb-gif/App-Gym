@@ -24,6 +24,14 @@ test('configura Supabase con la clave secreta del servidor',()=>{
   assert.equal(config.supabaseJwksUrl,'https://example.supabase.co/auth/v1/.well-known/jwks.json');
 });
 
+test('prepara el servidor y la demo para desarrollo en la red local',()=>{
+  const config=loadConfig({npm_lifecycle_event:'dev:api:lan'});
+  assert.equal(config.development,true);
+  assert.equal(config.lanDevelopment,true);
+  assert.equal(config.demo,true);
+  assert.equal(config.host,'0.0.0.0');
+});
+
 test('permite una demo aislada en un host HTTPS de producción',async()=>{
   const config=loadConfig({APP_DEMO:'1',NODE_ENV:'production',APP_ORIGIN:'https://demo.example',DATA_PATH:':memory:'});
   assert.equal(config.demo,true);
@@ -95,7 +103,16 @@ test('mensajería privada admite texto, imagen y audio entre roles autorizados',
   const allRoles=await request('/messages','POST',{recipientIds:superContacts.contacts.map((contact:{id:string})=>contact.id),text:'Aviso para todos los roles.'},superadmin);
   assert.equal(allRoles.status,201);
   assert.equal((await allRoles.json()).messages.length,superContacts.contacts.length);
-  assert.equal((await request('/messages','POST',{recipientId:demoIds.Usuario,text:'Te escribo desde administración.'},admin)).status,201);
+  const sent=await request('/messages','POST',{recipientId:demoIds.Usuario,text:'Te escribo desde administración.'},admin);
+  assert.equal(sent.status,201);
+  const sentMessage=await sent.json() as {delivered:boolean;read:boolean};
+  assert.equal(sentMessage.delivered,false);
+  assert.equal(sentMessage.read,false);
+  await request('/messages/contacts','GET',null,user);
+  const deliveredConversation=await (await request(`/messages?with=${demoIds.Usuario}`,'GET',null,admin)).json();
+  const deliveredMessage=deliveredConversation.messages.find((message:{text:string})=>message.text==='Te escribo desde administración.') as {delivered:boolean;read:boolean};
+  assert.equal(deliveredMessage.delivered,true);
+  assert.equal(deliveredMessage.read,false);
   for (const [recipientId,recipientSession] of [[demoIds.Administrativo,admin],[demoIds.Entrenador,trainer],[demoIds.Superadmin,superadmin]] as const) {
     assert.equal((await request('/messages','POST',{recipientId,text:`Respuesta del usuario para ${recipientId}.`},user)).status,201);
     const recipientContacts=await (await request('/messages/contacts','GET',null,recipientSession)).json();

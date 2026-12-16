@@ -50,7 +50,7 @@ function messageView(state:State,message:Message) {
   if (!sender) throw missing();
   return {
     id:message.id,senderId:message.senderId,recipientId:message.recipientId,senderName:sender.name,
-    ...(avatarUrl(sender)?{senderAvatarUrl:avatarUrl(sender)}:{}),kind:message.kind,text:message.text,at:message.at,read:message.read,
+    ...(avatarUrl(sender)?{senderAvatarUrl:avatarUrl(sender)}:{}),kind:message.kind,text:message.text,at:message.at,delivered:message.delivered??message.read,read:message.read,
     ...(message.objectPath?{mediaUrl:`/api/v1/messages/media/${message.id}`}:{}),...(message.contentType?{contentType:message.contentType}:{}),
   };
 }
@@ -88,7 +88,12 @@ export function messagingRoutes(config:Config,store:Store,auth:Auth) {
   const receive=multer({storage:multer.memoryStorage(),limits:{fileSize:limit,files:1,fields:2,parts:3,fieldSize:2000}});
 
   router.get('/messages/contacts',async(req,res)=>{
-    const {state,user}=await auth.access(req,res);
+    const {user}=await auth.access(req,res);
+    await store.mutate(current=>{
+      const actor=scopedUser(current,user.id);
+      for (const message of current.messages) if (message.siteId===actor.siteId&&message.recipientId===actor.id) message.delivered=true;
+    });
+    const state=await store.read();
     const roleOrder:Record<Role,number>={Superadmin:0,Administrativo:1,Entrenador:2,Usuario:3};
     const contacts=state.users.filter(target=>canContact(user,target)).sort((a,b)=>roleOrder[a.role]-roleOrder[b.role]||a.name.localeCompare(b.name,'es',{sensitivity:'base'})||a.id.localeCompare(b.id))
       .map(target=>({id:target.id,name:target.name,role:target.role,...(avatarUrl(target)?{avatarUrl:avatarUrl(target)}:{}),unread:state.messages.filter(message=>message.senderId===target.id&&message.recipientId===user.id&&!message.read).length}));
@@ -102,7 +107,7 @@ export function messagingRoutes(config:Config,store:Store,auth:Auth) {
     await store.mutate(current=>{
       const actor=scopedUser(current,user.id);
       targetUser(current,actor,recipientId);
-      for (const message of current.messages) if (message.senderId===recipientId&&message.recipientId===actor.id) message.read=true;
+      for (const message of current.messages) if (message.senderId===recipientId&&message.recipientId===actor.id) { message.delivered=true; message.read=true; }
     });
     const current=await store.read();
     const messages=current.messages.filter(message=>(message.senderId===user.id&&message.recipientId===target.id)||(message.senderId===target.id&&message.recipientId===user.id)).sort((a,b)=>a.at.localeCompare(b.at)).map(message=>messageView(current,message));
@@ -115,7 +120,7 @@ export function messagingRoutes(config:Config,store:Store,auth:Auth) {
     const actor=scopedUser(state,user.id);
     const targets=recipientUsers(state,actor,body.recipientIds??(body.recipientId?[body.recipientId]:[]));
     const at=now();
-    const messages=targets.map(target=>({id:randomUUID(),siteId:user.siteId,senderId:user.id,recipientId:target.id,kind:'text' as const,text:body.text,at,read:false}));
+    const messages=targets.map(target=>({id:randomUUID(),siteId:user.siteId,senderId:user.id,recipientId:target.id,kind:'text' as const,text:body.text,at,delivered:false,read:false}));
     await store.mutate(current=>{const currentActor=scopedUser(current,user.id);for(const target of targets){targetUser(current,currentActor,target.id);audit(current,currentActor,'message.send',target.id);}current.messages.push(...messages);});
     const views=messages.map(message=>messageView({...state,messages:[...state.messages,...messages]},message));
     res.status(201).json(views.length===1?views[0]:{messages:views});
@@ -144,7 +149,7 @@ export function messagingRoutes(config:Config,store:Store,auth:Auth) {
         if (result.error) throw unavailable('El almacenamiento privado no está disponible temporalmente');
       }
       const at=now();
-      const messages=targets.map(target=>({id:randomUUID(),siteId:user.siteId,senderId:user.id,recipientId:target.id,kind:clean.kind,text:caption,at,read:false,objectPath,contentType:clean.mime,fileName:req.file!.originalname}));
+      const messages=targets.map(target=>({id:randomUUID(),siteId:user.siteId,senderId:user.id,recipientId:target.id,kind:clean.kind,text:caption,at,delivered:false,read:false,objectPath,contentType:clean.mime,fileName:req.file!.originalname}));
       await store.mutate(current=>{const currentActor=scopedUser(current,user.id);for(const target of targets){targetUser(current,currentActor,target.id);audit(current,currentActor,'message.media.send',target.id);}current.messages.push(...messages);});
       const views=messages.map(message=>messageView({...state,messages:[...state.messages,...messages]},message));
       res.status(201).json(views.length===1?views[0]:{messages:views});

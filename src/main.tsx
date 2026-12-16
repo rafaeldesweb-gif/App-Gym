@@ -31,7 +31,10 @@ function useLocation() {
     setLocation(window.location.pathname + window.location.search);
     if (window.location.hash) {
       requestAnimationFrame(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView());
-    } else window.scrollTo({ top: 0 });
+    } else {
+      window.scrollTo({ top: 0 });
+      document.querySelector<HTMLElement>('.dashboard-main')?.scrollTo({ top: 0 });
+    }
   }, []);
 
   useEffect(() => {
@@ -64,6 +67,7 @@ function App() {
   const [sessionMessage, setSessionMessage] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
   const hasNavigated = useRef(false);
+  const initialPrivatePath = useRef(privateRoute ? path : '');
 
   useEffect(() => {
     // Conservamos este tratamiento para enlaces antiguos o de recuperación
@@ -76,13 +80,16 @@ function App() {
   useEffect(() => {
     const controller = new AbortController();
     void api<PublicData>('/public', { signal: controller.signal }).then(setPublicData).catch(() => undefined);
-    void api<Session>('/session', { signal: controller.signal }).then(current => setUser(current.user)).catch(() => undefined).finally(() => { if (!controller.signal.aborted) setReady(true); });
+    void api<Session>('/session', { signal: controller.signal }).then(current => {
+      setUser(current.user);
+      if (current.user && initialPrivatePath.current && initialPrivatePath.current !== '/app') go('/app', true);
+    }).catch(() => undefined).finally(() => { if (!controller.signal.aborted) setReady(true); });
     const connected = () => setOnline(true);
     const disconnected = () => setOnline(false);
     window.addEventListener('online', connected);
     window.addEventListener('offline', disconnected);
     return () => { controller.abort(); window.removeEventListener('online', connected); window.removeEventListener('offline', disconnected); };
-  }, []);
+  }, [go]);
 
   useEffect(() => {
     const title = path === '/' ? 'App-Gym · Entrena a tu ritmo' : path === '/privacidad' ? 'Privacidad · App-Gym' : privateRoute ? 'Mi panel · App-Gym' : 'Acceso · App-Gym';
@@ -107,8 +114,7 @@ function App() {
     setUser(current.user);
     if (!current.user) return false;
     setSessionMessage('');
-    const destination = new URLSearchParams(window.location.search).get('destino');
-    go(destination && /^\/app(?:\/|\?|$)/.test(destination) ? destination : '/app', true);
+    go('/app', true);
     return true;
   }
 

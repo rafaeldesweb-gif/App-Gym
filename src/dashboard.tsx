@@ -153,7 +153,7 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
         {data&&section==='sede'&&<SiteSettings data={data} user={user} refresh={refresh}/>}
         {data&&section==='ajustes'&&<Account user={user} avatarUrl={avatarUrl} onAvatarChange={updateAvatar} onLogout={onLogout}/>}
       </main>
-      <ScrollToTop scrollContainerRef={dashboardMainRef}/>
+      {section!=='avisos'&&<ScrollToTop scrollContainerRef={dashboardMainRef}/>}
     </div>
     <div className={`bottom-nav-dock${moreExpanded?' bottom-nav-dock--expanded':''}`}>
       <nav className="bottom-nav" aria-label="Navegación rápida">{nav(quick)}<button type="button" className={`bottom-nav-more${moreExpanded?' bottom-nav-more--open':''}`} onClick={()=>setMoreExpanded(!moreExpanded)} aria-expanded={moreExpanded} aria-pressed={moreExpanded} aria-controls="panel-more-nav">{moreExpanded?<ChevronDown size={20}/>:<ChevronUp size={20}/>}<span>{moreExpanded?'Menos':'Más'}</span></button></nav>
