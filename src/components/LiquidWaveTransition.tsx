@@ -4,6 +4,7 @@ type Props={viewKey:string;children:ReactNode;durationMs?:number};
 
 /**
  * Conserva la vista anterior mientras la nueva entra con la onda diagonal.
+ * En móvil solo mantiene viva la vista entrante para no pintar dos pantallas.
  * El cambio se dispara únicamente cuando cambia viewKey, no cuando se refrescan
  * los datos de una misma pantalla.
  */
@@ -24,8 +25,9 @@ export function LiquidWaveTransition({viewKey,children,durationMs=620}:Props) {
     currentRef.current=incomingRef.current;
     currentKeyRef.current=viewKey;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const effectiveDuration=reduced?1:durationMs;
-    setOutgoing(previous);
+    const compact=window.matchMedia('(max-width: 700px)').matches;
+    const effectiveDuration=reduced?1:compact?200:durationMs;
+    setOutgoing(compact?undefined:previous);
     setRunning(true);
     setTransitionId(id=>id+1);
     const timer=window.setTimeout(()=>{

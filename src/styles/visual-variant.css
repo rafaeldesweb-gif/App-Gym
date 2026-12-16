@@ -1078,7 +1078,6 @@ input::placeholder, textarea::placeholder { color: #84aa9d; }
   box-shadow: 0 10px 34px rgba(4, 16, 13, .18);
   backdrop-filter: blur(18px) saturate(125%);
 }
-.skip-link { color: #075e54; }
 .public-header { transition: background .28s ease, border-color .28s ease; }
 .public-nav a:hover { color: var(--visual-cyan); }
 

@@ -15,7 +15,7 @@ async function login(page: Page, role: typeof roles[number]) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ page, browserName }) => {
+test('portada, acceso y comprobaciones automáticas WCAG', async ({ page, browserName }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Entrena a\s*tu ritmo/i })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Historias de la sede' })).toBeVisible();
@@ -27,11 +27,6 @@ test('portada, teclado, acceso y comprobaciones automáticas WCAG', async ({ pag
   await expect(page.getByRole('heading', { name: 'Cuotas del gimnasio.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Horario', exact: true })).toBeVisible();
 
-  await page.keyboard.press('Tab');
-  const skip = page.getByRole('link', { name: 'Saltar al contenido' });
-  await expect(skip).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#contenido$/);
   expect((await new AxeBuilder({ page }).withTags(wcag).setLegacyMode(browserName==='firefox').analyze()).violations).toEqual([]);
 
   await page.getByRole('link', { name: 'Mi cuenta', exact: true }).click();

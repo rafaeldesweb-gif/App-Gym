@@ -119,7 +119,6 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
     finally { setLoggingOut(false); }
   }
   return <div className={`dashboard wave-surface${sidebarCollapsed?' dashboard--sidebar-collapsed':''}${moreExpanded?' dashboard--more-open':''}`}>
-    <a className="skip-link" href="#panel-contenido">Saltar al contenido</a>
     <aside className={`sidebar${expanded?' sidebar--open':''}${sidebarCollapsed?' sidebar--collapsed':''}`} id="panel-nav" onMouseEnter={expandSidebar} onMouseLeave={collapseSidebar} onFocusCapture={expandSidebar} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null)) collapseSidebar();}}>
       <Brand inverse logo={data?.site.editorial?.logo}/><p className="sidebar-context">{names[user.role]}</p>
       <nav aria-label="Navegación del panel">{nav(links[user.role])}</nav>

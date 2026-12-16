@@ -157,7 +157,6 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
   useEffect(()=>()=>{if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);},[]);
   return (
     <div className="public-page">
-      <a className="skip-link" href="#contenido" tabIndex={0}>Saltar al contenido</a>
       <header className="public-header">
         <div className="public-header-inner">
           <Brand logo={logo} />

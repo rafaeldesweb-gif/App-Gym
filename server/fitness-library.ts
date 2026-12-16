@@ -264,10 +264,19 @@ export function fitnessRoutes(config:Config,store:Store,auth:Auth) {
   });
 
   router.get('/fitness/media/:id',async(req,res)=>{
-    const mediaId=z.string().regex(/^media-[a-z0-9-]+$/).parse(req.params.id);const {state}=await access(req,res);const {library}=await load(state);const media=library.media.find(item=>item.id===mediaId&&item.status==='published');if(!media) throw missing();
+    const mediaId=z.string().regex(/^media-[a-z0-9-]+$/).parse(req.params.id);const {state}=await access(req,res);
+    let media=state.fitness.library.media.find(item=>item.id===mediaId&&item.status==='published');
+    if(!config.demo&&remote) {
+      try { media=await remote.readMedia(mediaId)??undefined; }
+      catch { /* La semilla local permite servir el medio si el catálogo remoto no responde. */ }
+    }
+    if(!media) throw missing();
     if(remote&&!config.demo&&media.pathOrUrl.startsWith('fitness/')) return res.redirect(302,await remote.signedMediaUrl(media.pathOrUrl,300));
     if(!media.pathOrUrl.startsWith('/media/')) throw unavailable('El medio no tiene una ruta autorizada');
-    res.redirect(302,media.pathOrUrl);
+    const bundledExerciseAnimation=/^\/media\/exercises\/(remo|sentadilla|plancha)\.gif$/.test(media.pathOrUrl);
+    const acceptsWebp=/(?:^|,)\s*image\/webp\s*(?=,|$)/i.test(req.get('Accept')??'');
+    if(bundledExerciseAnimation) res.vary('Accept');
+    res.redirect(302,bundledExerciseAnimation&&acceptsWebp?media.pathOrUrl.replace(/\.gif$/,'.webp'):media.pathOrUrl);
   });
   return router;
 }

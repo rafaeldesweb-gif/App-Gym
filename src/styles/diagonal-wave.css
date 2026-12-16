@@ -86,3 +86,27 @@
   .liquid-wave-layer--incoming .page-stack>*,
   .liquid-wave-transition--active .wave-title-char {animation:none;opacity:1;transform:none}
 }
+
+/* En pantallas estrechas anima una sola vista para reducir pintura y trabajo de layout. */
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .liquid-wave-transition--active .liquid-wave-layer--incoming {
+    animation:mobile-wave-in 200ms cubic-bezier(.22,1,.36,1) both;
+  }
+  .liquid-wave-layer--incoming .wave-item,
+  .liquid-wave-layer--incoming .dash-content>*,
+  .liquid-wave-layer--incoming .public-page>*,
+  .liquid-wave-layer--incoming .page-stack>* {
+    animation:none;
+    opacity:1;
+    transform:none;
+  }
+  .liquid-wave-transition--active .wave-title-char {
+    animation:none;
+    opacity:1;
+    transform:none;
+  }
+}
+@keyframes mobile-wave-in {
+  from { opacity:.85; transform:translate3d(0,6px,0); }
+  to { opacity:1; transform:none; }
+}

@@ -152,7 +152,9 @@ test('reserva atómica, agenda, controles de cuenta, CSRF y hora de verano',asyn
   if(process.env.FFMPEG_PATH&&process.env.FFPROBE_PATH) assert.equal((await request('/site/editorial/video','DELETE',null,superadmin)).status,204);
   assert.equal((await request('/site','PATCH',{editorial:{video:'https://example.invalid/video.mp4'}},superadmin)).status,422);
   assert.equal((await request('/slots','POST',{localStart:'2027-03-28T02:30',minutes:30},trainer)).status,422);
-  const publishedStart=new Date(Date.now()+48*60*60*1000).toISOString();
+  // Mantén esta franja fuera de las 14 jornadas de demo sembradas para que
+  // el caso pruebe la publicación y no dependa de la hora exacta del reloj.
+  const publishedStart=new Date(Date.now()+30*24*60*60*1000).toISOString();
   const publishedEnd=new Date(Date.parse(publishedStart)+30*60*1000).toISOString();
   const published=await request('/slots','POST',{start:publishedStart,end:publishedEnd},trainer);
   assert.equal(published.status,201);
