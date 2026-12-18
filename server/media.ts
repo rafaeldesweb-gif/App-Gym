@@ -161,7 +161,7 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
         current.avatarPath=objectPath;
         if(previousPath&&previousPath!==objectPath) enqueue(state,`avatar-delete:${previousPath}`,'avatar-delete',{objectPath:previousPath});
       });
-      res.json({url:'/api/v1/profile/avatar'});
+      res.json({url:`/api/v1/profile/avatar?userId=${encodeURIComponent(user.id)}`});
     } catch(error) {
       await remove(objectPath,avatarBucket).catch(()=>{});
       throw error;
@@ -175,7 +175,10 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     const path=target.avatarPath;
     if(!path||!avatarPattern.test(path)) throw missing();
     res.type('image/webp').set('Cache-Control','private, no-store');
-    if(config.demo) return res.sendFile(disk(path,avatarPattern),{cacheControl:false});
+    if(config.demo) {
+      const data=await readFile(disk(path,avatarPattern)).catch(()=>{throw missing();});
+      return res.send(data);
+    }
     const result=await auth.secret!.storage.from(avatarBucket).download(path);
     if(result.error) throw unavailable('No se pudo cargar el avatar');
     res.send(Buffer.from(await result.data.arrayBuffer()));

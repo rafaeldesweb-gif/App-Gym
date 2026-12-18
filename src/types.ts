@@ -238,11 +238,14 @@ export interface Membership {
   renewal?: string | null;
 }
 
+export type ThemeId = 'void-purple' | 'gym-green';
+
 export interface Preferences {
   meals: boolean;
   email: boolean;
   push: boolean;
   progress: boolean;
+  theme: ThemeId;
 }
 
 export interface DashboardData {

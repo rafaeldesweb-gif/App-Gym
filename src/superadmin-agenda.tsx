@@ -98,7 +98,7 @@ function DayTimeline({ items, bookings, date, zone, opening, trainers, administr
   const people = [
     ...trainers.map(person => ({ ...person, kind: 'Entrenador' })),
     ...administrators.map(person => ({ ...person, kind: 'Administrativo' })),
-  ].map((person, index) => ({ ...person, color: ['#24d6a5', '#7de8ff', '#d7ff70', '#ff9d68', '#c7a6ff', '#f27c9b'][index % 6] }));
+  ].map((person, index) => ({ ...person, color: ['var(--theme-chart-accent)', 'var(--void-violet)', 'var(--void-neon)', '#ff9d68', '#c7a6ff', '#f27c9b'][index % 6] }));
   const visibleRanges = [...opening, ...people.flatMap(person => person.ranges), ...localBookings.map(booking => ({ start: booking.localStart, end: booking.localEnd }))];
   const visibleStart = visibleRanges.length ? Math.max(0, Math.floor(Math.min(...visibleRanges.map(range => clockMinutes(range.start))) / 60) * 60) : 7 * 60;
   const visibleEnd = visibleRanges.length ? Math.min(24 * 60, Math.ceil(Math.max(...visibleRanges.map(range => clockMinutes(range.end))) / 60) * 60) : 19 * 60;

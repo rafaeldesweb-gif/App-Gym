@@ -108,7 +108,7 @@ type ActivityMetric = { key: 'trainings' | 'sets' | 'volume' | 'maxLoad'; label:
 
 const activityMetrics: ActivityMetric[] = [
   { key: 'trainings', label: 'Entrenamientos', color: '#24D6A5', unit: '' },
-  { key: 'sets', label: 'Series registradas', color: '#D7FF70', unit: '' },
+  { key: 'sets', label: 'Series registradas', color: 'var(--theme-chart-accent)', unit: '' },
   { key: 'volume', label: 'Volumen registrado', color: '#7DE8FF', unit: ' kg' },
   { key: 'maxLoad', label: 'Mayor carga de una serie', color: '#FF8D70', unit: ' kg' },
 ];
@@ -185,7 +185,7 @@ type MeasurementMetric = { key: 'weight' | 'waist' | 'height'; label: string; un
 
 const measurementMetrics: MeasurementMetric[] = [
   { key: 'weight', label: 'Peso', unit: 'kg', color: '#24D6A5' },
-  { key: 'waist', label: 'Cintura', unit: 'cm', color: '#D7FF70' },
+  { key: 'waist', label: 'Cintura', unit: 'cm', color: 'var(--theme-chart-accent)' },
   { key: 'height', label: 'Altura', unit: 'cm', color: '#7DE8FF' },
 ];
 

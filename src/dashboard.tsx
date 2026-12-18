@@ -16,7 +16,8 @@ import {EditorialMediaEditor} from './site-editorial';
 import {AnalysisPanel} from './analysis';
 import {FitnessLibrary,FitnessPlanSummary} from './fitness-library';
 import {FitnessNutritionLibrary} from './fitness-nutrition-library';
-import type {DashboardData,Preferences,Role,User} from './types';
+import type {DashboardData,Preferences,Role,ThemeId,User} from './types';
+import {applyAppTheme} from './theme';
 import {Brand,Empty,Feedback,Loading,Panel,ScrollToTop,StyledSelect,UserAvatar,WaveTitle} from './ui';
 
 const entries={
@@ -295,10 +296,11 @@ function SiteSettings({data,user,refresh}:{data:DashboardData;user:User;refresh:
 
 function Account({user,avatarUrl,onAvatarChange,onLogout}:{user:User;avatarUrl?:string;onAvatarChange:(url?:string)=>void;onLogout:()=>Promise<void>}) {
   const [flags,setFlags]=useState<Preferences>();
+  const [themeSelection,setThemeSelection]=useState<ThemeId>('void-purple');
   const [avatarPreview,setAvatarPreview]=useState(avatarUrl);
   const [avatarFile,setAvatarFile]=useState<File>();
   const {busy,error,message,run,setError}=useAction();
-  useEffect(()=>{const controller=new AbortController();void api<Preferences>('/preferences',{signal:controller.signal}).then(setFlags).catch(issue=>{if(!controller.signal.aborted) setError(messageOf(issue));});return ()=>controller.abort();},[setError]);
+  useEffect(()=>{const controller=new AbortController();void api<Preferences>('/preferences',{signal:controller.signal}).then(value=>{setFlags(value);setThemeSelection(value.theme);applyAppTheme(value.theme);}).catch(issue=>{if(!controller.signal.aborted) setError(messageOf(issue));});return ()=>controller.abort();},[setError]);
   useEffect(()=>{setAvatarPreview(avatarUrl);},[avatarUrl]);
   async function push() {
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) throw new Error('Este navegador no dispone de notificaciones push.');
@@ -319,7 +321,7 @@ function Account({user,avatarUrl,onAvatarChange,onLogout}:{user:User;avatarUrl?:
       const body=new FormData();
       body.append('avatar',file);
       const result=await api<{url:string}>('/profile/avatar',{method:'POST',body});
-      const nextUrl=`${result.url}?v=${Date.now()}`;
+      const nextUrl=`${result.url}${result.url.includes('?')?'&':'?'}v=${Date.now()}`;
       onAvatarChange(nextUrl);
       setAvatarPreview(nextUrl);
       setAvatarFile(undefined);
@@ -336,6 +338,24 @@ function Account({user,avatarUrl,onAvatarChange,onLogout}:{user:User;avatarUrl?:
   }
   function removeAvatar() {
     void run('avatar-remove',async()=>{await api('/profile/avatar',{method:'DELETE'});onAvatarChange(undefined);setAvatarPreview(undefined);setAvatarFile(undefined);},'Avatar eliminado.');
+  }
+  function selectTheme(nextTheme:ThemeId) {
+    if(nextTheme===themeSelection||busy) return;
+    const previousTheme=themeSelection;
+    setThemeSelection(nextTheme);
+    applyAppTheme(nextTheme);
+    void run('theme',async()=>{
+      try {
+        const next=await write<Preferences>('/preferences',{theme:nextTheme},'PATCH');
+        setFlags(current=>current?{...current,...next}:next);
+        setThemeSelection(next.theme);
+        applyAppTheme(next.theme);
+      } catch(issue) {
+        setThemeSelection(previousTheme);
+        applyAppTheme(previousTheme);
+        throw issue;
+      }
+    },'Tema guardado.');
   }
   return <div className="page-stack"><Feedback text={message}/><Feedback text={error} error/>
     <Panel title="Mi cuenta"><div className="account-settings-card">
@@ -361,7 +381,12 @@ function Account({user,avatarUrl,onAvatarChange,onLogout}:{user:User;avatarUrl?:
         <button type="button" className="button button--outline account-logout-button" onClick={()=>void onLogout()}>Cerrar sesión</button>
       </section>
     </div></Panel>
-    <Panel title="Avisos y datos de progreso" className="preferences-panel">{flags?<form className="form preferences-form" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);const next={meals:form.has('meals'),email:form.has('email'),push:form.has('push'),progress:form.has('progress')};void run('preferences',async()=>{if(!flags.push&&next.push){const {publicKey}=await api<{publicKey:string|null}>('/push/key');if(!publicKey) throw new Error('Las notificaciones push aún no están disponibles.');}setFlags(await write<Preferences>('/preferences',next,'PATCH'));if(!flags.push&&next.push){try {await push();}catch(issue){setFlags(await write<Preferences>('/preferences',{push:false},'PATCH'));throw issue;}}},'Preferencias guardadas.');}}>
+    {user.role==='Superadmin'&&<Panel title="Tema visual" className="theme-panel"><div className="theme-selector-form">
+      <fieldset className="theme-selector"><legend>Elige un tema para tu perfil</legend><div className="theme-options">
+        {([['void-purple','Void Purple','La combinación actual'],['gym-green','Verde gimnasio','La combinación anterior']] as const).map(([id,label,description])=><label className={`theme-option${themeSelection===id?' theme-option--selected':''}`} key={id}><input type="radio" name="theme" value={id} checked={themeSelection===id} onChange={()=>selectTheme(id)}/><span className={`theme-swatch theme-swatch--${id}`} aria-hidden="true"><span/><span/><span/></span><span className="theme-option-copy"><strong>{label}</strong><small>{description}</small></span><span className="theme-option-check" aria-hidden="true">✓</span></label>)}
+      </div></fieldset>
+    </div></Panel>}
+    <Panel title="Avisos" className="preferences-panel">{flags?<form className="form preferences-form" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);const next={meals:form.has('meals'),email:form.has('email'),push:form.has('push'),progress:form.has('progress')};void run('preferences',async()=>{if(!flags.push&&next.push){const {publicKey}=await api<{publicKey:string|null}>('/push/key');if(!publicKey) throw new Error('Las notificaciones push aún no están disponibles.');}setFlags(await write<Preferences>('/preferences',next,'PATCH'));if(!flags.push&&next.push){try {await push();}catch(issue){setFlags(await write<Preferences>('/preferences',{push:false},'PATCH'));throw issue;}}},'Preferencias guardadas.');}}>
       {([['meals','Permitir recibir avisos de Nutrición'],['email','Permitir recibir avisos de Fitness'],['progress','Consiento el registro de peso, cintura y altura para consultar mi progreso. Puedo retirar este consentimiento y borrar las mediciones.']] as const).filter(([key])=>key!=='progress'||(['Usuario','Administrativo','Entrenador'] as Role[]).includes(user.role)).map(([key,label])=><label key={`${key}:${flags[key]}`} className="check"><input className="preference-radio" type="checkbox" name={key} defaultChecked={flags[key]}/>{label}</label>)}
       <button className="button button--primary" disabled={!!busy}>Guardar preferencias</button></form>:<Loading/>}</Panel>
   </div>;

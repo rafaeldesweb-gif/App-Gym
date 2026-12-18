@@ -555,12 +555,13 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
   });
   router.get('/preferences',async(req,res)=>{
     const {state,user}=await auth.access(req,res);
-    res.json(state.preferences[user.id]??defaults);
+    res.json({...defaults,...state.preferences[user.id]});
   });
   router.patch('/preferences',async(req,res)=>{
-    const body=z.strictObject({meals:z.boolean(),email:z.boolean(),push:z.boolean(),progress:z.boolean()}).partial().parse(req.body);
+    const body=z.strictObject({meals:z.boolean(),email:z.boolean(),push:z.boolean(),progress:z.boolean(),theme:z.enum(['void-purple','gym-green'])}).partial().parse(req.body);
     const output=await change(req,res,undefined,(state,user)=>{
-      const previous=state.preferences[user.id]??defaults;
+      const previous={...defaults,...state.preferences[user.id]};
+      if(body.theme!==undefined&&user.role!=='Superadmin') throw forbidden();
       if(body.progress&&user.role!=='Usuario') throw forbidden();
       if(body.progress!==undefined&&body.progress!==previous.progress) {
         state.consent.push({userId:user.id,allowed:body.progress,version:'2026-12-08',at:now()});

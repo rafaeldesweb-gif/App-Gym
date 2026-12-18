@@ -21,7 +21,8 @@ export type RoutineItem = {id:string; name:string; sets:number; reps:number; res
 export type Routine = {id:string; trainerId:string; memberId:string; siteId:string; title:string; level:string; objective:string; days:number; items:RoutineItem[]; at:string; version:number; fitnessBundleId?:string};
 export type TrainingSession = {id:string; userId:string; routineId:string; at:string; note:string; routineTitle?:string; sets:{itemId:string; itemName?:string; reps:number; load:number; duration:number}[]};
 export type Progress = {id:string; userId:string; at:string; weight:number|null; waist:number|null; height:number|null};
-export type Preferences = {meals:boolean; email:boolean; push:boolean; progress:boolean};
+export type ThemeId = 'void-purple' | 'gym-green';
+export type Preferences = {meals:boolean; email:boolean; push:boolean; progress:boolean; theme:ThemeId};
 export type Ingredient = {name:string; amount:number; unit:string; fdcId?:number};
 export type Recipe = {id:string; siteId:string; title:string; description:string; servings:number; prep:number; cook:number; kcal:number; protein:number; carbs:number; fat:number; image:string; allergens:string[]; ingredients:Ingredient[]; steps:string[]; stepsMedia?:string[]; utensils?:string[]; substitutions?:string[]; routineIds?:string[]; source?:string};
 export type Meal = {id:string; userId:string; day:string; label:string; time:string; recipeId:string};
@@ -42,7 +43,7 @@ export type StoryReport = {id:string; storyId:string; userId:string; reason:stri
 export type Job = {id:string; key:string; kind:string; payload:Record<string,string>; due:number; attempts:number; lease:number; claim:string|null; status:'ready'|'done'|'dead'};
 export type WebPush = {endpoint:string; keys:{auth:string; p256dh:string}};
 export type State = {
-  demo:boolean; sites:Site[]; users:User[]; staffSchedules:StaffSchedule[]; slots:Slot[]; bookings:Booking[];
+  demo:boolean; demoRevokedSessions:string[]; sites:Site[]; users:User[]; staffSchedules:StaffSchedule[]; slots:Slot[]; bookings:Booking[];
   assignments:{trainerId:string; memberId:string; siteId:string}[]; routines:Routine[];
   fitness:FitnessState; fitnessAssignments:FitnessAssignment[];
   sessions:TrainingSession[]; progress:Progress[]; preferences:Record<string,Preferences>;
@@ -57,7 +58,7 @@ export type State = {
   blackouts:{id:string; trainerId:string; siteId:string; start:string; end:string; reason:string}[];
 };
 
-export const defaults: Preferences = {meals:false,email:false,push:false,progress:false};
+export const defaults: Preferences = {meals:false,email:false,push:false,progress:false,theme:'void-purple'};
 export const now = () => new Date().toISOString();
 export function enqueue(state: State, key:string, kind:string, payload:Job['payload'], due=Date.now()) {
   if (!state.jobs.some(job=>job.key===key)) {
@@ -130,7 +131,7 @@ export function nutrition(items:Ingredient[], servings:number) {
 
 export function seedState(demo:boolean):State {
   const state:State = {
-    demo, sites:[], users:[], staffSchedules:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
+    demo, demoRevokedSessions:[], sites:[], users:[], staffSchedules:[], slots:[], bookings:[], assignments:[], routines:[],sessions:[],progress:[],
     fitness:seedFitnessState(), fitnessAssignments:[],
     preferences:{},consent:[],recipes:[],recipePreferences:{},meals:[],notices:[],messages:[],stories:[],reports:[],
     plans:[],memberships:[],payments:[],invoices:[],audit:[],appActivity:[],accessCredentials:[],accessEvents:[],attendance:[],jobs:[],stripeEvents:{},stripeCustomers:[],

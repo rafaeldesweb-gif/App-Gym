@@ -4,7 +4,8 @@ import { WifiOff } from 'lucide-react';
 import { api, messageOf, write } from './api';
 import { LiquidWaveTransition } from './components/LiquidWaveTransition';
 import { Access, Landing, Privacy } from './public';
-import type { PublicData, User } from './types';
+import type { Preferences, PublicData, User } from './types';
+import { applyAppTheme, defaultTheme } from './theme';
 import { Brand, Feedback, Loading, ScrollToTop, WaveTitle } from './ui';
 import './styles.css';
 import './styles/palette.css';
@@ -67,6 +68,18 @@ function App() {
   const [sessionMessage, setSessionMessage] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
   const hasNavigated = useRef(false);
+
+  useEffect(() => {
+    if (!user) {
+      applyAppTheme(defaultTheme);
+      return;
+    }
+    const controller = new AbortController();
+    void api<Preferences>('/preferences', { signal: controller.signal })
+      .then(value => applyAppTheme(value.theme))
+      .catch(() => { if (!controller.signal.aborted) applyAppTheme(defaultTheme); });
+    return () => controller.abort();
+  }, [user?.id]);
 
   useEffect(() => {
     // Conservamos este tratamiento para enlaces antiguos o de recuperación

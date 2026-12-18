@@ -308,27 +308,37 @@ test('permite enviar mensajes de texto desde Avisos', async ({page})=>{
   await login(page,'Administrativo');
   await page.goto('/app/avisos');
   await expect(page.getByRole('heading',{name:'Mensajes',exact:true})).toBeVisible();
+  expect(await page.locator('body').evaluate(element => getComputedStyle(element).backgroundImage)).toContain('rgba(91, 35, 149, 0.3)');
   await expect(page.getByRole('heading',{name:'Roles de la sede',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Usuarios',exact:true})).toBeVisible();
   const contact=page.getByRole('button',{name:/Álex Serra/}).first();
   await expect(contact).toBeVisible();
   await contact.click();
+  await expect(page.locator('.messages-thread')).toHaveCSS('background-color','rgb(229, 212, 250)');
   await expect(contact).toHaveClass(/messages-contact--selected/);
   expect(await contact.evaluate(element=>{
     const strong=element.querySelector('strong');
     const small=element.querySelector('small');
     return [getComputedStyle(element).color,strong&&getComputedStyle(strong).color,small&&getComputedStyle(small).color];
-  })).toEqual(['rgb(6, 34, 25)','rgb(6, 34, 25)','rgb(40, 82, 71)']);
+  })).toEqual(['rgb(22, 13, 36)','rgb(22, 13, 36)','rgb(22, 13, 36)']);
   await page.locator('#message-text').fill('Mensaje de prueba desde administración.');
   const send=page.getByRole('button',{name:'Enviar',exact:true});
   await expect(send).toHaveCSS('position','absolute');
   await expect(send).toHaveCSS('font-size','0px');
+  await expect(send).toHaveCSS('width','48px');
+  await expect(send).toHaveCSS('height','48px');
+  await expect(page.locator('.messages-icon-button').first()).toHaveCSS('width','44px');
+  await expect(page.locator('.messages-icon-button').first()).toHaveCSS('height','44px');
+  await expect(send.locator('svg')).toHaveCSS('width','24px');
+  await expect(send.locator('svg')).toHaveCSS('height','24px');
   await expect(send.locator('svg')).toBeVisible();
   await send.click();
   const sentBubble=page.locator('.message-bubble').filter({hasText:'Mensaje de prueba desde administración.'});
   await expect(sentBubble).toBeVisible();
   await expect(sentBubble.locator('.message-status')).toHaveAttribute('aria-label','Mensaje enviado');
   await expect(sentBubble.locator('.message-status svg')).toHaveCount(1);
+  await expect(sentBubble.locator('.message-status svg')).toHaveCSS('width','15px');
+  await expect(sentBubble.locator('.message-status svg')).toHaveCSS('stroke-width','3px');
   expect(await sentBubble.evaluate(element => {
     const bubble=element.getBoundingClientRect();
     const status=element.querySelector<HTMLElement>('.message-status')!.getBoundingClientRect();
@@ -432,9 +442,12 @@ test('amplía las imágenes de mensajes y permite cerrarlas', async ({page})=>{
   const imageButton=page.locator('.message-image-button').last();
   await expect(imageButton).toBeVisible();
   await expect(imageButton.locator('img')).toHaveCSS('object-fit','contain');
+  await expect(imageButton).toHaveCSS('background-color','rgb(48, 22, 77)');
+  await expect(imageButton.locator('img')).toHaveCSS('background-color','rgb(48, 22, 77)');
   await imageButton.click();
   const dialog=page.locator('.message-image-dialog');
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS('background-color','rgb(22, 13, 36)');
   const expanded=dialog.locator('.message-image-dialog-image');
   await expect(expanded).toBeVisible();
   const box=await expanded.boundingBox();
@@ -482,7 +495,7 @@ test('todos los roles pueden buscar socios desde el desplegable', async ({page})
   await expect(page.getByRole('heading',{name:'Lucía Martín',exact:true})).toBeVisible();
 });
 
-test('previsualiza el avatar desde ajustes antes de guardarlo', async ({page})=>{
+test('previsualiza, guarda y conserva el avatar desde ajustes', async ({page})=>{
   await login(page,'Usuario');
   await page.goto('/app/ajustes');
   await expect(page.getByText('Datos de la cuenta',{exact:true})).toHaveCount(0);
@@ -497,6 +510,12 @@ test('previsualiza el avatar desde ajustes antes de guardarlo', async ({page})=>
   });
   await expect(save).toBeEnabled();
   await expect(page.getByText('Vista previa lista. Pulsa “Guardar avatar” para aplicar el cambio.',{exact:true})).toBeVisible();
+  await save.click();
+  await expect(page.getByText('Avatar actualizado.',{exact:true})).toBeVisible();
+  await expect.poll(() => page.locator('.account-avatar-preview img').evaluate((image:HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.reload();
+  await expect(page.locator('.account-avatar-preview img')).toBeVisible();
+  await expect.poll(() => page.locator('.account-avatar-preview img').evaluate((image:HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   const logout=page.locator('.account-profile-details').getByRole('button',{name:'Cerrar sesión',exact:true});
   await expect(logout).toBeVisible();
   await expect(logout).toHaveCSS('justify-self','center');
@@ -587,6 +606,28 @@ test('muestra preferencias circulares y centra su guardado', async ({page})=>{
   await expect(panel.locator('.preference-radio').first()).toHaveCSS('border-radius','50%');
 });
 
+test('el Superadmin puede cambiar y conservar su tema visual', async ({page})=>{
+  await login(page,'Superadmin');
+  await page.goto('/app/ajustes');
+  const panel=page.locator('.theme-panel');
+  const green=panel.locator('input[name="theme"][value="gym-green"]');
+  const purple=panel.locator('input[name="theme"][value="void-purple"]');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('radio')).toHaveCount(2);
+  try {
+    await green.check({force:true});
+    await expect(page.locator('html')).toHaveAttribute('data-app-theme','gym-green');
+    await expect(page.getByRole('status').filter({hasText:'Tema guardado.'})).toBeVisible();
+    await page.reload();
+    await expect(green).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-app-theme','gym-green');
+  } finally {
+    await purple.check({force:true});
+    await expect(page.locator('html')).toHaveAttribute('data-app-theme','void-purple');
+    await expect(page.getByRole('status').filter({hasText:'Tema guardado.'})).toBeVisible();
+  }
+});
+
 for (const role of roles) {
   test(`abre el panel con la sesión de ${role}`, async ({ page }) => {
     await login(page, role);
@@ -636,6 +677,7 @@ test('el Superadmin consulta el almanaque operativo de la sede', async ({ page }
   await expect(page.getByRole('heading', { name: 'Entrenadores trabajando' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Administrativos trabajando' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Citas de socios' })).toBeVisible();
+  await expect(page.locator('.superadmin-calendar .calendar-heading strong')).toHaveCSS('color','rgb(184, 139, 232)');
   await expect(page.getByText('Marcos Vega', { exact: true })).toBeVisible();
   await expect(page.getByText('Elena Ruiz', { exact: true })).toBeVisible();
   await page.locator('.agenda-calendar-day').nth(10).click();
@@ -644,6 +686,8 @@ test('el Superadmin consulta el almanaque operativo de la sede', async ({ page }
   await expect(page.getByText('No se trabaja', { exact: true }).first()).toBeVisible();
   await page.setViewportSize({ width: 320, height: 720 });
   expect(await page.locator('html').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await page.goto('/app/sede');
+  await expect(page.getByRole('button',{name:'Desactivar',exact:true}).first()).toHaveCSS('background-image','linear-gradient(145deg, rgb(48, 22, 77), rgb(22, 13, 36))');
 });
 
 test('el Superadmin consulta los catálogos de rutinas y nutrición', async ({ page }) => {

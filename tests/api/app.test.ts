@@ -125,6 +125,23 @@ test('acepta el origen que coincide con el host público de la petición',async 
   assert.equal(response.status,200);
 });
 
+test('la sesión de demostración se puede validar desde otra instancia del servidor',async t=>{
+  const {login,store,config}=await serverFixture(t);
+  const cookie=await login('Usuario');
+  const secondApp=createApp(config,store).app;
+  const secondServer=secondApp.listen(0,'127.0.0.1');
+  await once(secondServer,'listening');
+  t.after(async()=>{
+    secondServer.closeAllConnections();
+    await new Promise(resolve=>secondServer.close(resolve));
+  });
+  const address=secondServer.address();
+  assert.ok(address&&typeof address!=='string');
+  const response=await fetch(`http://127.0.0.1:${address.port}/api/v1/session`,{headers:{Origin:config.origin,Cookie:cookie}});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).user.role,'Usuario');
+});
+
 test('mensajería privada admite texto, imagen y audio entre roles autorizados',async t=>{
   const {request,login}=await serverFixture(t);
   const admin=await login('Administrativo');
@@ -197,7 +214,8 @@ test('reserva atómica, agenda, controles de cuenta, CSRF y hora de verano',asyn
   avatarForm.set('avatar',new Blob([await readFile('public/media/gym-training.webp')],{type:'image/webp'}),'avatar.webp');
   const avatar=await request('/profile/avatar','POST',avatarForm,socio);
   assert.equal(avatar.status,200);
-  assert.equal((await (await request('/session','GET',null,socio)).json()).user.avatarUrl,'/api/v1/profile/avatar');
+  const sessionAvatar=(await (await request('/session','GET',null,socio)).json()).user.avatarUrl;
+  assert.match(sessionAvatar,/^\/api\/v1\/profile\/avatar\?userId=[0-9a-f-]{36}$/);
   assert.equal((await request('/profile/avatar','GET',null,socio)).status,200);
   assert.equal((await request('/profile/avatar','DELETE',null,socio)).status,204);
   assert.equal((await request('/profile/avatar','GET',null,socio)).status,404);

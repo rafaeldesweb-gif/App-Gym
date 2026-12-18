@@ -32,7 +32,7 @@ function Chart({title,description,values,labels,color,format=value=>String(value
 }
 
 const definitions:[SeriesKey,string,string,string,typeof UsersRound][]=[
-  ['members','Socios registrados','Acumulado de altas por día','#d7ff70',UsersRound],
+  ['members','Socios registrados','Acumulado de altas por día','var(--theme-chart-accent)',UsersRound],
   ['paidMembers','Cuotas pagadas','Socios con un pago registrado cada día','#24d6a5',ClipboardCheck],
   ['unpaidMembers','Cuotas no pagadas','Socios con saldo pendiente cada día','#ffad7a',UserRound],
   ['bookings','Citas con entrenadores','Solicitudes de cita por día','#7de8ff',BarChart3],
@@ -43,6 +43,6 @@ export function AnalysisPanel({analysis,currency}:{analysis?:AnalysisData;curren
   const money=(value:number)=>formatMoney(value,currency);
   return <section className="analysis-panel" aria-labelledby="analysis-title">
     <header className="analysis-panel__header"><div><p className="eyebrow">Lectura de actividad</p><h2 id="analysis-title">Análisis</h2><p>Indicadores de la sede durante los últimos 14 días.</p></div><BarChart3 size={24} aria-hidden="true"/></header>
-    <div className="analysis-grid">{definitions.map(([key,title,description,color,icon])=><Chart key={key} title={title} description={description} values={analysis[key]} labels={analysis.labels} color={color} icon={icon}/>)}<Chart title="Ingresos" description="Dinero cobrado por día" values={analysis.income} labels={analysis.labels} color="#b9ff64" format={money} icon={CircleDollarSign}/><Chart title="Uso de la App" description="Entradas y salidas de socios" values={analysis.appEntries} labels={analysis.labels} color="#24d6a5" icon={LogIn} secondary={{values:analysis.appExits,label:'Salidas',color:'#ffad7a'}}/></div>
+    <div className="analysis-grid">{definitions.map(([key,title,description,color,icon])=><Chart key={key} title={title} description={description} values={analysis[key]} labels={analysis.labels} color={color} icon={icon}/>)}<Chart title="Ingresos" description="Dinero cobrado por día" values={analysis.income} labels={analysis.labels} color="var(--theme-chart-accent)" format={money} icon={CircleDollarSign}/><Chart title="Uso de la App" description="Entradas y salidas de socios" values={analysis.appEntries} labels={analysis.labels} color="#24d6a5" icon={LogIn} secondary={{values:analysis.appExits,label:'Salidas',color:'#ffad7a'}}/></div>
   </section>;
 }

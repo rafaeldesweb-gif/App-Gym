@@ -38,6 +38,7 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   // Estados creados antes de la agenda de personal no contienen esta colección.
   // Se normaliza al leer para que sigan siendo compatibles sin perder datos.
   if (!Array.isArray(state.staffSchedules)) state.staffSchedules = [];
+  if (!Array.isArray(state.demoRevokedSessions)) state.demoRevokedSessions = [];
   if (!Array.isArray(state.appActivity)) state.appActivity = [];
   if (!Array.isArray(state.accessCredentials)) state.accessCredentials = [];
   if (!Array.isArray(state.accessEvents)) state.accessEvents = [];

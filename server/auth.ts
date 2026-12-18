@@ -1,3 +1,4 @@
+import {createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
 import {Router} from 'express';
 import type {Request,Response} from 'express';
 import {createClient} from '@supabase/supabase-js';
@@ -13,10 +14,36 @@ import {userStatusInput,userStatusService} from './user-state.ts';
 const ACCESS='gym_access';
 const REFRESH='gym_refresh';
 const DEMO='gym_demo';
+const demoLifetime=86_400_000;
 const email=z.email().max(254).transform(value=>value.toLowerCase());
 const password=z.string().min(12).max(128);
 const options={auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}};
 function unauthenticated() {return new ApiError(401,'Accede a tu cuenta para continuar','UNAUTHENTICATED');}
+
+function demoCookieValue(userId:string,expires:number,nonce:string,key:string) {
+  const payload=`${userId}.${expires}.${nonce}`;
+  const signature=createHmac('sha256',key).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function readDemoCookie(value:unknown,key:string) {
+  if(typeof value!=='string') return undefined;
+  const match=/^([0-9a-f-]{36})\.(\d{13})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/.exec(value);
+  if(!match||!z.uuid().safeParse(match[1]).success) return undefined;
+  const expires=Number(match[2]);
+  if(!Number.isSafeInteger(expires)||expires<=Date.now()) return undefined;
+  const expected=Buffer.from(createHmac('sha256',key).update(`${match[1]}.${expires}.${match[3]}`).digest('base64url'));
+  const supplied=Buffer.from(match[4]);
+  return supplied.length===expected.length&&timingSafeEqual(supplied,expected)
+    ? {id:match[1],expires}
+    : undefined;
+}
+
+function revokeDemoCookie(state:Awaited<ReturnType<Store['read']>>,value:string) {
+  state.demoRevokedSessions=state.demoRevokedSessions.filter(item=>item!==value);
+  state.demoRevokedSessions.push(value);
+  if(state.demoRevokedSessions.length>500) state.demoRevokedSessions.splice(0,state.demoRevokedSessions.length-500);
+}
 
 export function authService(config:Config,store:Store) {
   const provider=()=> {
@@ -44,7 +71,9 @@ export function authService(config:Config,store:Store) {
   const demoSessions=new Map<string,{id:string;expires:number}>();
   async function identity(request:Request,response:Response) {
     if (config.demo && request.cookies[DEMO]) {
-      const session=demoSessions.get(request.cookies[DEMO]);
+      const cookie=request.cookies[DEMO];
+      const session=demoSessions.get(cookie)??readDemoCookie(cookie,config.accessQrSigningKey);
+      if (session && (await store.read()).demoRevokedSessions.includes(cookie)) return null;
       if (session && session.expires>Date.now()) return {id:session.id,assured:true,token:null};
       return null;
     }
@@ -91,7 +120,7 @@ export function authService(config:Config,store:Store) {
   }
   const sessionUser=(user:User,siteName:string,assured:boolean)=>({
     id:user.id,name:user.name,email:user.email,role:user.role,siteId:user.siteId,siteName,
-    ...(user.avatarPath?{avatarUrl:'/api/v1/profile/avatar'}:{}),
+    ...(user.avatarPath?{avatarUrl:`/api/v1/profile/avatar?userId=${encodeURIComponent(user.id)}`}:{}),
     mfaRequired:user.role!=='Usuario'&&!assured,
   });
   async function link(session:Session) {
@@ -151,12 +180,16 @@ export function authService(config:Config,store:Store) {
     const old=req.cookies[DEMO] as string|undefined;
     if (old) demoSessions.delete(old);
     for (const [key,value] of demoSessions) if (value.expires<=Date.now()) demoSessions.delete(key);
-    const key=crypto.randomUUID();
-    demoSessions.set(key,{id:user.id,expires:Date.now()+86_400_000});
-    await store.mutate(draft=>recordAppActivity(draft,scopedUser(draft,user.id),'entrada'));
+    const expires=Date.now()+demoLifetime;
+    const key=demoCookieValue(user.id,expires,randomUUID(),config.accessQrSigningKey);
+    demoSessions.set(key,{id:user.id,expires});
+    await store.mutate(draft=>{
+      if(old) revokeDemoCookie(draft,old);
+      recordAppActivity(draft,scopedUser(draft,user.id),'entrada');
+    });
     res.clearCookie(ACCESS,cookies);
     res.clearCookie(REFRESH,cookies);
-    res.cookie(DEMO,key,{...cookies,maxAge:86_400_000});
+    res.cookie(DEMO,key,{...cookies,maxAge:demoLifetime});
     res.json({user:sessionUser(user,state.sites.find(site=>site.id===user.siteId)?.name??'',true)});
   });
   router.post('/auth/signup',async(req,res)=>{
@@ -272,12 +305,16 @@ export function authService(config:Config,store:Store) {
   });
   router.post('/auth/logout',async(req,res)=>{
     try {
-      if (req.cookies[DEMO]) demoSessions.delete(req.cookies[DEMO]);
+      const demoCookie=req.cookies[DEMO] as string|undefined;
       const current=await identity(req,res);
       if (current) await store.mutate(state=>{
         const user=state.users.find(item=>item.id===current.id&&item.enabled);
         if (user) recordAppActivity(state,user,'salida');
       });
+      if (demoCookie) {
+        demoSessions.delete(demoCookie);
+        await store.mutate(state=>revokeDemoCookie(state,demoCookie));
+      }
       if (current?.token && secret) await secret.auth.admin.signOut(current.token,'local');
     } finally {clear(res);}
     res.status(204).end();

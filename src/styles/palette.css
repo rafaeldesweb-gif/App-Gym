@@ -1,12 +1,18 @@
 :root {
-  --app-lime:#c4ee5e;
-  --app-lime-soft:#dff69b;
-  --app-ink:#102c2a;
-  --app-teal:#087568;
-  --app-bg:#f5f7f9;
-  --app-surface:#ffffff;
-  --app-surface-soft:#e8f2ed;
-  --app-muted:#53636a;
-  --app-line:#dce4e7;
-  --app-shadow:0 18px 45px rgba(16,44,42,.14);
+  --app-violet-950:#160D24;
+  --app-violet-900:#30164D;
+  --app-violet-700:#54258A;
+  --app-violet-500:#8246C6;
+  --app-violet-300:#B88BE8;
+  --app-violet-100:#EBDDFA;
+  --app-lime:var(--app-violet-300);
+  --app-lime-soft:var(--app-violet-100);
+  --app-ink:var(--app-violet-100);
+  --app-teal:var(--app-violet-500);
+  --app-bg:var(--app-violet-950);
+  --app-surface:var(--app-violet-900);
+  --app-surface-soft:var(--app-violet-700);
+  --app-muted:var(--app-violet-300);
+  --app-line:var(--app-violet-700);
+  --app-shadow:0 18px 45px rgba(22,13,36,.42);
 }
