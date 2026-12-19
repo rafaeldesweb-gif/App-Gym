@@ -78,10 +78,23 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
     void loadConversation(selectedId).catch(issue => setLocalError(messageOf(issue)));
   }, [loadConversation, selectedId, selectedRecipients.length]);
 
+  /* El sondeo de la conversación baja de 2 s a 6 s y se detiene mientras la
+     pestaña está oculta; al volver a la vista se consulta de inmediato. */
   useEffect(() => {
     if (!selectedId || selectedRecipients.length) return undefined;
-    const timer = window.setInterval(() => void loadConversation(selectedId, true).catch(issue => setLocalError(messageOf(issue))), 2000);
-    return () => window.clearInterval(timer);
+    const poll = () => void loadConversation(selectedId, true).catch(issue => setLocalError(messageOf(issue)));
+    let timer = window.setInterval(poll, 6000);
+    const sync = () => {
+      window.clearInterval(timer);
+      if (document.hidden) return;
+      poll();
+      timer = window.setInterval(poll, 6000);
+    };
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+    };
   }, [loadConversation, selectedId, selectedRecipients.length]);
 
   useEffect(() => {

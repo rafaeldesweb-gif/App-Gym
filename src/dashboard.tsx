@@ -1,24 +1,29 @@
 import {Activity,ArrowRight,Bell,BookOpenCheck,CalendarDays,Camera,ChevronDown,ChevronUp,CreditCard,Dumbbell,Home,LogOut,Menu,QrCode,ScanLine,Settings,Shield,UsersRound,Utensils,X} from 'lucide-react';
-import {type ChangeEvent,type FormEvent,useCallback,useEffect,useRef,useState} from 'react';
+import {lazy,memo,Suspense,type ChangeEvent,type FormEvent,useCallback,useEffect,useRef,useState} from 'react';
 import {useAction,type Refresh} from './actions';
 import {api,formatDate,formatMoney,messageOf,write} from './api';
 import {Bookings,BookingSummary,PendingBookingActions,bookingStatusText} from './bookings';
 import {Notices,Stories} from './community';
-import {MemberQRCode} from './member-qr-code';
-import {AccessControl} from './access-control';
-import {Nutrition} from './nutrition';
-import {ExerciseCatalog} from './exercise-catalog';
 import {intervalLabel} from './public';
 import {ProgressView,RoutineEditor,Training,TrainingHistoryList} from './training';
-import {SuperadminAgenda} from './superadmin-agenda';
-import {SuperadminNutrition,SuperadminRoutines} from './superadmin-content';
 import {EditorialMediaEditor} from './site-editorial';
 import {AnalysisPanel} from './analysis';
 import {FitnessLibrary,FitnessPlanSummary} from './fitness-library';
-import {FitnessNutritionLibrary} from './fitness-nutrition-library';
 import type {DashboardData,Preferences,Role,ThemeId,User} from './types';
 import {applyAppTheme} from './theme';
 import {Brand,Empty,Feedback,Loading,Panel,ScrollToTop,StyledSelect,UserAvatar,WaveTitle} from './ui';
+
+/* Las secciones que no se ven al abrir el panel se descargan al entrar en ellas,
+   de modo que el chunk principal arranca más ligero y cada pantalla paga solo
+   la parte que necesita. */
+const AccessControl=lazy(async()=>({default:(await import('./access-control')).AccessControl}));
+const MemberQRCode=lazy(async()=>({default:(await import('./member-qr-code')).MemberQRCode}));
+const SuperadminAgenda=lazy(async()=>({default:(await import('./superadmin-agenda')).SuperadminAgenda}));
+const FitnessNutritionLibrary=lazy(async()=>({default:(await import('./fitness-nutrition-library')).FitnessNutritionLibrary}));
+const Nutrition=lazy(async()=>({default:(await import('./nutrition')).Nutrition}));
+const ExerciseCatalog=lazy(async()=>({default:(await import('./exercise-catalog')).ExerciseCatalog}));
+const SuperadminNutrition=lazy(async()=>({default:(await import('./superadmin-content')).SuperadminNutrition}));
+const SuperadminRoutines=lazy(async()=>({default:(await import('./superadmin-content')).SuperadminRoutines}));
 
 const entries={
   inicio:{name:'Inicio',icon:Home},
@@ -59,6 +64,54 @@ const quickLinks:Record<Role,Section[]>={
 };
 const names:Record<Role,string>={Usuario:'Mi espacio',Entrenador:'Panel de entrenador',Administrativo:'Panel administrativo',Superadmin:'Panel de superadmin'};
 type Props={user:User;location:string;onLogout:()=>Promise<void>;onSessionExpired:()=>void;online:boolean};
+
+type DashContentProps={
+  data:DashboardData|undefined;
+  user:User;
+  section:Section;
+  title:string;
+  issue:string;
+  refresh:Refresh;
+  location:string;
+  libraryBundleId?:string;
+  routineFitnessBundleId?:string;
+  avatarUrl?:string;
+  updateAvatar:(url?:string)=>void;
+  onLogout:()=>Promise<void>;
+  onSessionExpired:()=>void;
+};
+
+/**
+ * El contenido del panel queda aislado con memo para que los cambios de estado
+ * del armazón (barra lateral al pasar el ratón, menú inferior, aviso de sesión)
+ * no obliguen a volver a renderizar todas las secciones de la pantalla.
+ */
+const DashContent=memo(function DashContent({data,user,section,title,issue,refresh,location,libraryBundleId,routineFitnessBundleId,avatarUrl,updateAvatar,onLogout,onSessionExpired}:DashContentProps) {
+  return <main className="dash-content" id="panel-contenido">
+    <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
+    {issue&&<Feedback text={issue} error/>}
+    {!data&&(!issue?<Loading label="Consultando tu panel…"/>:<button className="button button--outline" onClick={()=>void refresh()}>Volver a consultar</button>)}
+    <Suspense fallback={<Loading label="Cargando la sección…"/>}>
+      {data&&section==='inicio'&&<Overview data={data} user={user} refresh={refresh}/>}
+      {data&&section==='agenda'&&user.role==='Superadmin'&&<SuperadminAgenda site={data.site}/>}
+      {data&&((section==='agenda'&&user.role!=='Superadmin')||section==='reservas')&&<Bookings data={data} user={user} refresh={refresh}/>}
+      {data&&section==='rutina'&&<Training data={data} refresh={refresh}/>}
+      {data&&section==='rutinas'&&(user.role==='Superadmin'?<SuperadminRoutines data={data}/>:<div className="page-stack"><RoutineEditor data={data} refresh={refresh} fitnessBundleId={routineFitnessBundleId}/><ExerciseCatalog/></div>)}
+      {data&&section==='biblioteca'&&<FitnessLibrary data={data} user={user} refresh={refresh} bundleId={libraryBundleId} onSessionExpired={onSessionExpired}/>}
+      {data&&section==='biblioteca-nutricion'&&<FitnessNutritionLibrary user={user} site={data.site} refresh={refresh}/>}
+      {data&&section==='nutricion'&&(user.role==='Superadmin'?<SuperadminNutrition data={data}/>:<Nutrition data={data} refresh={refresh}/>)}
+      {data&&section==='progreso'&&<ProgressView data={data} refresh={refresh}/>}
+      {data&&section==='qr'&&<MemberQRCode user={user}/>}
+      {data&&section==='acceso'&&(user.role==='Administrativo'||user.role==='Superadmin')&&<AccessControl user={user} />}
+      {data&&section==='historias'&&<Stories data={data} user={user} refresh={refresh}/>}
+      {data&&section==='avisos'&&<Notices data={data} user={user} refresh={refresh}/>}
+      {data&&section==='cuotas'&&<Billing data={data} user={user} location={location} refresh={refresh}/>}
+      {data&&section==='socios'&&<Members data={data} user={user} refresh={refresh}/>}
+      {data&&section==='sede'&&<SiteSettings data={data} user={user} refresh={refresh}/>}
+      {data&&section==='ajustes'&&<Account user={user} avatarUrl={avatarUrl} onAvatarChange={updateAvatar} onLogout={onLogout}/>}
+    </Suspense>
+  </main>;
+});
 const statusLabel=(value:string)=>({active:'Activa',canceled:'Cancelada',trialing:'En prueba',past_due:'Pago pendiente',paid:'Pagado',pending:'En verificación',failed:'Fallido',refunded:'Reembolsado',partially_refunded:'Reembolso parcial',disputed:'En disputa',open:'Pendiente',void:'Anulada',uncollectible:'Incobrable',draft:'Borrador'}[value]??value);
 
 export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props) {
@@ -87,17 +140,23 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
       bookings:current.bookings.map(item=>({...item,...(item.memberId===user.id?{memberAvatarUrl:url}:{}),...(item.trainerId===user.id?{trainerAvatarUrl:url}:{})})),
     }:current);
   },[user.id]);
+  const loadedAt=useRef(0);
   const refresh=useCallback(async()=>{
     try {
       setData(await api<DashboardData>('/dashboard'));
+      loadedAt.current=Date.now();
       setIssue('');
     } catch(error) {
       if((error as {status?:number}).status===401) onSessionExpired();
       else setIssue(messageOf(error));
     }
   },[onSessionExpired]);
+  /* El payload de /dashboard es el mismo para todas las secciones: cambiar de
+     pantalla no debe volver a pedirlo. Solo se repite la consulta si aún no hay
+     datos o si los que hay superan un minuto de antigüedad. */
   useEffect(()=>{
-    if(online) void refresh();
+    if(!online) return;
+    if(!loadedAt.current||Date.now()-loadedAt.current>60_000) void refresh();
   },[online,refresh,location]);
   useEffect(()=>{
     if(!expanded) return;
@@ -135,29 +194,7 @@ export function Dashboard({user,location,onLogout,onSessionExpired,online}:Props
     {expanded&&<button className="sidebar-backdrop" type="button" aria-label="Cerrar menú" onClick={()=>setExpanded(false)} />}
     <div ref={dashboardMainRef} className="dashboard-main">
       <header className="dash-top"><div><button className="icon-button mobile-nav-toggle" aria-label={expanded?'Cerrar menú':'Abrir menú'} aria-expanded={expanded} aria-controls="panel-nav" onClick={()=>setExpanded(!expanded)}>{expanded?<X size={21}/>:<Menu size={21}/>}</button><span>{user.siteName}</span></div><div><a className={`icon-button notice-bell${hasUnreadNotices?' notice-bell--alert':''}${appointmentAlert?' notice-bell--appointment':''}`} href="/app/avisos" aria-label="Abrir avisos" title={appointmentAlert?'Tienes un aviso de cita pendiente':hasUnreadNotices?'Tienes avisos pendientes':'Abrir avisos'}><Bell size={20}/>{hasUnreadNotices&&<span className="sr-only">Tienes avisos pendientes{appointmentAlert?' y uno de cita':''}</span>}</a></div></header>
-      <main className="dash-content" id="panel-contenido">
-        <header className="section-title"><div><p>{names[user.role]}</p><WaveTitle as="h1" tabIndex={-1}>{title}</WaveTitle></div>{section==='inicio'&&<span className="section-date"><CalendarDays size={17} aria-hidden="true"/>{formatDate(new Date().toISOString(),data?.site.timezone)}</span>}</header>
-        {issue&&<Feedback text={issue} error/>}
-        {!data&&(!issue?<Loading label="Consultando tu panel…"/>:<button className="button button--outline" onClick={()=>void refresh()}>Volver a consultar</button>)}
-        {data&&section==='inicio'&&<Overview data={data} user={user} refresh={refresh}/>}
-        {data&&section==='agenda'&&user.role==='Superadmin'&&<SuperadminAgenda site={data.site}/>}
-        {data&&((section==='agenda'&&user.role!=='Superadmin')||section==='reservas')&&<Bookings data={data} user={user} refresh={refresh}/>}
-        {data&&section==='rutina'&&<Training data={data} refresh={refresh}/>}
-        {data&&section==='rutinas'&&(user.role==='Superadmin'?<SuperadminRoutines data={data}/>:<div className="page-stack"><RoutineEditor data={data} refresh={refresh} fitnessBundleId={routineFitnessBundleId}/><ExerciseCatalog/></div>)}
-        {data&&section==='biblioteca'&&<FitnessLibrary data={data} user={user} refresh={refresh} bundleId={libraryBundleId} onSessionExpired={onSessionExpired}/>}
-        {data&&section==='biblioteca-nutricion'&&<FitnessNutritionLibrary user={user} site={data.site} refresh={refresh}/>}
-        {data&&section==='nutricion'&&(user.role==='Superadmin'?<SuperadminNutrition data={data}/>:<Nutrition data={data} refresh={refresh}/>)}
-        {data&&section==='progreso'&&<ProgressView data={data} refresh={refresh}/>}
-        {data&&section==='qr'&&user.role==='Usuario'&&<MemberQRCode user={user}/>}
-        {data&&section==='qr'&&user.role!=='Usuario'&&<MemberQRCode user={user}/>}
-        {data&&section==='acceso'&&(user.role==='Administrativo'||user.role==='Superadmin')&&<AccessControl user={user} />}
-        {data&&section==='historias'&&<Stories data={data} user={user} refresh={refresh}/>}
-        {data&&section==='avisos'&&<Notices data={data} user={user} refresh={refresh}/>}
-        {data&&section==='cuotas'&&<Billing data={data} user={user} location={location} refresh={refresh}/>}
-        {data&&section==='socios'&&<Members data={data} user={user} refresh={refresh}/>}
-        {data&&section==='sede'&&<SiteSettings data={data} user={user} refresh={refresh}/>}
-        {data&&section==='ajustes'&&<Account user={user} avatarUrl={avatarUrl} onAvatarChange={updateAvatar} onLogout={onLogout}/>}
-      </main>
+      <DashContent data={data} user={user} section={section} title={title} issue={issue} refresh={refresh} location={location} libraryBundleId={libraryBundleId} routineFitnessBundleId={routineFitnessBundleId} avatarUrl={avatarUrl} updateAvatar={updateAvatar} onLogout={onLogout} onSessionExpired={onSessionExpired}/>
       {section!=='avisos'&&<ScrollToTop scrollContainerRef={dashboardMainRef}/>}
     </div>
     <div className={`bottom-nav-dock${moreExpanded?' bottom-nav-dock--expanded':''}`}>
