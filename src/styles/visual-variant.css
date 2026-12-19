@@ -40,9 +40,8 @@ body::before {
 }
 
 .public-header {
-  background: #071714c9;
+  background: #071714f2;
   border-bottom-color: #b8ffe022;
-  backdrop-filter: blur(18px);
 }
 .public-header-inner { min-height: 82px; }
 .public-nav a { color: #c1e6d5; }
@@ -191,21 +190,21 @@ body::before {
   .dashboard,
   .dashboard-main { min-height: max(100vh, 100dvh); }
 }
+/* Capa fija y estática: sin desenfoque, sin transform y sin animación para
+   que el navegador la rasterice una sola vez en lugar de repintarla en cada
+   frame mientras se mueve el ratón o el contenido se desplaza. */
 .dashboard::before {
   content: "";
-  position: absolute;
+  position: fixed;
   z-index: 0;
-  inset: -14%;
+  inset: 0;
   pointer-events: none;
   background:
     radial-gradient(circle at 22% 30%, #24d6a566 0 2%, transparent 27%),
     radial-gradient(circle at 72% 20%, #285247c2 0 4%, transparent 30%),
     radial-gradient(circle at 82% 72%, #d7ff7038 0 2%, transparent 22%),
     radial-gradient(circle at 34% 86%, #28524780 0 3%, transparent 27%);
-  filter: blur(42px) saturate(118%);
   opacity: .76;
-  transform: translate3d(-1%, -1%, 0) scale(1.02);
-  animation: dashboard-gradient-mesh 32s ease-in-out infinite alternate;
 }
 .dashboard > .sidebar,
 .dashboard > .dashboard-main { position: relative; z-index: 1; }
@@ -861,7 +860,6 @@ dialog,
     linear-gradient(155deg, #123b2fe8 0%, #0c211ce8 54%, #06120fe8 100%);
   border-right-color: #7de8ff3b;
   box-shadow: 14px 0 42px #05020e66, inset -1px 0 #7de8ff18, inset 0 1px #ffffff18;
-  backdrop-filter: blur(26px) saturate(145%);
 }
 .dashboard .sidebar::before {
   content: "";
@@ -944,7 +942,8 @@ dialog,
   text-align: center;
   vertical-align: middle;
 }
-.dashboard { transition: grid-template-columns .36s cubic-bezier(.22, 1, .36, 1); }
+/* Sin transición: animar grid-template-columns obligaba a recalcular el layout
+   de toda la página en cada fotograma mientras se abría la barra lateral. */
 @media (min-width: 721px) {
   .dashboard:not(.dashboard--sidebar-collapsed) { grid-template-columns: 278px minmax(0, 1fr); }
 }
@@ -990,23 +989,19 @@ dialog,
 .dashboard .bottom-nav {
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(135deg, #10251fc9 0%, #0c1420b8 48%, #071714d9 100%);
+  background: linear-gradient(135deg, #10251ff5 0%, #0c1420f0 48%, #071714f7 100%);
   border: 1px solid #7de8ff4d;
   border-bottom: 0;
   box-shadow: 0 -16px 34px #000f0075, inset 0 1px #edf9f026, inset 0 -1px #24d6a512;
-  backdrop-filter: blur(26px) saturate(155%);
-  -webkit-backdrop-filter: blur(26px) saturate(155%);
 }
 .dashboard .bottom-nav-dock {
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(135deg, #10251fc9 0%, #0c1420b8 48%, #071714d9 100%);
+  background: linear-gradient(135deg, #10251ff5 0%, #0c1420f0 48%, #071714f7 100%);
   border: 1px solid #7de8ff4d;
   border-bottom: 0;
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -16px 34px #000f0075, inset 0 1px #edf9f026, inset 0 -1px #24d6a512;
-  backdrop-filter: blur(26px) saturate(155%);
-  -webkit-backdrop-filter: blur(26px) saturate(155%);
 }
 .dashboard .bottom-nav-dock .bottom-nav {
   overflow: visible;
@@ -1349,10 +1344,6 @@ dialog,
 
 @keyframes gym-rise { from { opacity: 0; transform: translateY(1.25rem); } to { opacity: 1; transform: translateY(0); } }
 @keyframes gym-spotlight-drift { from { transform: rotate(-7deg) translate3d(-1%, -1%, 0); } to { transform: rotate(-4deg) translate3d(2%, 2%, 0); } }
-@keyframes dashboard-gradient-mesh {
-  from { transform: translate3d(-1%, -1%, 0) scale(1.02); }
-  to { transform: translate3d(2%, 1%, 0) scale(1.08); }
-}
 @keyframes title-variable-weight-in {
   0% { --title-weight: 540; }
   62% { --title-weight: 860; }
@@ -1391,10 +1382,9 @@ dialog,
 
 .public-header,
 .dash-top {
-  background: rgba(4, 16, 13, .72);
+  background: rgba(4, 16, 13, .96);
   border-color: var(--visual-glass-border);
   box-shadow: 0 10px 34px rgba(4, 16, 13, .18);
-  backdrop-filter: blur(18px) saturate(125%);
 }
 .public-header { transition: background .28s ease, border-color .28s ease; }
 .public-nav a:hover { color: var(--visual-cyan); }
@@ -1596,7 +1586,6 @@ dialog,
     transition: none;
   }
   .hero-content > * { animation-delay: 0ms; }
-  .public-header, .dash-top { backdrop-filter: blur(12px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2561,7 +2550,6 @@ body {
     radial-gradient(ellipse at 72% 86%, rgba(125, 232, 255, .08) 0%, transparent 30%),
     var(--visual-background);
   background-size: 170% 170%, 155% 155%, 145% 145%, 100% 100%;
-  animation: app-liquid-background 36s ease-in-out infinite alternate;
 }
 
 #root,
@@ -2577,14 +2565,15 @@ body::after {
 }
 
 body::before {
-  animation: app-grid-drift 34s linear infinite;
+  /* La rejilla se mantiene fija: animar su background-position obligaba a
+     repintar el viewport completo de forma continua. */
   background-size: 4.5rem 4.5rem;
 }
 
 body::after {
   content: "";
   position: fixed;
-  inset: -18%;
+  inset: 0;
   pointer-events: none;
   background:
     radial-gradient(circle at 18% 30%, rgba(36, 214, 165, .2) 0%, transparent 25%),
@@ -2592,11 +2581,7 @@ body::after {
     radial-gradient(circle at 70% 78%, rgba(215, 255, 112, .14) 0%, transparent 22%),
     linear-gradient(116deg, transparent 34%, rgba(215, 255, 112, .07) 47%, rgba(36, 214, 165, .08) 52%, transparent 66%);
   background-size: 58% 72%, 56% 68%, 48% 58%, 180% 180%;
-  filter: blur(42px) saturate(125%);
   opacity: .8;
-  transform: translate3d(-4%, -2%, 0) rotate(-4deg) scale(1.02);
-  will-change: transform, background-position;
-  animation: app-halo-passage 36s cubic-bezier(.45, .05, .55, .95) infinite alternate;
 }
 
 .public-header,
@@ -2642,7 +2627,7 @@ body::after {
 .public-header,
 .dash-top {
   background:
-    linear-gradient(110deg, rgba(4, 16, 13, .86), rgba(11, 33, 27, .7)),
+    linear-gradient(110deg, rgba(4, 16, 13, .97), rgba(11, 33, 27, .95)),
     radial-gradient(circle at 78% 0%, rgba(36, 214, 165, .14), transparent 30%);
 }
 
@@ -2677,36 +2662,10 @@ body::after {
   z-index: 1;
 }
 
-@keyframes app-liquid-background {
-  0% { background-position: 0% 0%, 100% 14%, 72% 100%, 0 0; }
-  50% { background-position: 16% 12%, 76% 34%, 46% 78%, 0 0; }
-  100% { background-position: 34% 4%, 56% 18%, 72% 56%, 0 0; }
-}
-
 @keyframes app-liquid-orb {
   0% { transform: translate3d(-4%, -2%, 0) rotate(-4deg) scale(1.02); }
   50% { transform: translate3d(4%, 5%, 0) rotate(-1deg) scale(1.08); }
   100% { transform: translate3d(-1%, 9%, 0) rotate(3deg) scale(1.04); }
-}
-
-@keyframes app-halo-passage {
-  0% {
-    background-position: 0% 40%, 74% 8%, 100% 82%, 18% 50%;
-    transform: translate3d(-28%, -16%, 0) rotate(-10deg) scale(.92);
-  }
-  50% {
-    background-position: 48% 8%, 24% 58%, 58% 22%, 52% 42%;
-    transform: translate3d(0, 7%, 0) rotate(0deg) scale(1.1);
-  }
-  100% {
-    background-position: 100% 58%, 0% 28%, 18% 92%, 86% 34%;
-    transform: translate3d(30%, -4%, 0) rotate(10deg) scale(1.04);
-  }
-}
-
-@keyframes app-grid-drift {
-  from { background-position: 0 0; }
-  to { background-position: 4.5rem 2.25rem; }
 }
 
 .dashboard .editorial-custom-cards {
@@ -3185,7 +3144,7 @@ body::after {
 .public-header,
 .dash-top {
   background:
-    linear-gradient(110deg, rgba(22, 13, 36, .94), rgba(48, 22, 77, .82)),
+    linear-gradient(110deg, rgba(22, 13, 36, .98), rgba(48, 22, 77, .96)),
     radial-gradient(circle at 78% 0%, rgba(184, 139, 232, .14), transparent 30%);
   border-color: rgba(184, 139, 232, .34);
 }
@@ -3311,7 +3270,7 @@ html[data-app-theme="gym-green"] body::after {
 html[data-app-theme="gym-green"] .public-header,
 html[data-app-theme="gym-green"] .dash-top {
   background:
-    linear-gradient(110deg, rgba(7, 23, 20, .94), rgba(16, 37, 31, .82)),
+    linear-gradient(110deg, rgba(7, 23, 20, .98), rgba(16, 37, 31, .96)),
     radial-gradient(circle at 78% 0%, rgba(215, 255, 112, .14), transparent 30%);
   border-color: rgba(36, 214, 165, .34);
 }
