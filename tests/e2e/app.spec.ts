@@ -74,6 +74,10 @@ test('permite volver arriba desde la portada y desde el panel móvil', async ({ 
   await page.goto('/app/biblioteca-nutricion');
   await expect(page.getByRole('heading', { name: 'Nutrición Fitness' }).first()).toBeVisible();
   const dashboardMain = page.locator('.dashboard-main');
+  /* La cabecera de la sección se pinta antes de que el catálogo responda:
+     esperamos a que el panel desborde de verdad para que el desplazamiento
+     tenga efecto y el botón pueda aparecer. */
+  await expect.poll(() => dashboardMain.evaluate(element => element.scrollHeight > element.clientHeight + 10)).toBe(true);
   await dashboardMain.evaluate(element => {
     element.scrollTop = element.scrollHeight;
     element.dispatchEvent(new Event('scroll'));
@@ -657,8 +661,17 @@ test('las fichas del socio conservan la navegación al quitar los enlaces visibl
 
 test('las fichas operativas conservan Agenda y Avisos sin links visibles', async ({ page }) => {
   await login(page, 'Superadmin');
-  await expect(page.getByText('Consultar agenda', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Abrir avisos', { exact: true })).toHaveCount(0);
+  /* Las fichas operativas de .dash-split navegan con toda la ficha: la acción
+     de cada Panel va en su etiqueta sr-only y no debe verse como texto. El CTA
+     de la ficha héroe (.dash-feature) sí es un botón visible y queda fuera de
+     esta comprobación. Para el personal la ficha de agenda es la de cuotas, así
+     que se revisan las tres etiquetas. */
+  const fichas = page.locator('.dash-split');
+  for (const etiqueta of ['Consultar agenda', 'Consultar cuotas', 'Abrir avisos']) {
+    const fueraDeSrOnly = await fichas.getByText(etiqueta, { exact: true })
+      .evaluateAll(elementos => elementos.filter(elemento => !elemento.classList.contains('sr-only')).length);
+    expect(fueraDeSrOnly, `la etiqueta "${etiqueta}" no debe verse dentro de las fichas operativas`).toBe(0);
+  }
 
   await page.getByRole('link', { name: 'Consultar agenda' }).click();
   await expect(page).toHaveURL(/\/app\/agenda/);

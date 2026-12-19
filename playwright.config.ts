@@ -1,10 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const port = '4317';
 const origin = `http://localhost:${port}`;
 const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
+
+// Cada ejecución genera su propia base de datos de demo. Las de sesiones
+// anteriores se retiran aquí, antes de arrancar el servidor, para que no se
+// acumulen ficheros huérfanos en .data.
+const dataDir = resolve('.data');
+mkdirSync(dataDir, { recursive: true });
+for (const file of readdirSync(dataDir)) {
+  if (!file.startsWith('playwright-')) continue;
+  try { rmSync(join(dataDir, file), { force: true }); } catch { /* sigue en uso */ }
+}
 
 export default defineConfig({
   testDir: './tests/e2e',
