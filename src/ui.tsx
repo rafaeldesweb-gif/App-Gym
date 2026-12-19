@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useEffect, useId, useRef, useState, type CSSProperties, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, memo, useEffect, useId, useRef, useState, type CSSProperties, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Activity, ArrowLeft, ArrowRight, ArrowUp, CircleAlert, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
@@ -41,11 +41,9 @@ export function ScrollToTop({ scrollContainerRef }: { scrollContainerRef?: { cur
     };
     updateVisibility();
     window.addEventListener('scroll', updateVisibility, { passive: true });
-    const interval = window.setInterval(updateVisibility, 120);
     return () => {
       window.removeEventListener('scroll', updateVisibility);
       observedContainer?.removeEventListener('scroll', updateVisibility);
-      window.clearInterval(interval);
     };
   }, [scrollContainerRef]);
   if (!visible) return null;
@@ -242,10 +240,15 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 type WaveTitleProps={as?:'h1'|'h2'|'h3';children:string;className?:string;id?:string;tabIndex?:number};
-export function WaveTitle({as='h2',children,className='',id,tabIndex}:WaveTitleProps) {
+
+/** Los títulos de panel (h2/h3) se pintan como texto plano: un span por
+ *  carácter solo hace falta en el h1 de cada sección, que es el único que
+ *  anima letra a letra al cambiar de vista. */
+export const WaveTitle=memo(function WaveTitle({as='h2',children,className='',id,tabIndex}:WaveTitleProps) {
   const Tag=as;
+  const lines=children.split('\n');
   let characterIndex=0;
-  const visual=children.split('\n').map((line,lineIndex,lines)=>{
+  const visual=as==='h1'?lines.map((line,lineIndex)=>{
     const tokens=line.split(/( +)/);
     const content=tokens.map((token,tokenIndex)=>{
       if(!token) return null;
@@ -260,9 +263,9 @@ export function WaveTitle({as='h2',children,className='',id,tabIndex}:WaveTitleP
     });
     if(lineIndex<lines.length-1) characterIndex+=1;
     return <Fragment key={`line-${lineIndex}`}>{content}{lineIndex<lines.length-1&&<br/>}</Fragment>;
-  });
+  }):lines.map((line,lineIndex)=><Fragment key={`line-${lineIndex}`}>{line}{lineIndex<lines.length-1&&<br/>}</Fragment>);
   return <Tag id={id} tabIndex={tabIndex} className={`wave-title${className?` ${className}`:''}`} aria-label={children}><span className="wave-title-visual" aria-hidden="true">{visual}</span></Tag>;
-}
+});
 
 const scrambleCharacters='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*+';
 
