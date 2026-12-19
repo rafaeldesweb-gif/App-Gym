@@ -82,25 +82,36 @@ function sqliteStore({dataPath, demo}: StoreOptions): Store {
     const update = database.prepare('UPDATE app_gym_state SET payload = ? WHERE id = 1');
     database.prepare('INSERT OR IGNORE INTO app_gym_state VALUES (1, ?, ?, ?)')
       .run(schemaVersion, Number(demo), JSON.stringify(seedState(demo)));
-    const read = () => fromStorage(select.get() as StoredState | undefined, demo);
-    read();
+
+    // El blob se convierte a objeto una sola vez: fromStorage solo se ejecuta
+    // al cargar. Antes cada petición repetía JSON.parse del estado completo.
+    // Las lecturas devuelven la copia en memoria y las escrituras trabajan
+    // sobre una instantánea, de modo que quien haya leído el estado conserva
+    // sus valores aunque otra petición escriba mientras tanto.
+    let cached: State | undefined;
+    const load = (): State => {
+      if (!cached) cached = fromStorage(select.get() as StoredState | undefined, demo);
+      return cached;
+    };
+    load();
     return {
-      async read() { return read(); },
+      async read() { return load(); },
       async mutate<T>(mutation: (state: State) => T) {
         database.exec('BEGIN IMMEDIATE');
         try {
-          const state = read();
+          const state = structuredClone(load());
           const value = applyMutation(state, mutation);
           update.run(JSON.stringify(state));
           database.exec('COMMIT');
+          cached = state;
           return value;
         } catch (error) {
-          database.exec('ROLLBACK');
+          try { database.exec('ROLLBACK'); } catch { /* la transacción ya estaba cerrada */ }
           throw error;
         }
       },
       async reconcileUser(_userId: string) {},
-      async close() { database.close(); },
+      async close() { cached = undefined; database.close(); },
     };
   } catch (error) {
     database.close();

@@ -74,7 +74,9 @@ export function createApp(config:Config,store:Store,stripe?:Stripe) {
   });
   app.use('/api/v1',billing.webhook);
   app.use('/api/v1',rateLimit({windowMs:60_000,limit:config.demo?420:180,standardHeaders:'draft-8',legacyHeaders:false,message:{message:'Demasiadas solicitudes. Inténtalo en un minuto.'}}));
-  app.use('/api/v1/auth',rateLimit({windowMs:15*60_000,limit:45,standardHeaders:'draft-8',legacyHeaders:false,message:{message:'Demasiados intentos de acceso. Espera unos minutos.'}}));
+  /* En demostración el límite se relaja igual que el general de arriba: la
+     prueba E2E entra con todos los roles y superaría el tope de producción. */
+  app.use('/api/v1/auth',rateLimit({windowMs:15*60_000,limit:config.demo?450:45,standardHeaders:'draft-8',legacyHeaders:false,message:{message:'Demasiados intentos de acceso. Espera unos minutos.'}}));
   app.use('/api/v1',(req,_res,next)=>{
     if(!['GET','HEAD','OPTIONS'].includes(req.method)) {
       const allowed=new Set([config.origin,...config.additionalOrigins]);
