@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowRight, CalendarDays, Clock3, Dumbbell, MapPin, Menu, UsersRound, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Dumbbell, MapPin, Menu, UsersRound, X } from 'lucide-react';
 import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { formatMoney, messageOf, write } from './api';
 import { HomeStories } from './community';
 import { type EditorialCustomCard, type PublicData, type Role, type User, roles } from './types';
-import { Brand, Feedback, PasswordInput, ScrambleTitle, TextLink, WaveTitle } from './ui';
+import { Brand, Feedback, PasswordInput, TextLink, WaveTitle } from './ui';
 
 const publicEditorialFallbacks = {
   hero: '/media/gym-hero.webp',
@@ -36,13 +36,11 @@ function EditorialMedia({src,alt,className,loading='lazy',controls=false,fetchPr
 function PhotoStack({sources,alt,onAction,actionLabel}:{sources:Array<string|undefined>;alt:string;onAction?:()=>void;actionLabel?:string}) {
   const uniqueSources=Array.from(new Set(sources.filter((source):source is string=>Boolean(source))));
   if(!uniqueSources.length) return null;
-  const images=Array.from({length:3},(_,index)=>uniqueSources[index%uniqueSources.length]);
+  const images=uniqueSources;
   const stackRef=useRef<HTMLDivElement>(null);
   const pointerFrame=useRef<number|undefined>(undefined);
-  const rotationTimer=useRef<number|undefined>(undefined);
   const [rotation,setRotation]=useState(0);
   const [visible,setVisible]=useState(false);
-  const [scrolling,setScrolling]=useState(false);
   function moveStack(event:ReactPointerEvent<HTMLDivElement>) {
     const stack=stackRef.current;
     if(!stack) return;
@@ -60,18 +58,8 @@ function PhotoStack({sources,alt,onAction,actionLabel}:{sources:Array<string|und
     stackRef.current?.style.setProperty('--photo-pointer-x','0px');
     stackRef.current?.style.setProperty('--photo-pointer-y','0px');
   }
-  function scrollPhotos() {
-    if(scrolling) return;
-    setScrolling(true);
-    rotationTimer.current=window.setTimeout(()=>{
-      setRotation(current=>(current+1)%images.length);
-      setScrolling(false);
-      rotationTimer.current=undefined;
-    },900);
-  }
   useEffect(()=>()=>{
     if(pointerFrame.current!==undefined) cancelAnimationFrame(pointerFrame.current);
-    if(rotationTimer.current!==undefined) window.clearTimeout(rotationTimer.current);
   },[]);
   useEffect(()=>{
     const stack=stackRef.current;
@@ -83,17 +71,19 @@ function PhotoStack({sources,alt,onAction,actionLabel}:{sources:Array<string|und
     observer.observe(stack);
     return ()=>observer.disconnect();
   },[]);
-  const orderedImages=Array.from({length:3},(_,slot)=>images[(rotation+slot)%images.length]);
-  return <div ref={stackRef} className={`public-photo-stack${visible?' public-photo-stack--active':''}${scrolling?' public-photo-stack--scrolling':''}`} role="group" aria-label={alt} onPointerMove={moveStack} onPointerLeave={resetStack}>
+  const orderedImages=images.map((_,slot)=>images[(rotation+slot)%images.length]);
+  const scrollPhotos=(direction:number) => setRotation(current=>(current+direction+images.length)%images.length);
+  return <div ref={stackRef} className={`public-photo-stack${visible?' public-photo-stack--active':''}`} role="group" aria-label={alt} onPointerMove={moveStack} onPointerLeave={resetStack}>
     {orderedImages.map((src,index)=><EditorialMedia key={`${src}-${rotation}-${index}`} className={`public-photo-stack-image public-photo-stack-image--${index}`} src={src} alt={index===0?alt:''} />)}
-    <button className="public-photo-stack-trigger" type="button" onClick={scrollPhotos} aria-label="Desplazar las fotos"><span className="sr-only">Desplazar las fotos</span></button>
+    <button className="public-photo-stack-arrow public-photo-stack-arrow--previous" type="button" onClick={()=>scrollPhotos(-1)} aria-label="Foto anterior" disabled={images.length<2}><ChevronLeft size={20} aria-hidden="true" /></button>
+    <button className="public-photo-stack-arrow public-photo-stack-arrow--next" type="button" onClick={()=>scrollPhotos(1)} aria-label="Foto siguiente" disabled={images.length<2}><ChevronRight size={20} aria-hidden="true" /></button>
     {onAction&&<button className="public-photo-stack-action" type="button" onClick={event=>{event.stopPropagation();onAction();}}>{actionLabel}</button>}
   </div>;
 }
 
 function CustomEditorialCards({cards}:{cards?:EditorialCustomCard[]}) {
   if (!cards?.length) return null;
-  return <section className="public-editorial-cards" aria-label="Fichas editoriales adicionales">{cards.map((card,index) => { const copy=<div className="public-copy"><ScrambleTitle as="h2" id={`editorial-card-${card.id}`}>{card.title}</ScrambleTitle>{card.text && <p>{card.text}</p>}</div>; const media=<figure className="public-media public-photo-frame"><PhotoStack sources={card.photos} alt={card.alt || card.title} />{card.photos.filter(Boolean).length > 1 && <figcaption>{card.photos.filter(Boolean).length} imágenes de la ficha</figcaption>}</figure>; return <article className={`public-editorial-card public-block public-split public-floating-section${index % 2 ? ' public-split--media-first' : ''}`} key={card.id} aria-labelledby={`editorial-card-${card.id}`}>{index % 2 ? <>{media}{copy}</> : <>{copy}{media}</>}</article>; })}</section>;
+  return <section className="public-editorial-cards" aria-label="Fichas editoriales adicionales">{cards.map((card,index) => { const copy=<div className="public-copy"><h2 id={`editorial-card-${card.id}`}>{card.title}</h2>{card.text && <p>{card.text}</p>}</div>; const media=<figure className="public-media public-photo-frame"><PhotoStack sources={card.photos} alt={card.alt || card.title} />{card.photos.filter(Boolean).length > 1 && <figcaption>{card.photos.filter(Boolean).length} imágenes de la ficha</figcaption>}</figure>; return <article className={`public-editorial-card public-block public-split public-floating-section${index % 2 ? ' public-split--media-first' : ''}`} key={card.id} aria-labelledby={`editorial-card-${card.id}`}>{index % 2 ? <>{media}{copy}</> : <>{copy}{media}</>}</article>; })}</section>;
 }
 
 export function Landing({ data, user }: { data?: PublicData; user: User | null }) {
@@ -174,7 +164,7 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
           <div className="hero-inner wrap">
             <div className="hero-content">
               <p className="hero-location"><MapPin size={16} aria-hidden="true" />{siteName}</p>
-              <ScrambleTitle as="h1" id="hero-title" className="preserve-lines">{heroTitle}</ScrambleTitle>
+              <h1 id="hero-title" className="hero-title preserve-lines">{heroTitle}</h1>
               <p>{heroText}</p>
               <div className="actions"><a className="button button--lime" href={user ? '/app/reservas' : '/acceso'}>Reserva un entrenamiento<ArrowRight size={17} aria-hidden="true" /></a><a className="button button--glass" href="#el-centro">Conoce el gimnasio<ArrowDown size={16} aria-hidden="true" /></a></div>
             </div>
@@ -189,17 +179,17 @@ export function Landing({ data, user }: { data?: PublicData; user: User | null }
             <div>{weekPlan?<div className="public-overview-media-frame"><EditorialMedia className="public-overview-media" src={weekPlan} alt={editorial?.weekPlanAlt??weekPlanTitle}/></div>:<CalendarDays size={23} aria-hidden="true" />}<WaveTitle>{weekPlanTitle}</WaveTitle><p>{weekPlanText}</p></div>
           </section>
           <section className="public-block public-split public-floating-section" id="el-centro">
-            <div className="public-copy"><ScrambleTitle as="h2">{spaceTitle}</ScrambleTitle><p>{spaceText}</p></div>
+            <div className="public-copy"><h2>{spaceTitle}</h2><p>{spaceText}</p></div>
             <figure className="public-media public-photo-frame"><PhotoStack sources={[space,spaceSecondary,spaceTertiary]} alt={editorial?.spaceAlt??editorial?.trainingAlt??'Sala de entrenamiento de demostración con bancos y equipo de fuerza'} />{data?.demo&&<figcaption>Imagen de demostración generada con IA</figcaption>}</figure>
           </section>
           <section className="public-block public-split public-split--media-first public-floating-section" id="entrenadores">
             <figure className="public-media public-photo-frame"><PhotoStack sources={[coaching,coachingSecondary,coachingTertiary]} alt={editorial?.coachingAlt??"Escena de demostración de una sesión de entrenamiento guiado"} />{data?.demo&&<figcaption>Imagen de demostración generada con IA</figcaption>}</figure>
-            <div className="public-copy"><ScrambleTitle as="h2">{coachingTitle}</ScrambleTitle><p>{coachingText}</p>{data?.trainers.length ? <ul className="public-trainers plain-list">{data.trainers.map(trainer => <li key={trainer.id}><strong>{trainer.name}</strong><span>{trainer.specialty}</span></li>)}</ul> : <p>No hay entrenadores registrados en este momento.</p>}</div>
+            <div className="public-copy"><h2>{coachingTitle}</h2><p>{coachingText}</p>{data?.trainers.length ? <ul className="public-trainers plain-list">{data.trainers.map(trainer => <li key={trainer.id}><strong>{trainer.name}</strong><span>{trainer.specialty}</span></li>)}</ul> : <p>No hay entrenadores registrados en este momento.</p>}</div>
           </section>
           <CustomEditorialCards cards={editorial?.customCards} />
-          {video && videoPoster && <section className="public-block public-split public-floating-section" aria-labelledby="video-title"><div className="public-copy"><ScrambleTitle as="h2" id="video-title">{editorial?.videoTitle?.trim()||'Un vistazo al centro.'}</ScrambleTitle><p>{editorial?.videoText?.trim()||'Conoce los espacios de entrenamiento en vídeo.'}</p><details><summary>Leer la descripción del vídeo</summary><p>{editorial?.transcript??"El vídeo recorre una sala de gimnasio de demostración y muestra material de fuerza, el espacio de entrenamiento y una sesión guiada."}</p></details></div><figure className="public-media public-film-frame">{videoOpen?<video className="public-photo-stack-video" controls playsInline preload="none" poster={videoPoster} aria-label={editorial?.videoAlt??'Recorrido por el gimnasio'}><source src={video} type={video.endsWith('.webm')?'video/webm':'video/mp4'} />{captions&&<track default kind="captions" src={captions} srcLang="es" label="Español" />}Tu navegador no puede reproducir el vídeo. Puedes leer su descripción al lado.</video>:<div className="public-film-preview"><span className="public-film-strip public-film-strip--top" aria-hidden="true" /><img className="public-film-preview-image" src={videoPoster} alt={editorial?.videoAlt??'Recorrido visual por el gimnasio'} loading="lazy" /><span className="public-film-strip public-film-strip--bottom" aria-hidden="true" /><button className="public-film-preview-action" type="button" onClick={()=>setVideoOpen(true)}>Abrir vídeo del gimnasio</button></div>}{data?.demo&&<figcaption>Vídeo de demostración con imágenes generadas con IA</figcaption>}</figure></section>}
-          <section className="public-block public-floating-section" id="tarifas"><div className="public-copy"><ScrambleTitle as="h2">{pricingTitle}</ScrambleTitle><p>{pricingText}</p></div>{pricing&&<figure className="public-photo-frame public-photo-frame--pricing"><PhotoStack sources={[pricing,pricingSecondary,pricingTertiary]} alt={editorial?.pricingAlt??pricingTitle} /></figure>} {data?.plans.length ? <div className="public-rates">{data.plans.map(plan => <article key={plan.id}><h3>{plan.name}</h3><p><strong>{formatMoney(plan.amount, plan.currency)}</strong> {intervalLabel(plan.interval)}</p><TextLink href={user ? '/app/cuotas' : '/acceso'}>Ver opción</TextLink></article>)}</div> : <p>Consulta con el centro las cuotas disponibles.</p>}</section>
-          <section className="visit public-block" id="ubicacion"><div className="public-copy"><ScrambleTitle as="h2">Ven a conocernos.</ScrambleTitle><p>Consulta la dirección y el horario de {siteName} antes de tu visita.</p></div><div><div className="visit-item"><MapPin size={21} aria-hidden="true" /><div><h3>Dirección</h3><p>{data?.site?.address || 'Dirección por confirmar.'}</p></div></div><div className="visit-item"><Clock3 size={21} aria-hidden="true" /><div><h3>Horario</h3><Hours hours={data?.site?.openingHours} /></div></div></div></section>
+          {video && videoPoster && <section className="public-block public-split public-floating-section" aria-labelledby="video-title"><div className="public-copy"><h2 id="video-title">{editorial?.videoTitle?.trim()||'Un vistazo al centro.'}</h2><p>{editorial?.videoText?.trim()||'Conoce los espacios de entrenamiento en vídeo.'}</p><details><summary>Leer la descripción del vídeo</summary><p>{editorial?.transcript??"El vídeo recorre una sala de gimnasio de demostración y muestra material de fuerza, el espacio de entrenamiento y una sesión guiada."}</p></details></div><figure className="public-media public-film-frame">{videoOpen?<video className="public-photo-stack-video" controls playsInline preload="none" poster={videoPoster} aria-label={editorial?.videoAlt??'Recorrido por el gimnasio'}><source src={video} type={video.endsWith('.webm')?'video/webm':'video/mp4'} />{captions&&<track default kind="captions" src={captions} srcLang="es" label="Español" />}Tu navegador no puede reproducir el vídeo. Puedes leer su descripción al lado.</video>:<div className="public-film-preview"><span className="public-film-strip public-film-strip--top" aria-hidden="true" /><img className="public-film-preview-image" src={videoPoster} alt={editorial?.videoAlt??'Recorrido visual por el gimnasio'} loading="lazy" /><span className="public-film-strip public-film-strip--bottom" aria-hidden="true" /><button className="public-film-preview-action" type="button" onClick={()=>setVideoOpen(true)}>Abrir vídeo del gimnasio</button></div>}{data?.demo&&<figcaption>Vídeo de demostración con imágenes generadas con IA</figcaption>}</figure></section>}
+          <section className="public-block public-floating-section" id="tarifas"><div className="public-copy"><h2>{pricingTitle}</h2><p>{pricingText}</p></div>{pricing&&<figure className="public-photo-frame public-photo-frame--pricing"><PhotoStack sources={[pricing,pricingSecondary,pricingTertiary]} alt={editorial?.pricingAlt??pricingTitle} /></figure>} {data?.plans.length ? <div className="public-rates">{data.plans.map(plan => <article key={plan.id}><h3>{plan.name}</h3><p><strong>{formatMoney(plan.amount, plan.currency)}</strong> {intervalLabel(plan.interval)}</p><TextLink href={user ? '/app/cuotas' : '/acceso'}>Ver opción</TextLink></article>)}</div> : <p>Consulta con el centro las cuotas disponibles.</p>}</section>
+          <section className="visit public-block" id="ubicacion"><div className="public-copy"><h2>Ven a conocernos.</h2><p>Consulta la dirección y el horario de {siteName} antes de tu visita.</p></div><div><div className="visit-item"><MapPin size={21} aria-hidden="true" /><div><h3>Dirección</h3><p>{data?.site?.address || 'Dirección por confirmar.'}</p></div></div><div className="visit-item"><Clock3 size={21} aria-hidden="true" /><div><h3>Horario</h3><Hours hours={data?.site?.openingHours} /></div></div></div></section>
         </div>
       </main>
       <Footer demo={data?.demo} logo={logo} />
