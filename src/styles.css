@@ -171,6 +171,9 @@ textarea {resize:vertical}
 .theme-swatch--azul-neon span:nth-child(1) {background:#080F24}
 .theme-swatch--azul-neon span:nth-child(2) {background:#2879D0}
 .theme-swatch--azul-neon span:nth-child(3) {background:#D9EEFF}
+.theme-swatch--ambar-fuego span:nth-child(1) {background:#241000}
+.theme-swatch--ambar-fuego span:nth-child(2) {background:#D16A08}
+.theme-swatch--ambar-fuego span:nth-child(3) {background:#FFE7AE}
 .theme-option-copy {display:grid;gap:.15rem;min-width:0}
 .theme-option-copy strong {overflow-wrap:anywhere}
 .theme-option-copy small {color:var(--muted);font-size:.78rem}
@@ -188,6 +191,11 @@ html[data-app-theme="azul-neon"] .agenda-schedule-booking {border-color:rgba(114
 html[data-app-theme="azul-neon"] .messages-member-search-menu button .avatar {color:#72B9F5}
 html[data-app-theme="azul-neon"] .audio-recording-action:hover,
 html[data-app-theme="azul-neon"] .audio-recording-action:focus-visible {color:#72B9F5}
+html[data-app-theme="ambar-fuego"] .agenda-schedule-state--reserved {background:rgba(255,177,59,.19);border-color:rgba(255,177,59,.4)}
+html[data-app-theme="ambar-fuego"] .agenda-schedule-booking {border-color:rgba(255,177,59,.67)}
+html[data-app-theme="ambar-fuego"] .messages-member-search-menu button .avatar {color:#FFB13B}
+html[data-app-theme="ambar-fuego"] .audio-recording-action:hover,
+html[data-app-theme="ambar-fuego"] .audio-recording-action:focus-visible {color:#FFB13B}
 @media (max-width:720px) {
   .theme-options {grid-template-columns:1fr}
 }

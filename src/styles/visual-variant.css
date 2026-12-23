@@ -5217,3 +5217,770 @@ html[data-app-theme="azul-neon"] .appointment-calendar .calendar-time:disabled {
   color: #72B9F5;
   opacity: .7;
 }
+/* Tema Ámbar Fuego: profundidad ámbar, superficies glass y acentos eléctricos.
+   La escala asigna: fondo #241000, superficie #542300, estructura #914000,
+   interacción #D16A08, estado activo #FFB13B y texto #FFE7AE. */
+html[data-app-theme="ambar-fuego"] {
+  color-scheme: dark;
+  --bg: #241000;
+  --ink: #FFE7AE;
+  --teal: #D16A08;
+  --lime: #FFB13B;
+  --deep: #241000;
+  --muted: #FFB13B;
+  --line: #914000;
+  --white: #542300;
+  --void-deep: #241000;
+  --void-surface: #542300;
+  --void-edge: #914000;
+  --void-violet: #D16A08;
+  --void-neon: #D16A08;
+  --void-hot: #FFE7AE;
+  --void-neon-rgb: 209, 106, 8;
+  --void-violet-rgb: 209, 106, 8;
+  --theme-accent-text: #FFB13B;
+  --theme-chart-accent: #FFB13B;
+  --visual-background:
+    radial-gradient(ellipse at 8% 12%, rgba(209,106,8,.34) 0%, transparent 28%),
+    radial-gradient(ellipse at 88% 18%, rgba(255,177,59,.18) 0%, transparent 24%),
+    radial-gradient(ellipse at 78% 88%, rgba(145,64,0,.72) 0%, transparent 38%),
+    linear-gradient(135deg, #241000 0%, #542300 48%, #914000 100%);
+  --void-glow: 0 0 0 1px rgba(209,106,8,.28), 0 0 18px rgba(209,106,8,.24), 0 14px 36px rgba(36,16,0,.42);
+  --void-glow-strong: 0 0 0 1px rgba(255,231,174,.5), 0 0 10px rgba(255,177,59,.7), 0 0 28px rgba(209,106,8,.55);
+  background: var(--visual-background);
+}
+
+html[data-app-theme="ambar-fuego"] body,
+html[data-app-theme="ambar-fuego"] #root,
+html[data-app-theme="ambar-fuego"] .liquid-wave-transition,
+html[data-app-theme="ambar-fuego"] .dashboard,
+html[data-app-theme="ambar-fuego"] .dashboard-main {
+  background: var(--visual-background);
+  color: var(--ink);
+}
+
+html[data-app-theme="ambar-fuego"] body {
+  background:
+    radial-gradient(ellipse at 9% 12%, rgba(209,106,8,.24) 0%, transparent 28%),
+    radial-gradient(ellipse at 88% 18%, rgba(255,177,59,.14) 0%, transparent 24%),
+    var(--visual-background);
+}
+
+html[data-app-theme="ambar-fuego"] body::after {
+  background:
+    radial-gradient(circle at 18% 30%, rgba(209,106,8,.26) 0%, transparent 25%),
+    radial-gradient(circle at 78% 20%, rgba(255,177,59,.14) 0%, transparent 24%),
+    radial-gradient(circle at 70% 78%, rgba(145,64,0,.24) 0%, transparent 22%),
+    linear-gradient(116deg, transparent 34%, rgba(255,177,59,.08) 47%, rgba(209,106,8,.12) 52%, transparent 66%);
+}
+
+html[data-app-theme="ambar-fuego"] .public-header,
+html[data-app-theme="ambar-fuego"] .dash-top {
+  background: linear-gradient(110deg, rgba(36,16,0,.98), rgba(84,35,0,.96)), radial-gradient(circle at 78% 0%, rgba(255,177,59,.16), transparent 30%);
+  border-color: rgba(209,106,8,.46);
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .panel,
+html[data-app-theme="ambar-fuego"] .metric-row > div,
+html[data-app-theme="ambar-fuego"] .public-rates article,
+html[data-app-theme="ambar-fuego"] .recipe-cards article,
+html[data-app-theme="ambar-fuego"] .admin-library-card,
+html[data-app-theme="ambar-fuego"] .demo-login,
+html[data-app-theme="ambar-fuego"] .appointment-calendar,
+html[data-app-theme="ambar-fuego"] .superadmin-calendar,
+html[data-app-theme="ambar-fuego"] .progress-activity,
+html[data-app-theme="ambar-fuego"] .progress-measurements,
+html[data-app-theme="ambar-fuego"] .progress-measurement-chart {
+  background: linear-gradient(135deg, rgba(84,35,0,.92), rgba(36,16,0,.82)), radial-gradient(circle at 12% 0%, rgba(255,177,59,.12), transparent 34%);
+  border-color: rgba(209,106,8,.56);
+  color: #FFE7AE;
+  box-shadow: var(--void-glow);
+}
+
+html[data-app-theme="ambar-fuego"] .panel::before,
+html[data-app-theme="ambar-fuego"] .metric-row > div::before,
+html[data-app-theme="ambar-fuego"] .public-rates article::before,
+html[data-app-theme="ambar-fuego"] .recipe-cards article::before,
+html[data-app-theme="ambar-fuego"] .admin-library-card::before {
+  background: linear-gradient(118deg, rgba(255,231,174,.1), transparent 24%, transparent 68%, rgba(255,177,59,.1));
+}
+
+html[data-app-theme="ambar-fuego"] .button.button--primary,
+html[data-app-theme="ambar-fuego"] .button.button--lime,
+html[data-app-theme="ambar-fuego"] .button.button--pending {
+  border-color: rgba(255,231,174,.78);
+  background: linear-gradient(145deg, #FFE7AE, #FFB13B);
+  color: #241000;
+  box-shadow: 8px 8px 17px rgba(36,16,0,.5), 0 0 24px rgba(209,106,8,.42), inset 0 1px rgba(255,255,255,.5);
+}
+
+html[data-app-theme="ambar-fuego"] .button.button--primary:not(:disabled):hover,
+html[data-app-theme="ambar-fuego"] .button.button--lime:not(:disabled):hover,
+html[data-app-theme="ambar-fuego"] .button.button--pending:not(:disabled):hover {
+  background: linear-gradient(145deg, #FFE7AE, #D16A08);
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .button.button--glass,
+html[data-app-theme="ambar-fuego"] .button.button--outline {
+  border-color: rgba(255,177,59,.72);
+  background: linear-gradient(145deg, #914000, #542300);
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .button.button--glass:not(:disabled):hover,
+html[data-app-theme="ambar-fuego"] .button.button--outline:not(:disabled):hover,
+html[data-app-theme="ambar-fuego"] .button.button--glass:not(:disabled):focus-visible,
+html[data-app-theme="ambar-fuego"] .button.button--outline:not(:disabled):focus-visible {
+  border-color: #FFB13B;
+  background: linear-gradient(145deg, #D16A08, #914000);
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .button.button--primary::before,
+html[data-app-theme="ambar-fuego"] .button.button--lime::before,
+html[data-app-theme="ambar-fuego"] .button.button--pending::before,
+html[data-app-theme="ambar-fuego"] .button.button--glass::before,
+html[data-app-theme="ambar-fuego"] .button.button--outline::before,
+html[data-app-theme="ambar-fuego"] .public-film-preview-action::before,
+html[data-app-theme="ambar-fuego"] .scroll-top-button::before {
+  background: linear-gradient(120deg, transparent 12%, rgba(255,231,174,.9) 48%, rgba(255,177,59,.86) 62%, transparent 88%);
+}
+
+html[data-app-theme="ambar-fuego"] .brand,
+html[data-app-theme="ambar-fuego"] .brand--inverse,
+html[data-app-theme="ambar-fuego"] .hero-location,
+html[data-app-theme="ambar-fuego"] .public-page main .text-link,
+html[data-app-theme="ambar-fuego"] .access-inner > .text-link,
+html[data-app-theme="ambar-fuego"] .fitness-bundle-badge,
+html[data-app-theme="ambar-fuego"] .analysis-panel__header > svg,
+html[data-app-theme="ambar-fuego"] .eyebrow,
+html[data-app-theme="ambar-fuego"] .dashboard .progress-height-edit,
+html[data-app-theme="ambar-fuego"] .dashboard .overview-fee-summary strong {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .public-nav a,
+html[data-app-theme="ambar-fuego"] .access-inner > .access-links .link-button {
+  color: #FFB13B;
+  text-shadow: 0 0 12px rgba(255,177,59,.5);
+}
+
+html[data-app-theme="ambar-fuego"] .brand--inverse .brand-mark,
+html[data-app-theme="ambar-fuego"] .offline-banner {
+  background: #D16A08;
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] input:not([type=checkbox],[type=radio]),
+html[data-app-theme="ambar-fuego"] select,
+html[data-app-theme="ambar-fuego"] textarea {
+  border-color: rgba(255,177,59,.54);
+  background: #542300;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] input:not([type=checkbox],[type=radio]):focus,
+html[data-app-theme="ambar-fuego"] select:focus,
+html[data-app-theme="ambar-fuego"] textarea:focus,
+html[data-app-theme="ambar-fuego"] .styled-select:focus-within,
+html[data-app-theme="ambar-fuego"] .messages-member-search:focus-within {
+  border-color: #FFB13B;
+  outline-color: rgba(255,177,59,.38);
+  box-shadow: 0 0 0 1px rgba(255,177,59,.34), 0 0 20px rgba(209,106,8,.46);
+}
+
+html[data-app-theme="ambar-fuego"] .theme-option,
+html[data-app-theme="ambar-fuego"] .styled-select-trigger,
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar,
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav,
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav-dock {
+  background: linear-gradient(135deg, rgba(84,35,0,.96), rgba(36,16,0,.96));
+  border-color: rgba(209,106,8,.52);
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar {
+  background: radial-gradient(circle at 18% 0%, rgba(209,106,8,.3), transparent 15rem), linear-gradient(155deg, rgba(84,35,0,.98), rgba(36,16,0,.98));
+  border-right-color: rgba(255,177,59,.34);
+  box-shadow: 14px 0 42px rgba(36,16,0,.5), inset -1px 0 rgba(255,177,59,.2);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a,
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav a {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a:hover:not([aria-current]) {
+  background: linear-gradient(100deg, rgba(209,106,8,.34), rgba(255,177,59,.1) 70%, transparent);
+  border-color: rgba(255,177,59,.34);
+  box-shadow: inset 3px 0 #D16A08, 0 10px 24px rgba(36,16,0,.3);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a[aria-current],
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav a[aria-current] {
+  background: linear-gradient(115deg, #FFE7AE 0%, #FFB13B 58%, #D16A08 100%);
+  border-color: #FFE7AE;
+  color: #241000;
+  box-shadow: 0 12px 30px rgba(209,106,8,.5), inset 0 1px rgba(255,255,255,.7);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a[aria-current] svg,
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav a[aria-current] svg {
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .styled-select-trigger:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .styled-select-trigger[aria-expanded="true"] {
+  border-color: #FFB13B;
+  background: linear-gradient(135deg, #914000, #542300);
+  box-shadow: inset 3px 0 #D16A08, 0 10px 24px rgba(36,16,0,.34);
+}
+
+html[data-app-theme="ambar-fuego"] .styled-select-menu {
+  border-color: #D16A08;
+  background: linear-gradient(160deg, #542300, #241000 75%);
+  box-shadow: 0 18px 35px rgba(36,16,0,.64), 0 0 24px rgba(209,106,8,.24);
+}
+
+html[data-app-theme="ambar-fuego"] .styled-select-option,
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar-context,
+html[data-app-theme="ambar-fuego"] .muted,
+html[data-app-theme="ambar-fuego"] .empty,
+html[data-app-theme="ambar-fuego"] .section-date,
+html[data-app-theme="ambar-fuego"] .metric-row > div {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .styled-select-option:hover,
+html[data-app-theme="ambar-fuego"] .styled-select-option:focus-visible {
+  border-color: #FFB13B;
+  background: #914000;
+  color: #FFE7AE;
+  box-shadow: inset 3px 0 #FFB13B, 0 0 14px rgba(255,177,59,.25);
+}
+
+html[data-app-theme="ambar-fuego"] .styled-select-option--selected,
+html[data-app-theme="ambar-fuego"] .styled-select-option--selected:hover,
+html[data-app-theme="ambar-fuego"] .styled-select-option--selected:focus-visible,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-contact:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-contact--selected {
+  border-color: #FFE7AE;
+  background: linear-gradient(135deg, #FFE7AE, #FFB13B);
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .messages-contact:hover strong,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-contact--selected strong,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-contact:hover small,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-contact--selected small {
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .theme-option--selected,
+html[data-app-theme="ambar-fuego"] .public-rates article:hover,
+html[data-app-theme="ambar-fuego"] .panel:hover,
+html[data-app-theme="ambar-fuego"] .recipe-cards article:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .preferences-panel .preference-radio:checked,
+html[data-app-theme="ambar-fuego"] .dashboard .appointment-calendar .calendar-time--selected,
+html[data-app-theme="ambar-fuego"] .dashboard .fitness-variant-card--selected {
+  border-color: #FFB13B;
+  box-shadow: 0 0 0 1px rgba(255,177,59,.34), 0 0 22px rgba(209,106,8,.36);
+}
+
+html[data-app-theme="ambar-fuego"] .theme-option--selected .theme-option-check,
+html[data-app-theme="ambar-fuego"] .dash-feature::after,
+html[data-app-theme="ambar-fuego"] .dashboard .preferences-panel .preference-radio:checked::before {
+  background: #FFB13B;
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .feedback--floating:not(.feedback--error),
+html[data-app-theme="ambar-fuego"] .demo-login,
+html[data-app-theme="ambar-fuego"] .timer-box,
+html[data-app-theme="ambar-fuego"] .library-stats span {
+  border-color: rgba(255,177,59,.48);
+  background: linear-gradient(135deg, rgba(209,106,8,.34), rgba(84,35,0,.92));
+  color: #FFE7AE;
+  box-shadow: var(--void-glow);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .messages-thread,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search-menu,
+html[data-app-theme="ambar-fuego"] .dashboard .message-image-dialog,
+html[data-app-theme="ambar-fuego"] .dashboard .audio-recording-progress {
+  border-color: rgba(209,106,8,.54);
+  background: linear-gradient(135deg, #542300, #241000);
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search-menu button:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search-menu button:focus-visible,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-select-all:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-select-all:focus-visible,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-recipient-chip:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-recipient-chip:focus-visible {
+  border-color: #FFB13B;
+  background: #914000;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search-menu strong,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search-menu small,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search-option-label,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-thread .messages-broadcast-info {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .message-bubble,
+html[data-app-theme="ambar-fuego"] .dashboard .message-bubble p {
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .message-bubble-author,
+html[data-app-theme="ambar-fuego"] .dashboard .message-bubble time,
+html[data-app-theme="ambar-fuego"] .dashboard .message-status,
+html[data-app-theme="ambar-fuego"] .dashboard .message-status--read {
+  color: #D16A08;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card h2,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card h3,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card .library-facts dd,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card .admin-card-date {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card > header p,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card .library-facts dt,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card summary,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card .admin-loads,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card .admin-media-grid figcaption {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card .library-facts > div,
+html[data-app-theme="ambar-fuego"] .dashboard .admin-library-card .admin-exercise {
+  border-color: rgba(209,106,8,.42);
+  background: #241000;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .messages-composer-actions > .button--primary {
+  border-color: rgba(255,177,59,.72);
+  background: linear-gradient(145deg, #914000, #542300);
+  color: #FFE7AE;
+  box-shadow: 8px 8px 17px rgba(36,16,0,.52), 0 0 24px rgba(209,106,8,.42), inset 0 1px rgba(255,255,255,.42);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .messages-composer-actions > .button--primary:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-composer-actions > .button--primary:focus-visible {
+  border-color: #FFB13B;
+  background: linear-gradient(145deg, #D16A08, #914000);
+  color: #241000;
+  outline-color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .public-photo-stack-image {
+  border-color: rgba(255,177,59,.42);
+  background: #542300;
+}
+
+html[data-app-theme="ambar-fuego"] .public-photo-stack-arrow {
+  border-color: rgba(255,231,174,.76);
+  background: rgba(84,35,0,.94);
+  color: #FFE7AE;
+  box-shadow: 0 8px 18px rgba(36,16,0,.5);
+}
+
+html[data-app-theme="ambar-fuego"] .public-photo-stack-arrow:not(:disabled):hover,
+html[data-app-theme="ambar-fuego"] .public-photo-stack-arrow:not(:disabled):focus-visible {
+  border-color: #FFB13B;
+  background: #FFB13B;
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .dash-feature {
+  background: linear-gradient(110deg, #542300, #914000);
+  color: #FFE7AE;
+  box-shadow: var(--void-glow);
+}
+
+/* Corrección de componentes que nacieron con estilos globales del tema verde. */
+html[data-app-theme="ambar-fuego"] .dashboard .notice-bell--alert,
+html[data-app-theme="ambar-fuego"] .dashboard .notice-bell--alert:hover {
+  border-color: #FFB13B;
+  background: linear-gradient(145deg, #914000, #542300);
+  color: #FFE7AE;
+  box-shadow: 0 0 24px rgba(209,106,8,.46), inset 0 1px rgba(255,231,174,.18);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .notice-bell--alert::after,
+html[data-app-theme="ambar-fuego"] .dashboard .notice-card-icon--appointment::after {
+  border-color: #241000;
+  background: #FFB13B;
+  box-shadow: 0 0 0 2px rgba(255,177,59,.3), 0 0 12px rgba(255,177,59,.72);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .notice-card-icon--appointment,
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a.nav-link--alert > svg,
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a.nav-link--alert:hover:not([aria-current]) > svg,
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a.nav-link--alert[aria-current] > svg,
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav a.nav-link--alert > svg {
+  color: #FFB13B;
+  filter: drop-shadow(0 0 9px rgba(255,177,59,.72));
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .list-icon--unread,
+html[data-app-theme="ambar-fuego"] .dashboard .notice-pending-count,
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar nav a.nav-link--alert > .nav-alert-count,
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav a.nav-link--alert > .nav-alert-count {
+  border-color: rgba(255,177,59,.72);
+  background: #914000;
+  color: #FFE7AE;
+  box-shadow: 0 0 14px rgba(209,106,8,.42), inset 0 1px rgba(255,231,174,.16);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .bottom-nav a.nav-link--alert {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar-end .icon-button,
+html[data-app-theme="ambar-fuego"] .dashboard .mobile-nav-toggle,
+html[data-app-theme="ambar-fuego"] .dashboard .icon-button {
+  border-color: rgba(255,177,59,.5);
+  background: linear-gradient(145deg, #914000, #542300);
+  color: #FFE7AE;
+  box-shadow: 7px 7px 15px rgba(36,16,0,.5), 0 0 18px rgba(209,106,8,.24), inset 0 1px rgba(255,231,174,.12);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .sidebar-end .icon-button:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .mobile-nav-toggle:hover,
+html[data-app-theme="ambar-fuego"] .dashboard .icon-button:not(:disabled):hover,
+html[data-app-theme="ambar-fuego"] .dashboard .icon-button:not(:disabled):focus-visible {
+  border-color: #FFB13B;
+  background: linear-gradient(145deg, #D16A08, #914000);
+  color: #FFE7AE;
+  box-shadow: 0 0 18px rgba(255,177,59,.42), inset 0 1px rgba(255,231,174,.18);
+}
+
+html[data-app-theme="ambar-fuego"] input::placeholder,
+html[data-app-theme="ambar-fuego"] textarea::placeholder,
+html[data-app-theme="ambar-fuego"] .fitness-search-input::placeholder {
+  color: rgba(255,177,59,.82);
+}
+
+html[data-app-theme="ambar-fuego"] .pill,
+html[data-app-theme="ambar-fuego"] .dashboard .pill {
+  border: 1px solid rgba(255,177,59,.56);
+  background: #914000;
+  color: #FFE7AE;
+  box-shadow: 0 0 12px rgba(209,106,8,.22);
+}
+
+html[data-app-theme="ambar-fuego"] .pill--neutral,
+html[data-app-theme="ambar-fuego"] .dashboard .pill--neutral {
+  border-color: rgba(255,177,59,.4);
+  background: #542300;
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-library-page,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-page {
+  --fitness-panel: rgba(84,35,0,.86);
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-counts span,
+html[data-app-theme="ambar-fuego"] .fitness-variant-card,
+html[data-app-theme="ambar-fuego"] .fitness-bundle-facts span,
+html[data-app-theme="ambar-fuego"] .fitness-exercise-list li,
+html[data-app-theme="ambar-fuego"] .fitness-exercise-demo,
+html[data-app-theme="ambar-fuego"] .fitness-recipe-row article,
+html[data-app-theme="ambar-fuego"] .fitness-macro-grid span,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-card,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-guidance-card,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-recipe-card,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-recipe-card__icon,
+html[data-app-theme="ambar-fuego"] .fitness-beverage-group,
+html[data-app-theme="ambar-fuego"] .fitness-beverage-card,
+html[data-app-theme="ambar-fuego"] .fitness-beverage-stats span,
+html[data-app-theme="ambar-fuego"] .fitness-recipe-horizontal-card,
+html[data-app-theme="ambar-fuego"] .fitness-recipe-detail,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-manager,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-card,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-photo,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-photo-actions .button {
+  border-color: rgba(209,106,8,.48);
+  background: linear-gradient(135deg, rgba(84,35,0,.96), rgba(36,16,0,.88));
+  box-shadow: inset 0 1px rgba(255,231,174,.07), 0 16px 38px rgba(36,16,0,.34);
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-variant-card h2,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-card h2,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-guidance-card h2,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-recipe-card h2,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-heading h2,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-body h4 {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-variant-card p,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-card p,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-guidance-card p,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-recipe-card p,
+html[data-app-theme="ambar-fuego"] .fitness-equipment,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-heading p,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-body > p {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-variant-meta,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-kcal,
+html[data-app-theme="ambar-fuego"] .fitness-macro-grid strong,
+html[data-app-theme="ambar-fuego"] .fitness-beverage-stats b,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-guidance-card h3,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-card-title strong {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-variant-meta span {
+  border-color: rgba(255,177,59,.5);
+  background: #542300;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-recipe-section-picker button,
+html[data-app-theme="ambar-fuego"] .fitness-recipe-horizontal-arrow {
+  border-color: rgba(255,177,59,.56);
+  background: #542300;
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-recipe-section-picker button:hover,
+html[data-app-theme="ambar-fuego"] .fitness-recipe-section-picker button.is-active,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category:hover,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category:focus-visible,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category.is-active {
+  border-color: #FFB13B;
+  background: linear-gradient(135deg, #FFE7AE, #FFB13B);
+  color: #241000;
+  box-shadow: 0 0 0 1px rgba(255,177,59,.38), 0 12px 28px rgba(209,106,8,.34);
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category small,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category b,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category svg {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category.is-active,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category.is-active span,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category.is-active b,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category.is-active small,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-category.is-active svg {
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-macro-grid span,
+html[data-app-theme="ambar-fuego"] .fitness-beverage-stats span {
+  border-color: rgba(255,177,59,.36);
+  background: #542300;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-recipe-card__icon {
+  color: #FFB13B;
+  background: #542300;
+}
+
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-photo,
+html[data-app-theme="ambar-fuego"] .fitness-nutrition-custom-photo-actions .button {
+  background: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .preferences-panel .preference-radio {
+  border-color: #FFB13B;
+  background: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .preferences-panel .preference-radio::before {
+  background: #FFB13B;
+  box-shadow: 0 0 10px rgba(255,177,59,.72);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .preferences-panel .preference-radio:checked {
+  border-color: #FFB13B;
+  background: #914000;
+  box-shadow: 0 0 0 3px rgba(255,177,59,.22), 0 0 14px rgba(209,106,8,.48);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .preferences-panel .preference-radio:focus-visible {
+  outline-color: rgba(255,177,59,.74);
+}
+
+/* Superficies públicas y acceso: misma escala y contraste que el panel privado. */
+html[data-app-theme="ambar-fuego"] body::before {
+  background-image: linear-gradient(rgba(255,177,59,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(255,177,59,.18) 1px, transparent 1px);
+}
+
+html[data-app-theme="ambar-fuego"] .public-header,
+html[data-app-theme="ambar-fuego"] .public-overview > div,
+html[data-app-theme="ambar-fuego"] .public-rates article,
+html[data-app-theme="ambar-fuego"] .public-caption,
+html[data-app-theme="ambar-fuego"] .access-page,
+html[data-app-theme="ambar-fuego"] .access-main {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .public-nav a,
+html[data-app-theme="ambar-fuego"] .public-page main .text-link,
+html[data-app-theme="ambar-fuego"] .access-inner > .text-link,
+html[data-app-theme="ambar-fuego"] .access-inner > .access-links .link-button {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .hero {
+  background: #241000;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .hero::before {
+  background:
+    radial-gradient(circle at 17% 43%, rgba(255,177,59,.42) 0 1px, transparent 1.5rem),
+    radial-gradient(ellipse at 68% 28%, rgba(209,106,8,.42), transparent 35%),
+    linear-gradient(115deg, transparent 25%, rgba(255,177,59,.14) 25.3%, transparent 25.6%, transparent 54%, rgba(209,106,8,.18) 54.3%, transparent 54.6%);
+}
+
+html[data-app-theme="ambar-fuego"] .hero::after {
+  background: linear-gradient(90deg, rgba(36,16,0,.98), rgba(36,16,0,.82) 44%, rgba(36,16,0,.2));
+}
+
+html[data-app-theme="ambar-fuego"] .hero h1,
+html[data-app-theme="ambar-fuego"] .hero-content > p:not(.hero-location) {
+  color: #FFE7AE;
+  text-shadow: 0 0 34px rgba(255,177,59,.25);
+}
+
+html[data-app-theme="ambar-fuego"] .public-overview > div,
+html[data-app-theme="ambar-fuego"] .public-overview > div + div,
+html[data-app-theme="ambar-fuego"] .public-block {
+  border-color: #914000;
+}
+
+html[data-app-theme="ambar-fuego"] .public-overview p,
+html[data-app-theme="ambar-fuego"] .public-copy p,
+html[data-app-theme="ambar-fuego"] .visit p,
+html[data-app-theme="ambar-fuego"] .public-page .muted,
+html[data-app-theme="ambar-fuego"] .public-page .empty {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .public-footer {
+  background: #241000;
+  border-color: #914000;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .public-footer a {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .access-image {
+  background: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .access-inner > p,
+html[data-app-theme="ambar-fuego"] .access-inner > .form > label,
+html[data-app-theme="ambar-fuego"] .access-inner > .demo-login,
+html[data-app-theme="ambar-fuego"] .access-inner > .demo-login p {
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .access-inner > .demo-login {
+  border: 1px solid rgba(209,106,8,.56);
+  background: linear-gradient(135deg, #542300, #241000);
+  box-shadow: var(--void-glow);
+}
+
+html[data-app-theme="ambar-fuego"] .access-inner > .demo-login .button {
+  border-color: rgba(255,177,59,.62);
+  background: #914000;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .access-inner > .demo-login .button:hover,
+html[data-app-theme="ambar-fuego"] .access-inner > .demo-login .button:focus-visible {
+  border-color: #FFB13B;
+  background: #D16A08;
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .training-history-item,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search,
+html[data-app-theme="ambar-fuego"] .dashboard .messages-member-search-menu,
+html[data-app-theme="ambar-fuego"] .dashboard .message-image-dialog,
+html[data-app-theme="ambar-fuego"] .dashboard .appointment-calendar {
+  border-color: rgba(209,106,8,.52);
+  background: linear-gradient(135deg, #542300, #241000);
+  color: #FFE7AE;
+  box-shadow: var(--void-glow);
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .training-history-result {
+  border-color: rgba(255,177,59,.36);
+  background: #914000;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .dashboard .training-history-toggle:hover,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .icon-button:hover {
+  background: rgba(209,106,8,.34);
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-weekday,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-legend,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time-hint,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .muted {
+  color: #FFB13B;
+}
+
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-day,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time-field {
+  border-color: rgba(255,177,59,.5);
+  background: #542300;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-day--available,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time--available {
+  border-color: #FFB13B;
+  background: #914000;
+  color: #FFE7AE;
+}
+
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-day--reserved,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time--reserved {
+  border-color: #FFB13B;
+  background: #D16A08;
+  color: #241000;
+}
+
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-day--selected,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time--selected {
+  border-color: #FFE7AE;
+  background: linear-gradient(135deg, #FFE7AE, #FFB13B);
+  color: #241000;
+  box-shadow: inset 0 0 0 2px #FFE7AE, 0 0 18px rgba(255,177,59,.48);
+}
+
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-day:disabled,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-day--closed,
+html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time:disabled {
+  border-color: rgba(145,64,0,.56);
+  background: #241000;
+  color: #FFB13B;
+  opacity: .7;
+}

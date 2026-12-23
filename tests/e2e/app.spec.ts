@@ -615,16 +615,16 @@ test('el Superadmin puede cambiar y conservar su tema visual', async ({page})=>{
   await page.goto('/app/ajustes');
   const panel=page.locator('.theme-panel');
   const purple=panel.locator('input[name="theme"][value="void-purple"]');
-  const blue=panel.locator('input[name="theme"][value="azul-neon"]');
+  const amber=panel.locator('input[name="theme"][value="ambar-fuego"]');
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('radio')).toHaveCount(3);
+  await expect(panel.getByRole('radio')).toHaveCount(4);
   try {
-    await blue.check({force:true});
-    await expect(page.locator('html')).toHaveAttribute('data-app-theme','azul-neon');
+    await amber.check({force:true});
+    await expect(page.locator('html')).toHaveAttribute('data-app-theme','ambar-fuego');
     await expect(page.getByRole('status').filter({hasText:'Tema guardado.'})).toBeVisible();
     await page.reload();
-    await expect(blue).toBeChecked();
-    await expect(page.locator('html')).toHaveAttribute('data-app-theme','azul-neon');
+    await expect(amber).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-app-theme','ambar-fuego');
   } finally {
     await purple.check({force:true});
     await expect(page.locator('html')).toHaveAttribute('data-app-theme','void-purple');
