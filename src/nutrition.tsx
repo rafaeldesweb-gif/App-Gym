@@ -1,4 +1,4 @@
-import { Bookmark, ChefHat, Clock3, Search, ShoppingBasket, Star } from 'lucide-react';
+import { Bookmark, ChefHat, Clock3, Save, Search, ShoppingBasket, Star } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { write } from './api';
@@ -33,7 +33,7 @@ function MealTime({ meal, refresh }: { meal: Meal; refresh: Refresh }) {
     const time = String(new FormData(event.currentTarget).get('time'));
     await run('time', () => write(`/meals/${meal.id}`, { time }, 'PATCH'), 'Hora guardada.');
   }
-  return <form className="meal-time" onSubmit={save}><label><span className="sr-only">Hora de {meal.label} del {dayName(meal.day)}</span><input type="time" name="time" defaultValue={meal.time.slice(0, 5)} required /></label><button className="button button--outline button--small" disabled={!!busy}>{busy ? 'Guardando…' : 'Guardar hora'}</button><Feedback text={error} error /><Feedback text={message} /></form>;
+  return <form className="meal-time" onSubmit={save}><label><span className="sr-only">Hora de {meal.label} del {dayName(meal.day)}</span><input type="time" name="time" defaultValue={meal.time.slice(0, 5)} required /></label><button className="button button--outline button--small meal-time-save" aria-label={busy ? 'Guardando hora' : 'Guardar hora'} title={busy ? 'Guardando hora' : 'Guardar hora'} aria-busy={!!busy} disabled={!!busy}><Save size={19} aria-hidden="true" /><span className="sr-only">{busy ? 'Guardando hora' : 'Guardar hora'}</span></button><Feedback text={error} error /><Feedback text={message} /></form>;
 }
 
 export function Nutrition({ data, refresh }: { data: DashboardData; refresh: Refresh }) {

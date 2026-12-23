@@ -17,17 +17,67 @@ import type {Store} from './store.ts';
 
 const exec=promisify(execFile);
 const limit=15*1024*1024;
+const storyUploadLimit=100*1024*1024;
 const bucket='gym-stories';
 const avatarBucket='gym-private';
 // Los medios editoriales se sirven mediante el backend; comparten el bucket
 // privado ya existente y nunca se expone la clave secreta al navegador.
 const editorialBucket=avatarBucket;
-const objectPattern=/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(webp|gif|mp4)$/;
+const objectPattern=/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(webp|gif|mp4|mov)$/;
 const avatarPattern=/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.webp$/;
 const imageError=()=>new ApiError(422,'Usa una imagen JPEG, PNG o WebP válida, o un vídeo MP4 o WebM de hasta 30 segundos');
-const storyError=()=>new ApiError(422,'Usa una imagen JPEG, PNG o un vídeo MP4 válido de hasta 10 segundos');
+const storyError=()=>new ApiError(422,'Usa una foto JPEG, PNG, WebP, GIF, HEIC, HEIF o AVIF, o un vídeo MP4/MOV/WebM válido de hasta 10 segundos');
 const editorialError=()=>new ApiError(422,'Usa una imagen JPEG, PNG, WebP o GIF, o un vídeo MP4 de hasta 15 MB');
+const storyDurationMs=24*60*60_000;
 let processing=0;
+
+type Mp4Box={start:number;end:number;header:number;type:string};
+
+function readMp4Boxes(data:Buffer,start:number,end:number):Mp4Box[] {
+  const boxes:Mp4Box[]=[];
+  let offset=start;
+  while(offset+8<=end) {
+    const size32=data.readUInt32BE(offset);
+    const type=data.toString('ascii',offset+4,offset+8);
+    const header=size32===1?16:8;
+    const size=size32===1?Number(data.readBigUInt64BE(offset+8)):size32===0?end-offset:size32;
+    if(!Number.isSafeInteger(size)||size<header||offset+size>end) throw new Error('MP4_INVALID_BOX');
+    boxes.push({start:offset,end:offset+size,header,type});
+    offset+=size;
+  }
+  if(offset!==end) throw new Error('MP4_INVALID_BOX');
+  return boxes;
+}
+
+function mp4DurationSeconds(data:Buffer) {
+  const top=readMp4Boxes(data,0,data.length);
+  const moov=top.find(box=>box.type==='moov');
+  if(!moov) throw new Error('MP4_MISSING_MOVIE');
+  const children=readMp4Boxes(data,moov.start+moov.header,moov.end);
+  const mvhd=children.find(box=>box.type==='mvhd');
+  if(!mvhd) throw new Error('MP4_MISSING_HEADER');
+  const payload=mvhd.start+mvhd.header;
+  const version=data[payload];
+  const timescaleOffset=version===1?payload+20:payload+12;
+  const durationOffset=version===1?payload+24:payload+16;
+  if(version!==0&&version!==1||durationOffset+8>mvhd.end) throw new Error('MP4_INVALID_HEADER');
+  const timescale=data.readUInt32BE(timescaleOffset);
+  const duration=version===1?Number(data.readBigUInt64BE(durationOffset)):data.readUInt32BE(durationOffset);
+  if(!timescale||!Number.isFinite(duration)||duration<=0) throw new Error('MP4_INVALID_DURATION');
+  let hasVideo=false;
+  for(const trak of children.filter(box=>box.type==='trak')) {
+    const trakChildren=readMp4Boxes(data,trak.start+trak.header,trak.end);
+    const mdia=trakChildren.find(box=>box.type==='mdia');
+    if(!mdia) continue;
+    const mdiaChildren=readMp4Boxes(data,mdia.start+mdia.header,mdia.end);
+    const handler=mdiaChildren.find(box=>box.type==='hdlr');
+    if(!handler) continue;
+    const handlerPayload=handler.start+handler.header;
+    if(handlerPayload+12<=handler.end&&data.toString('ascii',handlerPayload+8,handlerPayload+12)==='vide') hasVideo=true;
+  }
+  if(!hasVideo) throw new Error('MP4_MISSING_VIDEO');
+  return duration/timescale;
+}
 
 export function mediaService(config:Config,auth:Auth,store:Store) {
   const grantKey=config.mediaSigningKey || randomBytes(32).toString('hex');
@@ -43,20 +93,39 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     const digest=createHmac('sha256',grantKey).update(`${storyId}:${userId}:${until}`).digest();
     return timingSafeEqual(digest,Buffer.from(signature,'hex'));
   }
-  async function sanitize(file:Express.Multer.File,maxVideoSeconds=30,allowWebm=true,error=imageError) {
-    if(['image/jpeg','image/png','image/webp'].includes(file.mimetype)) {
+  async function sanitize(file:Express.Multer.File,maxVideoSeconds=30,allowWebm=true,error=imageError,allowUnprocessedMp4=false) {
+    if(file.mimetype==='image/gif') {
+      if(!file.buffer.subarray(0,6).equals(Buffer.from('GIF89a'))&&!file.buffer.subarray(0,6).equals(Buffer.from('GIF87a'))) throw error();
+      try {
+        const meta=await sharp(file.buffer,{limitInputPixels:20_000_000,failOn:'warning',animated:true}).metadata();
+        if(meta.format!=='gif'||!meta.width||!meta.height||meta.width*meta.height>20_000_000||Number(meta.pages??1)>120) throw error();
+        return {data:file.buffer,mime:'image/gif',extension:'gif',kind:'image'} as const;
+      } catch {throw error();}
+    }
+    const imageMimes=['image/jpeg','image/png','image/webp','image/heic','image/heif','image/avif'];
+    if(imageMimes.includes(file.mimetype)) {
       try {
         const input=sharp(file.buffer,{limitInputPixels:20_000_000,failOn:'warning'});
         const meta=await input.metadata();
-        if(!meta.format||`image/${meta.format}`!==file.mimetype||Number(meta.pages??1)>1) throw error();
+        const formats=file.mimetype==='image/heic'||file.mimetype==='image/heif'?['heic','heif']: [file.mimetype.slice('image/'.length)];
+        if(!meta.format||!formats.includes(meta.format)||Number(meta.pages??1)>1) throw error();
         const data=await input.autoOrient().resize({width:1440,height:1440,fit:'inside',withoutEnlargement:true}).webp({quality:82}).toBuffer();
         return {data,mime:'image/webp',extension:'webp',kind:'image'} as const;
       } catch {throw error();}
     }
-    const mp4=file.buffer.subarray(4,8).toString('ascii')==='ftyp';
+    const isoBmff=file.buffer.length>=12&&file.buffer.subarray(4,8).toString('ascii')==='ftyp';
+    const mp4=isoBmff&&file.mimetype==='video/mp4';
+    const mov=isoBmff&&file.mimetype==='video/quicktime';
     const webm=file.buffer.subarray(0,4).equals(Buffer.from('1a45dfa3','hex'));
-    if(!((file.mimetype==='video/mp4'&&mp4)||(allowWebm&&file.mimetype==='video/webm'&&webm))) throw error();
-    if(!config.ffmpeg||!config.ffprobe) throw unavailable('La carga de vídeo requiere habilitar el procesamiento en el servidor');
+    if(!((file.mimetype==='video/mp4'&&mp4)||(file.mimetype==='video/quicktime'&&mov)||(allowWebm&&file.mimetype==='video/webm'&&webm))) throw error();
+    if(!config.ffmpeg||!config.ffprobe) {
+      if(webm) throw error();
+      if(!allowUnprocessedMp4||(!mp4&&!mov)) throw unavailable('La carga de vídeo requiere habilitar el procesamiento en el servidor');
+      try {
+        if(mp4DurationSeconds(file.buffer)>maxVideoSeconds) throw error();
+        return {data:file.buffer,mime:file.mimetype,extension:mov?'mov':'mp4',kind:'video'} as const;
+      } catch {throw error();}
+    }
     const folder=await mkdtemp(join(tmpdir(),'app-gym-media-'));
     const input=join(folder,'input');
     const output=join(folder,'story.mp4');
@@ -66,7 +135,7 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
       const {stdout}=await exec(config.ffprobe,['-v','error','-protocol_whitelist','file,pipe','-show_entries','format=duration:stream=codec_type,width,height','-of','json',input],limits);
       const info=z.object({format:z.object({duration:z.coerce.number().positive().max(maxVideoSeconds)}),streams:z.array(z.object({codec_type:z.string(),width:z.number().max(3840).optional(),height:z.number().max(3840).optional()})).max(4)}).parse(JSON.parse(stdout));
       if(!info.streams.some(stream=>stream.codec_type==='video')) throw error();
-      await exec(config.ffmpeg,['-nostdin','-v','error','-protocol_whitelist','file,pipe','-threads','2','-i',input,'-map','0:v:0','-an','-sn','-dn','-map_metadata','-1','-t',String(maxVideoSeconds),'-vf','scale=720:720:force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-threads','2','-preset','veryfast','-pix_fmt','yuv420p','-b:v','1600k','-fs',String(limit),'-movflags','+faststart',output],limits);
+      await exec(config.ffmpeg,['-nostdin','-v','error','-protocol_whitelist','file,pipe','-threads','2','-i',input,'-map','0:v:0','-map','0:a:0?','-sn','-dn','-map_metadata','-1','-t',String(maxVideoSeconds),'-vf','scale=720:720:force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-threads','2','-preset','veryfast','-pix_fmt','yuv420p','-b:v','1600k','-c:a','aac','-b:a','128k','-ac','2','-ar','48000','-fs',String(limit),'-movflags','+faststart',output],limits);
       const data=await readFile(output);
       if(!data.length||data.length>=limit) throw error();
       return {data,mime:'video/mp4',extension:'mp4',kind:'video'} as const;
@@ -104,6 +173,7 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     else if((await auth.secret!.storage.from(bucketName).remove([path])).error) throw new Error('STORAGE_DELETE');
   }
   const receive=multer({storage:multer.memoryStorage(),limits:{fileSize:limit,files:1,fields:1,parts:3,fieldSize:900}});
+  const receiveStory=multer({storage:multer.memoryStorage(),limits:{fileSize:storyUploadLimit,files:1,fields:1,parts:3,fieldSize:900}});
   const receiveEditorial=multer({storage:multer.memoryStorage(),limits:{fileSize:limit,files:1,fields:0,parts:2}});
   const router=Router();
   router.post('/stories',async(req,res,next)=>{
@@ -112,12 +182,12 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
     processing++;
     res.once('finish',()=>{processing--;});
     res.once('close',()=>{if(!res.writableFinished) processing--;});
-    receive.single('media')(req,res,next);
+    receiveStory.single('media')(req,res,next);
   },async(req,res)=>{
     const {user}=await auth.access(req,res);
     if(!req.file) throw storyError();
     const caption=z.string().trim().max(240).parse(req.body.caption??'');
-    const clean=await sanitize(req.file,10,false,storyError);
+    const clean=await sanitize(req.file,10,true,storyError,true);
     const storyId=randomUUID();
     const objectPath=`${user.siteId}/${user.id}/${storyId}.${clean.extension}`;
     await store.mutate(state=>{
@@ -130,7 +200,7 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
         const site=state.sites.find(site=>site.id===current.siteId);
         if(!site||site.id!==user.siteId) throw forbidden();
         if(state.stories.filter(story=>story.userId===user.id&&!story.deleted&&story.expiresAt>now()).length>=8) throw new ApiError(409,'Solo puedes tener ocho historias activas');
-        const expiresAt=new Date(Date.now()+site.storyHours*3_600_000).toISOString();
+        const expiresAt=new Date(Date.now()+storyDurationMs).toISOString();
         const story:Story={id:storyId,userId:user.id,siteId:site.id,caption,at:now(),expiresAt,objectPath,contentType:clean.mime,kind:clean.kind,hidden:false,deleted:false};
         state.stories.push(story);
         enqueue(state,`story-expire:${storyId}`,'story-delete',{storyId,objectPath},Date.parse(expiresAt));
@@ -141,6 +211,24 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
       await remove(objectPath).catch(()=>{});
       throw error;
     }
+  });
+  router.post('/stories/text',async(req,res)=>{
+    const {user}=await auth.access(req,res);
+    const {text}=z.strictObject({text:z.string().trim().min(1).max(240)}).parse(req.body);
+    const story=await store.mutate(state=>{
+      const current=scopedUser(state,user.id);
+      const site=state.sites.find(item=>item.id===current.siteId);
+      if(!site||site.id!==user.siteId) throw forbidden();
+      if(state.stories.filter(item=>item.userId===user.id&&!item.deleted&&item.expiresAt>now()).length>=8) throw new ApiError(409,'Solo puedes tener ocho historias activas');
+      const id=randomUUID();
+      const at=now();
+      const expiresAt=new Date(Date.now()+storyDurationMs).toISOString();
+      const item:Story={id,userId:user.id,siteId:site.id,caption:text,at,expiresAt,objectPath:'',contentType:'text/plain',kind:'text',hidden:false,deleted:false};
+      state.stories.push(item);
+      enqueue(state,`story-expire:${id}`,'story-delete',{storyId:id,objectPath:''},Date.parse(expiresAt));
+      return item;
+    });
+    res.status(201).json({id:story.id,expiresAt:story.expiresAt});
   });
   router.post('/profile/avatar',async(req,res,next)=>{
     await auth.access(req,res);
@@ -279,16 +367,19 @@ export function mediaService(config:Config,auth:Auth,store:Store) {
   router.get('/stories/:id/access',async(req,res)=>{
     const {state,user}=await auth.access(req,res);
     const story=locate(state.stories,uuidParam(req),user.siteId);
-    if(story.hidden) throw missing();
+    if(story.hidden||story.kind==='text') throw missing();
     res.json({url:`/api/v1/stories/${story.id}/media?grant=${encodeURIComponent(sign(story.id,user.id,story.expiresAt))}`});
   });
   router.get('/stories/:id/media',async(req,res)=>{
     const {state,user}=await auth.access(req,res);
     const story=locate(state.stories,uuidParam(req),user.siteId);
-    if(story.hidden||!validGrant(req.query.grant,story.id,user.id)) throw missing();
+    if(story.hidden||story.kind==='text'||!validGrant(req.query.grant,story.id,user.id)) throw missing();
     res.type(story.contentType);
     if(story.objectPath==='demo/gym-training.webp'&&config.demo) return res.sendFile(resolve('public/media/gym-training.webp'),{cacheControl:false});
-    if(config.demo) return res.sendFile(disk(story.objectPath),{cacheControl:false});
+    if(config.demo) {
+      const data=await readFile(disk(story.objectPath)).catch(()=>{throw missing();});
+      return res.send(data);
+    }
     const result=await auth.secret!.storage.from(bucket).download(story.objectPath);
     if(result.error) throw unavailable('No se pudo cargar el archivo');
     res.send(Buffer.from(await result.data.arrayBuffer()));

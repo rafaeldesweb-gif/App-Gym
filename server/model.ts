@@ -13,7 +13,7 @@ export type EditorialMediaField = typeof editorialMediaFields[number];
 export type EditorialCustomCard={id:string;title:string;text:string;alt:string;photos:string[];label?:string;section?:'calorias'|'recetas'|'bebidas'|'energeticos'|'complementos';priceEur?:number;locked?:boolean};
 export type EditorialMedia={logo?:string;logoAlt?:string;access?:string;accessAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceSecondary?:string;spaceTertiary?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingSecondary?:string;coachingTertiary?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingSecondary?:string;pricingTertiary?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;videoAlt?:string;videoTitle?:string;videoText?:string;captions?:string;transcript?:string;customCards?:EditorialCustomCard[]};
 export type SiteContact = {phone:string; email:string; responsible:string; bankAccountNumber:string};
-export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; contact?:SiteContact; editorial?:EditorialMedia; editorialObjects?:Record<string,string>};
+export type Site = {id:string; name:string; address:string; timezone:string; currency:string; country:string; openingHours:string; storyHours:number; cancellationHours:number; theme:ThemeId; contact?:SiteContact; editorial?:EditorialMedia; editorialObjects?:Record<string,string>};
 export type StaffSchedule = {id:string; userId:string; siteId:string; weekday:number; start:string; end:string};
 export type Slot = {id:string; trainerId:string; siteId:string; start:string; end:string};
 export type Booking = {id:string; slotId:string; trainerId:string; siteId:string; start:string; end:string; userId:string; status:'pending_trainer'|'pending_member'|'confirmed'|'cancelled'; fitnessAssignmentId?:string};
@@ -28,7 +28,7 @@ export type Recipe = {id:string; siteId:string; title:string; description:string
 export type Meal = {id:string; userId:string; day:string; label:string; time:string; recipeId:string};
 export type Notice = {id:string; userId:string; title:string; body:string; at:string; read:boolean; key:string; bookingId?:string};
 export type Message = {id:string; siteId:string; senderId:string; recipientId:string; kind:'text'|'image'|'audio'; text:string; at:string; delivered:boolean; read:boolean; objectPath?:string; contentType?:string; fileName?:string};
-export type Story = {id:string; userId:string; siteId:string; caption:string; at:string; expiresAt:string; kind:'image'|'video'; objectPath:string; contentType:string; hidden:boolean; deleted:boolean};
+export type Story = {id:string; userId:string; siteId:string; caption:string; at:string; expiresAt:string; kind:'image'|'video'|'text'; objectPath:string; contentType:string; hidden:boolean; deleted:boolean};
 export type Plan = {id:string; siteId:string; name:string; amount:number; currency:string; interval:'month'|'year'|'once'; stripePrice?:string; published:boolean; validFrom?:string; validUntil?:string};
 export type Membership = {userId:string; siteId:string; status:string; planId:string; renewal:string|null; providerId?:string};
 export type Payment = {id:string; userId:string; siteId:string; amount:number; currency:string; status:string; at:string; receipt?:string; providerIntent?:string};
@@ -139,7 +139,7 @@ export function seedState(demo:boolean):State {
   };
   if (!demo) return state;
   const siteId = primarySiteId;
-  state.sites.push({id:siteId,name:'App-Gym · Madrid',address:'Madrid, España', timezone:'Europe/Madrid', currency:'EUR', country:'ES', openingHours:'Lunes a viernes · 06:30–22:00\nSábados y domingos · 08:00–15:00',storyHours:24,cancellationHours:2});
+  state.sites.push({id:siteId,name:'App-Gym · Madrid',address:'Madrid, España', timezone:'Europe/Madrid', currency:'EUR', country:'ES', openingHours:'Lunes a viernes · 06:30–22:00\nSábados y domingos · 08:00–15:00',storyHours:24,cancellationHours:2,theme:'void-purple'});
   const day = 86_400_000;
   const roster: [string, string, Role, string?][] = [
     [demoIds.Usuario,'Lucía Martín','Usuario'],

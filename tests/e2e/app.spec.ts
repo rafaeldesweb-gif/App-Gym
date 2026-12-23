@@ -61,13 +61,11 @@ test('mantiene los medios públicos en móvil aunque la sede no tenga editorial 
   })).toBe(true);
 });
 
-test('permite volver arriba desde la portada y desde el panel móvil', async ({ page }) => {
+test('no muestra un botón flotante para volver arriba', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'auto' }));
   const scrollTop = page.getByRole('button', { name: 'Volver arriba' });
-  await expect(scrollTop).toBeVisible();
-  await scrollTop.click();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(scrollTop).toHaveCount(0);
 
   await login(page, 'Usuario');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -75,16 +73,13 @@ test('permite volver arriba desde la portada y desde el panel móvil', async ({ 
   await expect(page.getByRole('heading', { name: 'Nutrición Fitness' }).first()).toBeVisible();
   const dashboardMain = page.locator('.dashboard-main');
   /* La cabecera de la sección se pinta antes de que el catálogo responda:
-     esperamos a que el panel desborde de verdad para que el desplazamiento
-     tenga efecto y el botón pueda aparecer. */
+     esperamos a que el panel desborde de verdad para comprobar la navegación. */
   await expect.poll(() => dashboardMain.evaluate(element => element.scrollHeight > element.clientHeight + 10)).toBe(true);
   await dashboardMain.evaluate(element => {
     element.scrollTop = element.scrollHeight;
     element.dispatchEvent(new Event('scroll'));
   });
-  await expect(scrollTop).toBeVisible();
-  await scrollTop.click();
-  await expect.poll(() => dashboardMain.evaluate(element => element.scrollTop)).toBe(0);
+  await expect(scrollTop).toHaveCount(0);
 });
 
 test('coloca el selector y las flechas en las filas de recetas', async ({ page }) => {
@@ -488,14 +483,29 @@ test('permite seleccionar varios usuarios como destinatarios', async ({page})=>{
   await expect(page.getByRole('button',{name:'Quitar a Nora Díaz',exact:true})).toBeVisible();
 });
 
+test('Usuario ve el personal autorizado sin buscador y en desplazamiento horizontal', async ({page})=>{
+  await login(page,'Usuario');
+  await page.goto('/app/avisos');
+  await expect(page.getByRole('heading',{name:'Mensajes',exact:true})).toBeVisible();
+  await expect(page.getByRole('searchbox',{name:'Buscar socios'})).toHaveCount(0);
+  const contacts=page.locator('.messages-contact-list--member .messages-contact');
+  expect(await contacts.count()).toBeGreaterThan(0);
+  await expect(contacts.first()).toBeVisible();
+  await expect(page.locator('.messages-contact-list--member')).toHaveCSS('overflow-x','auto');
+});
+
 test('todos los roles pueden buscar socios desde el desplegable', async ({page})=>{
   await login(page,'Superadmin');
   await page.goto('/app/avisos');
   const search=page.getByRole('searchbox',{name:'Buscar socios'});
   await expect(search).toBeVisible();
   await search.fill('Lucía');
-  await expect(page.getByRole('option',{name:/Lucía Martín/})).toBeVisible();
-  await page.getByRole('option',{name:/Lucía Martín/}).click();
+  const option=page.getByRole('option',{name:/Lucía Martín/});
+  await expect(option).toBeVisible();
+  await expect(option).toHaveCSS('background-color','rgb(237, 249, 240)');
+  await expect(option.locator('strong')).toHaveCSS('color','rgb(6, 34, 25)');
+  await expect(option.locator('small')).toHaveCSS('color','rgb(6, 34, 25)');
+  await option.click();
   await expect(page.getByRole('heading',{name:'Lucía Martín',exact:true})).toBeVisible();
 });
 
@@ -610,7 +620,7 @@ test('muestra preferencias circulares y centra su guardado', async ({page})=>{
   await expect(panel.locator('.preference-radio').first()).toHaveCSS('border-radius','50%');
 });
 
-test('el Superadmin puede cambiar y conservar su tema visual', async ({page})=>{
+test('el Superadmin puede cambiar y conservar su tema visual en todos los roles', async ({page,browser})=>{
   await login(page,'Superadmin');
   await page.goto('/app/ajustes');
   const panel=page.locator('.theme-panel');
@@ -625,6 +635,20 @@ test('el Superadmin puede cambiar y conservar su tema visual', async ({page})=>{
     await page.reload();
     await expect(amber).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-app-theme','ambar-fuego');
+    const publicContext=await browser.newContext();
+    try {
+      const access=await publicContext.newPage();
+      await access.goto('/acceso');
+      await expect(access.locator('html')).toHaveAttribute('data-app-theme','ambar-fuego');
+    } finally { await publicContext.close(); }
+    for(const role of ['Usuario','Entrenador','Administrativo'] as const) {
+      const context=await browser.newContext();
+      try {
+        const other=await context.newPage();
+        await login(other,role);
+        await expect(other.locator('html')).toHaveAttribute('data-app-theme','ambar-fuego');
+      } finally { await context.close(); }
+    }
   } finally {
     await purple.check({force:true});
     await expect(page.locator('html')).toHaveAttribute('data-app-theme','void-purple');
@@ -793,7 +817,8 @@ test('muestra las historias entre el banner y el resumen del inicio de Usuario',
   await expect(page.locator('.metric-row>div').filter({hasText:'Cuota pendiente'})).toContainText('Sin cuota');
   const order=await page.locator('.dash-feature').evaluate(feature=>{
     const stories=feature.nextElementSibling;
-    return stories?.classList.contains('overview-stories')&&stories.nextElementSibling?.classList.contains('metric-row');
+    const metric=feature.parentElement?.querySelector('.metric-row');
+    return Boolean(stories?.classList.contains('overview-stories')&&metric&&(stories.compareDocumentPosition(metric)&Node.DOCUMENT_POSITION_FOLLOWING));
   });
   expect(order).toBe(true);
 });
@@ -803,13 +828,37 @@ test('permite añadir una historia desde la cámara o la galería', async ({page
   await page.getByRole('button',{name:'Añadir historia'}).click();
   const chooser=page.getByRole('dialog',{name:'Añadir una historia'});
   await expect(chooser).toBeVisible();
-  await expect(chooser.getByRole('button',{name:'Usar cámara'})).toBeVisible();
+  await expect(chooser.getByRole('button',{name:'Hacer foto con la cámara'})).toBeVisible();
   await expect(chooser.getByRole('button',{name:'Elegir de galería'})).toBeVisible();
-  await expect(page.locator('input[name="cameraMedia"]')).toHaveAttribute('capture','environment');
+  await expect(chooser.getByRole('button',{name:'Grabar vídeo con la cámara'})).toBeVisible();
+  await expect(page.locator('input[name="cameraPhotoMedia"]')).toHaveAttribute('capture','environment');
+  await expect(page.locator('input[name="cameraPhotoMedia"]')).toHaveAttribute('accept','image/*');
+  await expect(page.locator('input[name="cameraVideoMedia"]')).toHaveAttribute('capture','environment');
+  await expect(page.locator('input[name="cameraVideoMedia"]')).toHaveAttribute('accept','video/*');
   await chooser.getByRole('button',{name:'Elegir de galería'}).click();
   await page.locator('input[name="galleryMedia"]').setInputFiles('public/media/gym-training.webp');
   await expect(page.getByRole('button',{name:'Ver 1 historia de Lucía Martín'})).toBeVisible();
   await expect(chooser).toBeHidden();
+});
+
+test('permite publicar una historia de texto con fondo degradado', async ({page})=>{
+  await login(page,'Usuario');
+  await page.getByRole('button',{name:'Añadir historia'}).click();
+  const chooser=page.getByRole('dialog',{name:'Añadir una historia'});
+  await chooser.getByRole('button',{name:'Crear historia de texto'}).click();
+  const editor=page.getByRole('dialog',{name:'Crear una historia de texto'});
+  await expect(editor).toBeVisible();
+  await editor.getByLabel('Texto de la historia').fill('Entrenamiento de fuerza para hoy');
+  await editor.getByRole('button',{name:'Publicar historia'}).click();
+  const story=page.getByRole('button',{name:/^Ver \d+ historias? de Lucía Martín$/});
+  await expect(story).toBeVisible();
+  await story.click();
+  const viewer=page.getByRole('dialog',{name:'Lucía Martín'});
+  const next=viewer.getByRole('button',{name:'Siguiente historia'});
+  while(await next.isVisible()) await next.click();
+  await expect(viewer.locator('.story-viewer-text')).toBeVisible();
+  await expect(viewer.locator('.story-viewer-text')).toContainText('Entrenamiento de fuerza para hoy');
+  await expect(viewer.locator('.story-viewer-caption')).toHaveCount(0);
 });
 
 test('muestra el número de cuotas abiertas con saldo pendiente', async ({page})=>{
@@ -853,11 +902,39 @@ test('abre una historia desde el carrusel de portada y muestra su contenido prot
   await expect(page.getByRole('img',{name:'Nuestro espacio de fuerza'})).toBeVisible();
 });
 
+test('reproduce un vídeo de historia publicado', async ({page})=>{
+  await login(page,'Usuario');
+  await page.getByRole('button',{name:'Añadir historia'}).click();
+  const chooser=page.getByRole('dialog',{name:'Añadir una historia'});
+  await chooser.getByRole('button',{name:'Elegir de galería'}).click();
+  await page.locator('input[name="galleryMedia"]').setInputFiles('public/media/gym-demo.mp4');
+  const story=page.getByRole('button',{name:/^Ver \d+ historias? de Lucía Martín$/});
+  await expect(story).toBeVisible();
+  await story.click();
+  const viewer=page.getByRole('dialog',{name:'Lucía Martín'});
+  const next=viewer.getByRole('button',{name:'Siguiente historia'});
+  while(await next.isVisible()) await next.click();
+  const video=viewer.locator('video');
+  await expect.poll(()=>video.evaluate(element=>element.readyState>=1&&Number.isFinite(element.duration)&&element.duration>0&&!element.error),{timeout:10_000}).toBe(true);
+  await expect(video).toHaveJSProperty('muted',false);
+  await expect(video).toHaveJSProperty('volume',1);
+});
+
 test('Administrativo puede publicar historias desde su panel', async ({page})=>{
   await login(page,'Administrativo');
   await page.goto('/app/historias');
   await expect(page.getByRole('heading',{name:'Publicar una historia'})).toBeVisible();
-  await expect(page.getByLabel('Imagen o vídeo corto')).toBeVisible();
+  await page.getByRole('button',{name:'Añadir una historia'}).click();
+  const chooser=page.getByRole('dialog',{name:'Añadir una historia'});
+  await expect(chooser).toBeVisible();
+  await expect(chooser.getByRole('button',{name:'Hacer foto con la cámara'})).toBeVisible();
+  await expect(chooser.getByRole('button',{name:'Elegir de galería'})).toBeVisible();
+  await expect(chooser.getByRole('button',{name:'Crear historia de texto'})).toBeVisible();
+  await page.getByRole('button',{name:'Crear historia de texto'}).click();
+  const editor=page.getByRole('dialog',{name:'Crear una historia de texto'});
+  await editor.getByLabel('Texto de la historia').fill('Aviso del equipo de sala');
+  await editor.getByRole('button',{name:'Publicar historia'}).click();
+  await expect(editor).toBeHidden();
 });
 
 test('agrupa varias historias del mismo autor en un círculo segmentado', async ({page})=>{

@@ -45,6 +45,7 @@ function fromStorage(row: StoredState | undefined, demo: boolean): State {
   if (!Array.isArray(state.attendance)) state.attendance = [];
   if (!Array.isArray(state.messages)) state.messages = [];
   state.messages = state.messages.map(message => ({ ...message, delivered: message.delivered ?? message.read }));
+  for (const site of state.sites) if (!site.theme || !['void-purple','gym-green','azul-neon','ambar-fuego'].includes(site.theme)) site.theme = 'void-purple';
   if (!state.fitness?.library) state.fitness = seedFitnessState();
   if (!Array.isArray(state.fitnessAssignments)) state.fitnessAssignments = [];
   for (const site of state.sites) ensureEditorialBaseCards(site);

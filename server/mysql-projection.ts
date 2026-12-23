@@ -86,7 +86,7 @@ export async function applyProjection(connection: PoolConnection, before: State,
   for (const site of sites) {
     const contact = site.contact ? JSON.stringify(site.contact) : null;
     const details = JSON.stringify({ text: site.openingHours, timezone: site.timezone, currency: site.currency,
-      country: site.country, storyHours: site.storyHours, cancellationHours: site.cancellationHours });
+      country: site.country, storyHours: site.storyHours, cancellationHours: site.cancellationHours, theme: site.theme });
     await connection.execute(
       `INSERT INTO gym_sites (gym_id, app_site_id, name, address, contact, opening_hours)
        VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = ?, address = ?, contact = ?, opening_hours = ?`,

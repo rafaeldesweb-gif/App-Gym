@@ -54,7 +54,7 @@ function siteView(site:State['sites'][number]) {
     const kind=objectPath.endsWith('.mp4')?'video':objectPath.endsWith('.gif')?'gif':'image';
     editorial[field]=`/api/v1/site/editorial/${field}?siteId=${encodeURIComponent(site.id)}&type=${kind}`;
   }
-  return {...safe,...(Object.keys(editorial).length?{editorial}: {})};
+  return {...safe,storyHours:24,...(Object.keys(editorial).length?{editorial}: {})};
 }
 const publicSite=(site:State['sites'][number])=>{const {contact:_contact,...safe}=siteView(site);return safe;};
 const planView=(plan:State['plans'][number])=>({id:plan.id,name:plan.name,amount:plan.amount,currency:plan.currency,interval:plan.interval});
@@ -200,7 +200,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
         : isTrainer?state.routines.filter(entry=>inScope(entry)&&entry.trainerId===user.id):[],
       recipes:state.recipes.filter(inScope).map(recipe=>({...recipe,nutritionSource:recipe.source,...(state.recipePreferences[`${user.id}:${recipe.id}`]??{saved:false,rating:0})})),
       meals:state.meals.filter(owns), notices:state.notices.filter(owns).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,100).map(({id,title,body,at,read,bookingId})=>({id,title,body,at,read,...(bookingId?{bookingId}:{})})),
-      stories:storyScope.map(story=>({id:story.id,at:story.at,authorId:story.userId,author:memberName(state,story.userId),caption:story.caption,expiresAt:story.expiresAt,kind:story.kind,mine:owns(story),hidden:story.hidden,mediaUrl:`/api/v1/stories/${story.id}/media?grant=${encodeURIComponent(storyToken(story.id,user.id,story.expiresAt))}`})),
+      stories:storyScope.map(story=>({id:story.id,at:story.at,authorId:story.userId,author:memberName(state,story.userId),caption:story.caption,expiresAt:story.expiresAt,kind:story.kind,mine:owns(story),hidden:story.hidden,...(story.kind!=='text'?{mediaUrl:`/api/v1/stories/${story.id}/media?grant=${encodeURIComponent(storyToken(story.id,user.id,story.expiresAt))}`}:{})})),
       membership:membership?{status:membership.status,planId:membership.planId,renewal:membership.renewal}:null,
       payments:payments.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,currency,status,at,receipt})=>({id,amount,currency,status,at,receipt})),
       invoices:invoices.sort((a,b)=>b.at.localeCompare(a.at)).map(({id,amount,paid,currency,status,at,receipt})=>({id,amount,paid,currency,status,at,receipt})),
@@ -555,19 +555,26 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
   });
   router.get('/preferences',async(req,res)=>{
     const {state,user}=await auth.access(req,res);
-    res.json({...defaults,...state.preferences[user.id]});
+    const site=state.sites.find(item=>item.id===user.siteId);
+    res.json({...defaults,...state.preferences[user.id],theme:site?.theme??defaults.theme});
   });
   router.patch('/preferences',async(req,res)=>{
     const body=z.strictObject({meals:z.boolean(),email:z.boolean(),push:z.boolean(),progress:z.boolean(),theme:z.enum(['void-purple','gym-green','azul-neon','ambar-fuego'])}).partial().parse(req.body);
     const output=await change(req,res,undefined,(state,user)=>{
       const previous={...defaults,...state.preferences[user.id]};
       if(body.theme!==undefined&&user.role!=='Superadmin') throw forbidden();
+      const site=state.sites.find(item=>item.id===user.siteId);
+      if(!site) throw missing();
       if(body.progress&&user.role!=='Usuario') throw forbidden();
       if(body.progress!==undefined&&body.progress!==previous.progress) {
         state.consent.push({userId:user.id,allowed:body.progress,version:'2026-12-08',at:now()});
         if(!body.progress) state.progress=state.progress.filter(entry=>entry.userId!==user.id);
       }
-      state.preferences[user.id]={...previous,...body};
+      if(body.theme!==undefined) {
+        site.theme=body.theme;
+        for(const member of state.users.filter(item=>item.siteId===site.id)) state.preferences[member.id]={...defaults,...state.preferences[member.id],theme:body.theme};
+      }
+      state.preferences[user.id]={...previous,...body,theme:site.theme};
       return state.preferences[user.id];
     });
     res.json(output);
@@ -612,7 +619,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     res.json(report);
   });
   router.patch('/site',async(req,res)=>{
-    const body=z.strictObject({name:text(100),address:text(150),openingHours:text(300),storyHours:z.number().int().min(1).max(72),timezone:validZone,currency:z.enum(['EUR','USD','GBP']),country:z.string().regex(/^[A-Z]{2}$/),cancellationHours:z.number().int().min(0).max(48),contact:siteContact.partial(),editorial}).partial().parse(req.body);
+    const body=z.strictObject({name:text(100),address:text(150),openingHours:text(300),storyHours:z.literal(24),timezone:validZone,currency:z.enum(['EUR','USD','GBP']),country:z.string().regex(/^[A-Z]{2}$/),cancellationHours:z.number().int().min(0).max(48),contact:siteContact.partial(),editorial}).partial().parse(req.body);
     const site=await change(req,res,['Superadmin'],(state,user)=>{
       const site=state.sites.find(site=>site.id===user.siteId);
       if(!site) throw missing();

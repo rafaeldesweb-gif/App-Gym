@@ -21,6 +21,7 @@ export interface Site {
   currency: string;
   openingHours: string | string[] | Record<string, string>;
   storyHours: number;
+  theme: ThemeId;
   contact?: {phone?: string; email?: string; responsible?: string; bankAccountNumber?: string};
   editorial?: {logo?:string;logoAlt?:string;access?:string;accessAlt?:string;hero?:string;heroAlt?:string;heroTitle?:string;heroText?:string;training?:string;trainingAlt?:string;trainingTitle?:string;trainingText?:string;personalTraining?:string;personalTrainingAlt?:string;personalTrainingTitle?:string;personalTrainingText?:string;weekPlan?:string;weekPlanAlt?:string;weekPlanTitle?:string;weekPlanText?:string;space?:string;spaceSecondary?:string;spaceTertiary?:string;spaceAlt?:string;spaceTitle?:string;spaceText?:string;coaching?:string;coachingSecondary?:string;coachingTertiary?:string;coachingAlt?:string;coachingTitle?:string;coachingText?:string;pricing?:string;pricingSecondary?:string;pricingTertiary?:string;pricingAlt?:string;pricingTitle?:string;pricingText?:string;video?:string;videoAlt?:string;videoTitle?:string;videoText?:string;captions?:string;transcript?:string;customCards?:EditorialCustomCard[]};
 }
@@ -208,8 +209,8 @@ export interface Story {
   mine?: boolean;
   caption: string;
   expiresAt: string;
-  mediaUrl: string;
-  kind: string;
+  mediaUrl?: string;
+  kind: 'image' | 'video' | 'text';
   hidden?: boolean;
 }
 

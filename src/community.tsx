@@ -1,4 +1,4 @@
-import { Camera, Check, ChevronLeft, ChevronRight, CircleAlert, CirclePlay, Flag, Image, MessageCircle, Mic, Paperclip, Pause, Play, Plus, Search, Send, Square, Trash2, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, CircleAlert, CirclePlay, Flag, Image, MessageCircle, Mic, Paperclip, Pause, Play, Plus, Search, Send, Square, Trash2, Type, X } from 'lucide-react';
 import { Fragment, type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { type Refresh, useAction } from './actions';
 import { ApiError, api, formatDate, messageOf, write } from './api';
@@ -120,6 +120,7 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
   }, [recording, recordingPaused]);
 
   const selected = contacts.find(contact => contact.id === selectedId);
+  const isMember = user.role === 'Usuario';
   const staffContacts = contacts.filter(contact => contact.role !== 'Usuario');
   const userContacts = contacts.filter(contact => contact.role === 'Usuario');
   const normalizedMemberSearch = memberSearch.trim().toLocaleLowerCase('es');
@@ -277,13 +278,13 @@ function Messages({ user, timezone, refresh }: { user: User; timezone: string; r
 
   const memberSearchControl = <div className="messages-member-search"><Search size={14} aria-hidden="true" /><input type="search" aria-label="Buscar socios" aria-controls="messages-member-search-results" aria-expanded={memberSearchOpen} aria-autocomplete="list" placeholder="Buscar socio" value={memberSearch} onChange={event => { setMemberSearch(event.currentTarget.value); setMemberSearchOpen(true); }} onFocus={() => setMemberSearchOpen(true)} onBlur={() => window.setTimeout(() => setMemberSearchOpen(false), 120)} />{memberSearchOpen && (filteredUserContacts.length > 0 || user.role==='Superadmin' && !normalizedMemberSearch) && <div id="messages-member-search-results" className="messages-member-search-menu" role="listbox" aria-label="Socios encontrados">{user.role==='Superadmin' && !normalizedMemberSearch && <button type="button" role="option" aria-selected={selectedRecipients.length===contacts.length} onMouseDown={event => event.preventDefault()} onClick={chooseAllContacts}><span className="messages-member-search-option-label">Todos los contactos de la sede</span></button>}{filteredUserContacts.map(contact => <button key={contact.id} type="button" role="option" aria-selected={selectedRecipients.includes(contact.id)} onMouseDown={event => event.preventDefault()} onClick={() => chooseContact(contact)}><UserAvatar name={contact.name} url={contact.avatarUrl} /><span><strong>{contact.name}</strong><small>Usuario</small></span></button>)}</div>}</div>;
 
-  return <><Panel className="messages-panel" title="Mensajes" action={<><MessageCircle size={22} aria-hidden="true" />{memberSearchControl}</>}>
+  return <><Panel className="messages-panel" title="Mensajes" action={<><MessageCircle size={22} aria-hidden="true" />{!isMember && memberSearchControl}</>}>
     <p className="muted messages-help">Envía texto, imágenes o audios a los contactos autorizados de tu sede. Las conversaciones se conservan y no se pueden borrar.</p>
     <Feedback text={localError} error /><Feedback text={error} error />
     {loadingContacts ? <Loading label="Cargando contactos…" /> : !contacts.length ? <Empty>No hay contactos autorizados para iniciar una conversación.</Empty> : <div className="messages-layout">
       <aside className="messages-contacts" aria-label="Contactos de mensajes">
         <div className="messages-contacts-heading"><h3>Contactos</h3></div>
-        <div className="messages-contact-list"><div className="messages-contact-group messages-contact-group--staff"><h4>Roles de la sede</h4>{staffContacts.map(contactButton)}</div>{filteredUserContacts.length > 0 && <div className="messages-contact-group messages-contact-group--users"><h4>Usuarios</h4>{filteredUserContacts.map(contactButton)}</div>}</div>
+        <div className={`messages-contact-list${isMember ? ' messages-contact-list--member' : ''}`}><div className="messages-contact-group messages-contact-group--staff"><h4>Roles de la sede</h4>{staffContacts.map(contactButton)}</div>{!isMember && filteredUserContacts.length > 0 && <div className="messages-contact-group messages-contact-group--users"><h4>Usuarios</h4>{filteredUserContacts.map(contactButton)}</div>}</div>
       </aside>
       <section className="messages-conversation" aria-label={broadcast ? `Nuevo mensaje para ${selectedRecipients.length} destinatarios` : selected ? `Conversación con ${selected.name}` : 'Conversación'}>
         {(selected||broadcast) ? <>{broadcast && <div className="messages-selected-recipients" aria-label="Destinatarios seleccionados"><strong>Para:</strong><div className="messages-recipient-chips">{selectedRecipientContacts.map(contact=><button key={contact.id} type="button" className="messages-recipient-chip" aria-label={`Quitar a ${contact.name}`} onClick={() => setSelectedRecipients(current=>current.filter(id=>id!==contact.id))}><UserAvatar name={contact.name} url={contact.avatarUrl} /><span>{contact.name}</span><X size={14} aria-hidden="true" /></button>)}</div></div>}{broadcast ? <header className="messages-conversation-heading messages-broadcast-heading"><MessageCircle size={22} aria-hidden="true" /><div><h3>Nuevo mensaje</h3><span>{selectedRecipients.length} destinatarios seleccionados</span></div></header> : <header className="messages-conversation-heading"><UserAvatar name={selected!.name} url={selected!.avatarUrl} /><div><h3>{selected!.name}</h3><span>{selected!.role}</span></div></header>}
@@ -330,6 +331,7 @@ function StoryPreview({ group, selected, onSelect }: { group: StoryGroup; select
   const [previewError, setPreviewError] = useState(false);
   const story = group.stories[group.stories.length - 1];
   const image = !story.hidden && (story.kind === 'image' || story.kind.startsWith('image/'));
+  const textStory = story.kind === 'text';
 
   useEffect(() => {
     if (!image) return;
@@ -366,8 +368,8 @@ function StoryPreview({ group, selected, onSelect }: { group: StoryGroup; select
   return <div className="story-orbit-item" role="listitem">
     <button ref={button} className="story-orbit" type="button" aria-label={`Ver ${group.stories.length} ${group.stories.length === 1 ? 'historia' : 'historias'} de ${group.author}`} aria-pressed={selected} onClick={onSelect}>
       <span className="story-orbit-ring" style={{ background: story.hidden ? '#899995' : segmentedRing(group.stories.length) }}>
-        <span className={`story-orbit-visual${previewError ? ' story-orbit-visual--error' : ''}`}>
-          {preview ? <img src={preview} alt="" onError={() => { setPreview(''); setPreviewError(true); }} /> : previewError ? <CircleAlert size={27} aria-hidden="true" /> : story.hidden ? <CircleAlert size={27} aria-hidden="true" /> : image ? <Image size={27} aria-hidden="true" /> : <CirclePlay size={29} aria-hidden="true" />}
+        <span className={`story-orbit-visual${previewError ? ' story-orbit-visual--error' : ''}${textStory ? ' story-orbit-visual--text' : ''}`}>
+          {preview ? <img src={preview} alt="" onError={() => { setPreview(''); setPreviewError(true); }} /> : previewError ? <CircleAlert size={27} aria-hidden="true" /> : story.hidden ? <CircleAlert size={27} aria-hidden="true" /> : image ? <Image size={27} aria-hidden="true" /> : textStory ? <Type size={27} aria-hidden="true" /> : <CirclePlay size={29} aria-hidden="true" />}
         </span>
       </span>
       <span className="story-orbit-name">{group.author}</span>
@@ -387,6 +389,7 @@ function StoryViewer({ group, initialIndex, user, refresh, onClose }: { group: S
   const currentIndex = Math.min(index, group.stories.length - 1);
   const story = group.stories[currentIndex];
   const image = story?.kind === 'image' || story?.kind.startsWith('image/');
+  const textStory = story?.kind === 'text';
   const own = story?.mine ?? story?.authorId === user.id;
   const moderator = user.role === 'Superadmin';
 
@@ -399,7 +402,7 @@ function StoryViewer({ group, initialIndex, user, refresh, onClose }: { group: S
   useEffect(() => {
     setMediaUrl('');
     setMediaError('');
-    if (!story || story.hidden) return;
+    if (!story || story.hidden || textStory) return;
     const controller = new AbortController();
     void api<{ url: string }>(`/stories/${story.id}/access`, { signal: controller.signal })
       .then(result => {
@@ -410,7 +413,7 @@ function StoryViewer({ group, initialIndex, user, refresh, onClose }: { group: S
         if (!controller.signal.aborted) setMediaError(messageOf(issue));
       });
     return () => controller.abort();
-  }, [story?.id, story?.hidden]);
+  }, [story?.id, story?.hidden, textStory]);
 
   useEffect(() => {
     function move(event: KeyboardEvent) {
@@ -433,21 +436,22 @@ function StoryViewer({ group, initialIndex, user, refresh, onClose }: { group: S
       <div className="story-progress" aria-label={`Historia ${currentIndex + 1} de ${group.stories.length}`}>
         {group.stories.map((item, segment) => <span key={item.id} className={`story-progress-segment${segment <= currentIndex ? ' story-progress-segment--seen' : ''}`} />)}
       </div>
-      <div className="story-viewer-heading"><strong id="story-viewer-author">{group.author}</strong><button className="icon-button story-viewer-close" type="button" aria-label="Cerrar historia" onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button></div>
+      <div className="story-viewer-heading"><strong id="story-viewer-author">{group.author}</strong></div>
     </div>
     <div className="story-viewer-media">
-      {currentIndex > 0 && <button className="story-viewer-nav story-viewer-nav--previous" type="button" aria-label="Historia anterior" onClick={() => setIndex(currentIndex - 1)}><ChevronLeft size={24} aria-hidden="true" /></button>}
       {currentIndex < group.stories.length - 1 && <button className="story-viewer-nav story-viewer-nav--next" type="button" aria-label="Siguiente historia" onClick={() => setIndex(currentIndex + 1)}><ChevronRight size={24} aria-hidden="true" /></button>}
       {story.hidden ? <p className="story-viewer-hidden">Esta historia está oculta.</p>
+        : textStory ? <div className="story-viewer-text"><p>{story.caption}</p></div>
         : mediaError ? <Feedback text={mediaError} error />
           : mediaUrl ? image ? <img src={mediaUrl} alt={story.caption || `Fotografía de ${group.author}`} /> : <video src={mediaUrl} aria-label={story.caption || `Vídeo de ${group.author}`} controls playsInline preload="metadata" />
             : <Loading label="Cargando historia…" />}
     </div>
-    {story.caption && <p className="story-viewer-caption">{story.caption}</p>}
+    {story.caption && !textStory && <p className="story-viewer-caption">{story.caption}</p>}
     <div className="story-viewer-actions">
-      {own && (removing ? <><button className="button button--danger button--small" disabled={!!busy} type="button" onClick={() => { if (story) void run('delete', () => write(`/stories/${story.id}`, undefined, 'DELETE')).then(removed => { if (removed) dialog.current?.close(); }); }}>Confirmar eliminación</button><button className="link-button" type="button" onClick={() => setRemoving(false)}>Cancelar</button></> : <button type="button" className="link-button story-viewer-link" onClick={() => setRemoving(true)}><Trash2 size={16} aria-hidden="true" />Eliminar historia</button>)}
+      {own && (removing ? <button className="button button--danger story-viewer-action-icon" aria-label="Confirmar eliminación" title="Confirmar eliminación" disabled={!!busy} type="button" onClick={() => { if (story) void run('delete', () => write(`/stories/${story.id}`, undefined, 'DELETE')).then(removed => { if (removed) dialog.current?.close(); }); }}><Trash2 size={19} aria-hidden="true" /></button> : <button type="button" className="icon-button story-viewer-delete" aria-label="Eliminar historia" title="Eliminar historia" onClick={() => setRemoving(true)}><Trash2 size={19} aria-hidden="true" /></button>)}
       {!own && !story.hidden && <button type="button" className="link-button story-viewer-link" aria-expanded={report} onClick={() => setReport(!report)}><Flag size={16} aria-hidden="true" />Reportar</button>}
       {moderator && <button className="link-button story-viewer-link" type="button" disabled={!!busy} onClick={() => { if (story) void run('moderate', () => write(`/stories/${story.id}/moderate`, { hidden: !story.hidden }, 'PATCH'), story.hidden ? 'Historia restaurada.' : 'Historia ocultada.').then(updated => { if (updated) dialog.current?.close(); }); }}>{story.hidden ? 'Restaurar historia' : 'Ocultar historia'}</button>}
+      <button className="icon-button story-viewer-close story-viewer-close--bottom" type="button" aria-label="Cerrar historia" title="Cerrar historia" onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button>
     </div>
     {report && <form className="form story-viewer-report" onSubmit={submit}><label>Motivo del reporte<textarea name="reason" minLength={3} maxLength={400} required rows={2} /></label><button className="button button--lime" disabled={!!busy}>Enviar reporte</button></form>}
     <Feedback text={message} /><Feedback text={error} error />
@@ -492,7 +496,9 @@ export function Stories({ data, user, refresh, publishable = true, bare = false 
   const [viewer, setViewer] = useState<{ groupId: string; initialIndex: number } | null>(null);
   const carousel = useRef<HTMLDivElement>(null);
   const sourcePicker = useRef<HTMLDialogElement>(null);
-  const cameraPicker = useRef<HTMLInputElement>(null);
+  const textPicker = useRef<HTMLDialogElement>(null);
+  const cameraPhotoPicker = useRef<HTMLInputElement>(null);
+  const cameraVideoPicker = useRef<HTMLInputElement>(null);
   const galleryPicker = useRef<HTMLInputElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -520,13 +526,6 @@ export function Stories({ data, user, refresh, publishable = true, bare = false 
     };
   }, [data.stories, now, updateScroll]);
 
-  async function publish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const body = new FormData(form);
-    if (await run('publish', () => api('/stories', { method: 'POST', body }), 'Historia publicada.')) form.reset();
-  }
-
   async function publishFromPicker(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
@@ -536,6 +535,17 @@ export function Stories({ data, user, refresh, publishable = true, bare = false 
     const published = await run('publish', () => api('/stories', { method: 'POST', body }), 'Historia publicada.');
     input.value = '';
     if (published) sourcePicker.current?.close();
+  }
+
+  async function publishText(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const text = String(new FormData(form).get('text') ?? '').trim();
+    const published = await run('publish-text', () => write('/stories/text', { text }), 'Historia de texto publicada.');
+    if (published) {
+      form.reset();
+      textPicker.current?.close();
+    }
   }
 
   const active = data.stories.filter(story => Date.parse(story.expiresAt) > now);
@@ -554,26 +564,37 @@ export function Stories({ data, user, refresh, publishable = true, bare = false 
   }
 
   return <div className="page-stack">
-    {publishable && <Panel title="Publicar una historia" action={<Camera size={22} aria-hidden="true" />}><p className="muted">Comparte una imagen o un vídeo MP4 de hasta 10 segundos. Las cuentas autorizadas de tu sede podrán verlo durante {data.site.storyHours} horas.</p><form className="form" onSubmit={publish}><label>Imagen o vídeo MP4<input type="file" name="media" accept="image/jpeg,image/png,image/webp,video/mp4" required /></label><label>Descripción (opcional)<textarea name="caption" maxLength={240} rows={2} /></label><Feedback text={message} /><Feedback text={error} error /><button className="button button--primary" disabled={!!busy}>{busy ? 'Publicando…' : 'Publicar historia'}</button></form></Panel>}
+    {publishable && <Panel title="Publicar una historia" action={<Camera size={22} aria-hidden="true" />}><button className="button button--primary story-open-picker" type="button" disabled={!!busy} onClick={() => sourcePicker.current?.showModal()}><Camera size={20} aria-hidden="true" />Añadir una historia</button></Panel>}
     {bare ? <section className="stories-bare" aria-label="Historias de la sede">
       {storyList}
-      <dialog ref={sourcePicker} className="story-source-dialog" aria-labelledby="story-source-title">
-        <div className="story-source-content">
-          <h2 id="story-source-title">Añadir una historia</h2>
-          <p>Elige una imagen o un vídeo MP4 de hasta 10 segundos desde la cámara o la galería.</p>
-          <div className="story-source-options">
-            <button className="button button--primary" type="button" disabled={!!busy} onClick={() => cameraPicker.current?.click()}><Camera size={18} aria-hidden="true" />Usar cámara</button>
-            <button className="button button--outline" type="button" disabled={!!busy} onClick={() => galleryPicker.current?.click()}><Image size={18} aria-hidden="true" />Elegir de galería</button>
-          </div>
-          <input ref={cameraPicker} hidden type="file" name="cameraMedia" accept="image/*,video/mp4" capture="environment" onChange={event => void publishFromPicker(event)} />
-          <input ref={galleryPicker} hidden type="file" name="galleryMedia" accept="image/jpeg,image/png,image/webp,video/mp4" onChange={event => void publishFromPicker(event)} />
-          <Feedback text={message} />
-          <Feedback text={error} error />
-          <button className="link-button" type="button" onClick={() => sourcePicker.current?.close()}>Cancelar</button>
-        </div>
-      </dialog>
     </section>
       : <Panel title="Historias de la sede" action={controls}>{storyList}</Panel>}
+    <dialog ref={sourcePicker} className="story-source-dialog" aria-labelledby="story-source-title">
+      <div className="story-source-content">
+        <div className="story-source-heading"><h2 id="story-source-title">Añadir una historia</h2><button className="icon-button story-source-close" type="button" aria-label="Cerrar" onClick={() => sourcePicker.current?.close()}><X size={20} aria-hidden="true" /></button></div>
+        <div className="story-source-options">
+          <button className="button button--primary story-icon-action" type="button" aria-label="Hacer foto con la cámara" title="Hacer foto con la cámara" disabled={!!busy} onClick={() => cameraPhotoPicker.current?.click()}><Camera size={42} aria-hidden="true" /></button>
+          <button className="button button--outline story-icon-action" type="button" aria-label="Grabar vídeo con la cámara" title="Grabar vídeo con la cámara" disabled={!!busy} onClick={() => cameraVideoPicker.current?.click()}><CirclePlay size={42} aria-hidden="true" /></button>
+          <button className="button button--outline story-icon-action" type="button" aria-label="Elegir de galería" title="Elegir de galería" disabled={!!busy} onClick={() => galleryPicker.current?.click()}><Image size={42} aria-hidden="true" /></button>
+          <button className="button button--outline story-icon-action" type="button" aria-label="Crear historia de texto" title="Crear historia de texto" disabled={!!busy} onClick={() => { sourcePicker.current?.close(); textPicker.current?.showModal(); }}><Type size={42} aria-hidden="true" /></button>
+        </div>
+        <input ref={cameraPhotoPicker} className="sr-only" type="file" name="cameraPhotoMedia" accept="image/*" capture="environment" onChange={event => void publishFromPicker(event)} />
+        <input ref={cameraVideoPicker} className="sr-only" type="file" name="cameraVideoMedia" accept="video/*" capture="environment" onChange={event => void publishFromPicker(event)} />
+        <input ref={galleryPicker} hidden type="file" name="galleryMedia" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,video/mp4,video/quicktime,video/webm" onChange={event => void publishFromPicker(event)} />
+        <Feedback text={message} />
+        <Feedback text={error} error />
+      </div>
+    </dialog>
+    <dialog ref={textPicker} className="story-text-dialog" aria-labelledby="story-text-title">
+      <form className="story-text-form" onSubmit={publishText}>
+        <h2 id="story-text-title">Crear una historia de texto</h2>
+        <label>Texto de la historia<textarea name="text" maxLength={240} minLength={1} rows={5} required placeholder="Escribe tu historia…" /></label>
+        <small>Máximo 240 caracteres.</small>
+        <Feedback text={message} />
+        <Feedback text={error} error />
+        <div className="story-text-actions"><button className="icon-button story-text-icon-action story-text-icon-action--cancel" type="button" aria-label="Cancelar" title="Cancelar" onClick={() => textPicker.current?.close()}><X size={20} aria-hidden="true" /></button><button className="button button--primary story-text-icon-action" type="submit" aria-label="Publicar historia" title={busy === 'publish-text' ? 'Publicando…' : 'Publicar historia'} disabled={!!busy}><Send size={20} aria-hidden="true" /></button></div>
+      </form>
+    </dialog>
     {selectedGroup && viewer && <StoryViewer key={selectedGroup.id} group={selectedGroup} initialIndex={viewer.initialIndex} user={user} refresh={refresh} onClose={() => setViewer(null)} />}
   </div>;
 }

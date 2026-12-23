@@ -6,7 +6,7 @@ import { LiquidWaveTransition } from './components/LiquidWaveTransition';
 import { Access, Landing, Privacy } from './public';
 import type { Preferences, PublicData, User } from './types';
 import { applyAppTheme, defaultTheme } from './theme';
-import { Brand, Feedback, Loading, ScrollToTop, WaveTitle } from './ui';
+import { Brand, Feedback, Loading, WaveTitle } from './ui';
 import './styles.css';
 import './styles/palette.css';
 import './styles/diagonal-wave.css';
@@ -71,7 +71,7 @@ function App() {
 
   useEffect(() => {
     if (!user) {
-      applyAppTheme(defaultTheme);
+      applyAppTheme(publicData?.site.theme ?? defaultTheme);
       return;
     }
     const controller = new AbortController();
@@ -79,7 +79,7 @@ function App() {
       .then(value => applyAppTheme(value.theme))
       .catch(() => { if (!controller.signal.aborted) applyAppTheme(defaultTheme); });
     return () => controller.abort();
-  }, [user?.id]);
+  }, [user?.id, publicData?.site.theme]);
 
   useEffect(() => {
     // Conservamos este tratamiento para enlaces antiguos o de recuperación
@@ -167,7 +167,7 @@ function App() {
     else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Tu panel</WaveTitle><Feedback text={online ? 'Accede a tu cuenta para continuar.' : 'Conéctate a internet para acceder a tu panel.'} /></main>;
   } else content = <main className="standalone-state"><Brand /><WaveTitle as="h1">Página no disponible</WaveTitle><a className="button button--primary" href="/">Volver al inicio</a></main>;
 
-  return <>{!online && <div className="offline-banner" role="status"><WifiOff size={16} aria-hidden="true" /> Sin conexión. Las acciones de tu cuenta requieren internet.</div>}<LiquidWaveTransition viewKey={location}>{content}</LiquidWaveTransition>{!(privateRoute && user)&&<ScrollToTop />}</>;
+  return <>{!online && <div className="offline-banner" role="status"><WifiOff size={16} aria-hidden="true" /> Sin conexión. Las acciones de tu cuenta requieren internet.</div>}<LiquidWaveTransition viewKey={location}>{content}</LiquidWaveTransition></>;
 }
 
 const root = document.getElementById('root');

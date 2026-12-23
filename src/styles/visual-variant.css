@@ -5984,3 +5984,38 @@ html[data-app-theme="ambar-fuego"] .appointment-calendar .calendar-time:disabled
   color: #FFB13B;
   opacity: .7;
 }
+
+/* El buscador de socios conserva contraste AA en todos los temas. */
+.dashboard .messages-member-search input,
+.dashboard .messages-member-search input::placeholder {
+  color: #EDF9F0 !important;
+  opacity: 1;
+}
+
+.dashboard .messages-member-search-menu button,
+.dashboard .messages-member-search-menu button:hover,
+.dashboard .messages-member-search-menu button:focus-visible {
+  border-color: #24D6A5 !important;
+  background: #EDF9F0 !important;
+  color: #062219 !important;
+}
+
+.dashboard .messages-member-search-menu button strong,
+.dashboard .messages-member-search-menu button small,
+.dashboard .messages-member-search-menu .messages-member-search-option-label {
+  color: #062219 !important;
+}
+
+/* Las burbujas deben mantener texto claro sobre una superficie oscura. */
+.dashboard .messages-thread .message-bubble,
+.dashboard .messages-thread .message-bubble--mine {
+  border-color: color-mix(in srgb, var(--ink) 46%, transparent) !important;
+  background: var(--deep) !important;
+  color: var(--ink) !important;
+}
+
+.dashboard .messages-thread .message-bubble p,
+.dashboard .messages-thread .message-bubble-author,
+.dashboard .messages-thread .message-bubble time {
+  color: var(--ink) !important;
+}

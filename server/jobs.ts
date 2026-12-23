@@ -141,7 +141,7 @@ export async function drainJobs(config:Config,store:Store,services:{remove:(path
       return;
     }
     if(job.kind==='story-delete') {
-      await services.remove(info.objectPath);
+      if(info.objectPath) await services.remove(info.objectPath);
       await store.mutate(state=>{
         const story=state.stories.find(item=>item.id===info.storyId);
         if(story&&(story.deleted||story.expiresAt<=now())) {story.deleted=true;story.caption='';story.objectPath='';}

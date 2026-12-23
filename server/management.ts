@@ -20,7 +20,7 @@ try {
   if(kind==='site') {
     const site=z.strictObject({
       id,name:text(100),address:text(150),timezone:text(80),currency:z.enum(['EUR','USD','GBP']),
-      country:z.string().regex(/^[A-Z]{2}$/),openingHours:text(300),storyHours:z.number().int().min(1).max(72).default(24),
+      country:z.string().regex(/^[A-Z]{2}$/),openingHours:text(300),storyHours:z.literal(24).default(24),theme:z.enum(['void-purple','gym-green','azul-neon','ambar-fuego']).default('void-purple'),
       cancellationHours:z.number().int().min(0).max(48).default(2),contact:siteContact.optional(),
     }).parse(input);
     new Intl.DateTimeFormat('es-ES',{timeZone:site.timezone});

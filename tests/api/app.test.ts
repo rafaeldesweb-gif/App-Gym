@@ -24,6 +24,19 @@ test('configura Supabase con la clave secreta del servidor',()=>{
   assert.equal(config.supabaseJwksUrl,'https://example.supabase.co/auth/v1/.well-known/jwks.json');
 });
 
+test('el tema del Superadmin se aplica a todos los roles de la sede',async t=>{
+  const {request,login}=await serverFixture(t);
+  const superadmin=await login('Superadmin');
+  const changed=await request('/preferences','PATCH',{theme:'ambar-fuego'},superadmin);
+  assert.equal(changed.status,200);
+  assert.equal((await changed.json()).theme,'ambar-fuego');
+  for(const role of ['Usuario','Entrenador','Administrativo','Superadmin']) {
+    const account=role==='Superadmin'?superadmin:await login(role);
+    const preferences=await (await request('/preferences','GET',null,account)).json();
+    assert.equal(preferences.theme,'ambar-fuego');
+  }
+});
+
 test('prepara el servidor y la demo para desarrollo en la red local',()=>{
   const config=loadConfig({npm_lifecycle_event:'dev:api:lan'});
   assert.equal(config.development,true);
@@ -413,6 +426,40 @@ test('historias, firma temporal, rechazo de archivo y eliminación física al ve
   const published=await request('/stories','POST',form,socio);
   assert.equal(published.status,201);
   const {id}=await published.json();
+  const gifForm=new FormData();
+  gifForm.set('media',new Blob([Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','base64')],{type:'image/gif'}),'historia.gif');
+  const gifPublished=await request('/stories','POST',gifForm,socio);
+  assert.equal(gifPublished.status,201);
+  const {id:gifId}=await gifPublished.json();
+  const videoForm=new FormData();
+  videoForm.set('media',new Blob([await readFile('public/media/gym-demo.mp4')],{type:'video/mp4'}),'historia.mp4');
+  const videoPublished=await request('/stories','POST',videoForm,socio);
+  assert.equal(videoPublished.status,201);
+  const {id:videoId}=await videoPublished.json();
+  const savedVideo=await store.read().then(state=>state.stories.find(story=>story.id===videoId)!);
+  await stat(join(config.mediaPath,savedVideo.objectPath));
+  const videoAccess=await (await request(`/stories/${videoId}/access`,'GET',null,socio)).json();
+  assert.equal((await request(videoAccess.url.replace('/api/v1',''),'GET',null,socio)).status,200);
+  const movForm=new FormData();
+  movForm.set('media',new Blob([await readFile('public/media/gym-demo.mp4')],{type:'video/quicktime'}),'historia.mov');
+  const movPublished=await request('/stories','POST',movForm,socio);
+  assert.equal(movPublished.status,201);
+  const {id:movId}=await movPublished.json();
+  const textPublished=await request('/stories/text','POST',{text:'Hoy entrenamos juntos'},socio);
+  assert.equal(textPublished.status,201);
+  const {id:textId}=await textPublished.json();
+  const storyDashboard=await (await request('/dashboard','GET',null,socio)).json();
+  for(const storyId of [id,gifId,videoId,movId,textId]) {
+    const story=storyDashboard.stories.find((item:{id:string})=>item.id===storyId)!;
+    assert.ok(Date.parse(story.expiresAt)-Date.parse(story.at)>=24*60*60_000);
+    assert.ok(Date.parse(story.expiresAt)-Date.parse(story.at)<24*60*60_000+1000);
+  }
+  const textStory=storyDashboard.stories.find((item:{id:string})=>item.id===textId)!;
+  assert.equal(textStory.kind,'text');
+  assert.equal(textStory.mediaUrl,undefined);
+  assert.equal((await request(`/stories/${textId}/access`,'GET',null,socio)).status,404);
+  assert.equal((await request(`/stories/${gifId}/access`,'GET',null,socio)).status,200);
+  assert.equal((await request(`/stories/${videoId}/access`,'GET',null,socio)).status,200);
   assert.equal((await request(`/stories/${id}/report`,'POST',{reason:'Contenido inapropiado'},coach)).status,204);
   for(const role of ['Entrenador','Administrativo','Superadmin']) {
     const account=await login(role);

@@ -1083,7 +1083,7 @@
     },
     "/stories": {
       "post": {
-        "summary": "Publicar historia de imagen o vídeo MP4 de hasta 10 segundos",
+        "summary": "Publicar historia de foto, GIF, HEIC/HEIF, AVIF o vídeo MP4/MOV de hasta 10 segundos",
         "security": [{"session": []}, {"demo": []}],
         "responses": {
           "201": {"description": "Creado", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": true}}}},
@@ -1108,6 +1108,14 @@
             }
           }
         }
+      }
+    },
+    "/stories/text": {
+      "post": {
+        "summary": "Publicar historia de texto durante 24 horas",
+        "security": [{"session": []}, {"demo": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 240}}}}}},
+        "responses": {"201": {"description": "Historia creada", "content": {"application/json": {"schema": {"type": "object", "properties": {"id": {"type": "string", "format": "uuid"}, "expiresAt": {"type": "string", "format": "date-time"}}, "required": ["id", "expiresAt"]}}}}, "422": {"$ref": "#/components/responses/ValidationError"}}
       }
     },
     "/stories/{id}/access": {
@@ -1379,7 +1387,7 @@
                   "currency": {"type": "string"},
                   "country": {"type": "string"},
                   "openingHours": {"type": "string"},
-                  "storyHours": {"type": "integer"},
+                  "storyHours": {"type": "integer", "enum": [24]},
                   "cancellationHours": {"type": "integer"}
                 },
                 "required": []
@@ -1743,7 +1751,7 @@
           "currency": {"type": "string"},
           "country": {"type": "string"},
           "openingHours": {"type": "string"},
-          "storyHours": {"type": "integer"},
+          "storyHours": {"type": "integer", "enum": [24]},
           "cancellationHours": {"type": "integer"},
           "editorial": {"type": "object", "additionalProperties": {"type": "string"}}
         },
@@ -1876,12 +1884,12 @@
           "author": {"type": "string"},
           "caption": {"type": "string"},
           "expiresAt": {"type": "string", "format": "date-time"},
-          "kind": {"enum": ["image", "video"]},
+          "kind": {"enum": ["image", "video", "text"]},
           "mine": {"type": "boolean"},
           "hidden": {"type": "boolean"},
           "mediaUrl": {"type": "string"}
         },
-        "required": ["id", "at", "authorId", "author", "caption", "expiresAt", "kind", "mine", "hidden", "mediaUrl"]
+        "required": ["id", "at", "authorId", "author", "caption", "expiresAt", "kind", "mine", "hidden"]
       },
       "Recipe": {
         "type": "object",
