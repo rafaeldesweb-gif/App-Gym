@@ -558,7 +558,7 @@ export function domainRoutes(store:Store,auth:Auth,storyToken:(storyId:string,us
     res.json({...defaults,...state.preferences[user.id]});
   });
   router.patch('/preferences',async(req,res)=>{
-    const body=z.strictObject({meals:z.boolean(),email:z.boolean(),push:z.boolean(),progress:z.boolean(),theme:z.enum(['void-purple','gym-green'])}).partial().parse(req.body);
+    const body=z.strictObject({meals:z.boolean(),email:z.boolean(),push:z.boolean(),progress:z.boolean(),theme:z.enum(['void-purple','gym-green','azul-neon'])}).partial().parse(req.body);
     const output=await change(req,res,undefined,(state,user)=>{
       const previous={...defaults,...state.preferences[user.id]};
       if(body.theme!==undefined&&user.role!=='Superadmin') throw forbidden();

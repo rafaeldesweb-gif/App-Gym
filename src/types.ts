@@ -238,7 +238,7 @@ export interface Membership {
   renewal?: string | null;
 }
 
-export type ThemeId = 'void-purple' | 'gym-green';
+export type ThemeId = 'void-purple' | 'gym-green' | 'azul-neon';
 
 export interface Preferences {
   meals: boolean;
